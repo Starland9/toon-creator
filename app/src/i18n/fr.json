@@ -96,6 +96,118 @@
       "confirm": "Réessayer quand même"
     }
   },
+  "settings": {
+    "intro": "Connectez vos services d'IA avec vos propres clés, choisissez un modèle par étape et réglez l'application.",
+    "sections": {
+      "providers": {
+        "title": "Services d'IA",
+        "description": "Vos clés sont rangées dans le trousseau sécurisé du système : elles ne sont jamais affichées, ni écrites dans un fichier ou un journal."
+      },
+      "models": {
+        "title": "Modèles par étape",
+        "description": "Le modèle utilisé par défaut à chaque étape, parmi ceux que vos services connectés proposent, avec leur prix indicatif."
+      },
+      "general": {
+        "title": "Général",
+        "description": "Langue, plafond de dépense, outil de montage vidéo et file de travaux."
+      }
+    },
+    "status": {
+      "Unknown": "Non vérifié",
+      "Connected": "Connecté",
+      "InvalidKey": "Clé invalide",
+      "NoCredit": "Crédit épuisé",
+      "Unreachable": "Injoignable"
+    },
+    "providers": {
+      "empty": "Aucun service disponible.",
+      "capabilities": "Étapes prises en charge",
+      "keyLabel": "Clé API",
+      "keyPlaceholder": "Collez votre clé ici",
+      "replacePlaceholder": "Collez une nouvelle clé pour la remplacer",
+      "keyStored": "•••• clé enregistrée",
+      "noKey": "Aucune clé enregistrée",
+      "saveAndVerify": "Enregistrer et vérifier",
+      "verify": "Vérifier",
+      "delete": "Supprimer",
+      "lastVerified": "Dernière vérification : {{date}}",
+      "neverVerified": "Jamais vérifiée avec succès",
+      "message": {
+        "Unknown": "Clé enregistrée, mais pas encore vérifiée. Cliquez sur Vérifier.",
+        "InvalidKey": "Le service a refusé cette clé. Vérifiez qu'elle est complète et qu'elle vient bien de {{provider}}, puis collez-la à nouveau.",
+        "NoCredit": "Le crédit du compte est épuisé chez {{provider}}. Rechargez-le sur le site du service, puis cliquez sur Vérifier.",
+        "Unreachable": "Le service n'a pas répondu (réseau coupé ou service indisponible). Votre clé reste enregistrée : réessayez avec Vérifier."
+      },
+      "account": {
+        "label": "Compte : {{label}}",
+        "credit": "Crédit restant : {{amount}}"
+      },
+      "deleteDialog": {
+        "title": "Supprimer la clé de {{provider}} ?",
+        "body": "La clé sera effacée du trousseau du système. Les modèles de ce service ne seront plus proposés tant que vous ne l'aurez pas reconnecté.",
+        "confirm": "Supprimer la clé"
+      }
+    },
+    "models": {
+      "steps": {
+        "Text": { "title": "Script", "hint": "Écriture du scénario et des dialogues" },
+        "Image": { "title": "Image clé", "hint": "Image de départ de chaque plan" },
+        "Video": { "title": "Vidéo", "hint": "Animation des images clés en clips" },
+        "Voice": { "title": "Voix", "hint": "Voix des personnages" },
+        "LipSync": { "title": "Synchro labiale", "hint": "Lèvres synchronisées avec la voix" },
+        "Music": { "title": "Musique", "hint": "Musique de fond" },
+        "Sfx": { "title": "Bruitage", "hint": "Effets sonores" }
+      },
+      "placeholder": "Choisir un modèle",
+      "connectService": "Connectez un service pour cette étape",
+      "compatibleServices": "Services compatibles : {{providers}}",
+      "defaultUnavailable": "Le modèle par défaut dépend de {{provider}}, qui n'est pas connecté.",
+      "warnings_one": "{{count}} entrée du catalogue a été ignorée",
+      "warnings_other": "{{count}} entrées du catalogue ont été ignorées",
+      "warningsHint": "Le reste du catalogue est utilisé normalement."
+    },
+    "general": {
+      "language": {
+        "label": "Langue de l'interface",
+        "description": "Le changement est immédiat, sans redémarrage.",
+        "fr": "Français",
+        "en": "English"
+      },
+      "budget": {
+        "label": "Plafond de dépense par épisode",
+        "description": "Montant maximal en dollars US pour les nouveaux épisodes ; modifiable ensuite épisode par épisode.",
+        "save": "Enregistrer le plafond",
+        "invalid": "Entrez un montant en dollars, zéro ou plus."
+      },
+      "jobs": {
+        "label": "Travaux simultanés par service",
+        "description": "Combien de générations peuvent tourner en même temps chez un même service.",
+        "save": "Enregistrer le nombre de travaux",
+        "invalid": "Entrez un nombre entier entre {{min}} et {{max}}."
+      },
+      "ffmpeg": {
+        "label": "Chemin de ffmpeg",
+        "description": "ffmpeg assemble et exporte les vidéos. Laissez vide pour le chercher dans le PATH.",
+        "placeholder": "Détecté automatiquement",
+        "save": "Enregistrer le chemin",
+        "found": "ffmpeg {{version}} détecté",
+        "libassOk": "Incrustation des sous-titres (libass) : disponible",
+        "libassMissing": "Incrustation des sous-titres impossible : libass manquant dans ce ffmpeg.",
+        "missing": "ffmpeg est introuvable ou inutilisable.",
+        "installHint": "Pour l'installer (version 6.1 ou plus récente) :"
+      }
+    },
+    "pricing": {
+      "perSecond": "{{price}}/s",
+      "perSecondAt": "{{price}}/s ({{resolution}})",
+      "tier": "{{resolution}} : {{price}}/s",
+      "perMinute": "{{price}}/min",
+      "perImage": "{{price}}/image",
+      "perThousandChars": "{{price}} / 1000 car.",
+      "perMillionTokens": "{{input}} / {{output}} par M tokens",
+      "perRequest": "{{price}}/req"
+    }
+  },
   "errors": {
     "validation": "Certaines informations saisies sont invalides ({{count}}).",
     "notFound": "Introuvable : {{what}}.",

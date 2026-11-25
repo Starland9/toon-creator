@@ -2,6 +2,7 @@ import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "react-router";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { UiLanguageSync } from "@/features/settings/UiLanguageSync";
 import { useEngineEvents } from "@/lib/events";
 import { queryClient as appQueryClient } from "@/lib/ipc";
 import { getAppRouter } from "@/router";
@@ -26,6 +27,7 @@ export function App({ router = getAppRouter(), queryClient = appQueryClient }: A
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <EngineEvents />
+        <UiLanguageSync />
         <RouterProvider router={router} />
         <Toaster />
       </TooltipProvider>

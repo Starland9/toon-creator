@@ -96,6 +96,118 @@
       "confirm": "Retry anyway"
     }
   },
+  "settings": {
+    "intro": "Connect your AI services with your own keys, pick a model for each step and tune the application.",
+    "sections": {
+      "providers": {
+        "title": "AI services",
+        "description": "Your keys are kept in the system's secure keychain: they are never displayed, nor written to a file or a log."
+      },
+      "models": {
+        "title": "Models per step",
+        "description": "The model used by default at each step, among those your connected services offer, with their indicative price."
+      },
+      "general": {
+        "title": "General",
+        "description": "Language, spending cap, video editing tool and job queue."
+      }
+    },
+    "status": {
+      "Unknown": "Not verified",
+      "Connected": "Connected",
+      "InvalidKey": "Invalid key",
+      "NoCredit": "No credit",
+      "Unreachable": "Unreachable"
+    },
+    "providers": {
+      "empty": "No service available.",
+      "capabilities": "Supported steps",
+      "keyLabel": "API key",
+      "keyPlaceholder": "Paste your key here",
+      "replacePlaceholder": "Paste a new key to replace it",
+      "keyStored": "•••• key saved",
+      "noKey": "No key saved",
+      "saveAndVerify": "Save & verify",
+      "verify": "Verify",
+      "delete": "Delete",
+      "lastVerified": "Last verified: {{date}}",
+      "neverVerified": "Never verified successfully",
+      "message": {
+        "Unknown": "Key saved, but not verified yet. Click Verify.",
+        "InvalidKey": "The service refused this key. Check that it is complete and that it comes from {{provider}}, then paste it again.",
+        "NoCredit": "The account has no credit left at {{provider}}. Top it up on the service's website, then click Verify.",
+        "Unreachable": "The service did not answer (network down or service unavailable). Your key stays saved: try again with Verify."
+      },
+      "account": {
+        "label": "Account: {{label}}",
+        "credit": "Remaining credit: {{amount}}"
+      },
+      "deleteDialog": {
+        "title": "Delete the {{provider}} key?",
+        "body": "The key will be erased from the system keychain. This service's models will not be offered until you connect it again.",
+        "confirm": "Delete key"
+      }
+    },
+    "models": {
+      "steps": {
+        "Text": { "title": "Script", "hint": "Writing the screenplay and dialogue" },
+        "Image": { "title": "Key image", "hint": "Starting image of each shot" },
+        "Video": { "title": "Video", "hint": "Animating key images into clips" },
+        "Voice": { "title": "Voice", "hint": "Character voices" },
+        "LipSync": { "title": "Lip-sync", "hint": "Lips synchronised with the voice" },
+        "Music": { "title": "Music", "hint": "Background music" },
+        "Sfx": { "title": "Sound effects", "hint": "Sound effects" }
+      },
+      "placeholder": "Choose a model",
+      "connectService": "Connect a service for this step",
+      "compatibleServices": "Compatible services: {{providers}}",
+      "defaultUnavailable": "The default model depends on {{provider}}, which is not connected.",
+      "warnings_one": "{{count}} catalog entry was ignored",
+      "warnings_other": "{{count}} catalog entries were ignored",
+      "warningsHint": "The rest of the catalog is used as usual."
+    },
+    "general": {
+      "language": {
+        "label": "Interface language",
+        "description": "The change is immediate, no restart needed.",
+        "fr": "Français",
+        "en": "English"
+      },
+      "budget": {
+        "label": "Spending cap per episode",
+        "description": "Maximum amount in US dollars for new episodes; can be changed afterwards for each episode.",
+        "save": "Save cap",
+        "invalid": "Enter an amount in dollars, zero or more."
+      },
+      "jobs": {
+        "label": "Simultaneous jobs per service",
+        "description": "How many generations may run at the same time at one service.",
+        "save": "Save job count",
+        "invalid": "Enter a whole number between {{min}} and {{max}}."
+      },
+      "ffmpeg": {
+        "label": "ffmpeg path",
+        "description": "ffmpeg assembles and exports the videos. Leave empty to look it up in the PATH.",
+        "placeholder": "Detected automatically",
+        "save": "Save path",
+        "found": "ffmpeg {{version}} detected",
+        "libassOk": "Burning in subtitles (libass): available",
+        "libassMissing": "Burning in subtitles is not possible: libass is missing from this ffmpeg.",
+        "missing": "ffmpeg is missing or unusable.",
+        "installHint": "To install it (version 6.1 or newer):"
+      }
+    },
+    "pricing": {
+      "perSecond": "{{price}}/s",
+      "perSecondAt": "{{price}}/s ({{resolution}})",
+      "tier": "{{resolution}}: {{price}}/s",
+      "perMinute": "{{price}}/min",
+      "perImage": "{{price}}/image",
+      "perThousandChars": "{{price}} / 1,000 chars",
+      "perMillionTokens": "{{input}} / {{output}} per M tokens",
+      "perRequest": "{{price}}/req"
+    }
+  },
   "errors": {
     "validation": "Some of the values entered are invalid ({{count}}).",
     "notFound": "Not found: {{what}}.",

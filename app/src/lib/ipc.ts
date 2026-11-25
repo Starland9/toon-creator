@@ -103,6 +103,11 @@ export const queryKeys = {
   jobs: (filter: JobFilter = {}) => ["jobs", filter] as const,
   settings: () => ["settings"] as const,
   catalog: (capability?: Capability) => ["catalog", capability ?? "all"] as const,
+  /** Every `catalog(...)` query: what a service offers changes when its key is added or removed. */
+  catalogAll: () => ["catalog"] as const,
+  catalogWarnings: () => ["catalogWarnings"] as const,
+  providers: () => ["providers"] as const,
+  defaultModel: (capability: Capability) => ["defaultModel", capability] as const,
 };
 
 // ------------------------------------------------------------------------------- client
