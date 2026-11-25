@@ -4,6 +4,8 @@
 //! with ducking, branding overlays, preview and final 1080x1920 export, and the
 //! `publication.txt` output. Works offline and never calls a paid service.
 
+pub mod probe;
+
 #[cfg(test)]
 mod tests {
     #[test]

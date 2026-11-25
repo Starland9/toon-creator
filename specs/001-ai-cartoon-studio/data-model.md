@@ -255,7 +255,10 @@ service de voix, regroupé en mots).
 À la création d'un épisode, `music` reçoit la musique de série utilisée le moins récemment
 (`Series.backgroundMusic`), sans génération payante.
 
-`MediaRef = Take(TakeId) | Asset(AssetPath)` ; un média importé (musique, bruitage) exige la case
+`MediaRef = Take(TakeId) | Asset(AssetPath)` — décision d'implémentation (2026-11-25) : les
+musiques et bruitages **générés** sont écrits dans `media/` (épisode) ou `music/` (série) et
+référencés par `Asset` ; leur provenance et leur coût sont tracés par le job et le ledger.
+`Take` reste réservé aux prises liées à un plan ; un média importé (musique, bruitage) exige la case
 « j'ai les droits » cochée à l'import (`rightsConfirmed: true`).
 
 ## 6. Persistance SQLite (`toon.db`)
