@@ -5,12 +5,31 @@
 //! adapter per service (OpenRouter for text, fal.ai for media, ElevenLabs for voice, music and
 //! sound effects). The engine only ever sees the traits.
 
+pub mod adapter;
 pub mod error;
+#[cfg(any(test, feature = "testing"))]
+pub mod fake;
 pub mod http;
+pub mod params;
 pub mod redact;
+pub mod registry;
+pub mod types;
 
+pub use adapter::{
+    AccountStatus, CallCtx, ProviderAdapter, UPLOAD_VALIDITY_DAYS, UploadCache, VoiceLibrary,
+    upload_expires_at,
+};
 pub use error::{ProviderError, ProviderErrorKind};
 pub use http::HttpClient;
+pub use params::{
+    GenericParams, build_body, effective_duration_s, extract_media, extract_media_at,
+};
+pub use registry::ProviderRegistry;
+pub use types::{
+    GenOutput, GenRequest, ImageRequest, LipSyncRequest, LocalFile, MediaPayload, MusicRequest,
+    PollOutcome, RemoteHandle, SfxRequest, Submission, TextRequest, VideoRequest, VoiceInfo,
+    VoicePage, VoiceQuery, VoiceRequest,
+};
 
 #[cfg(test)]
 mod tests {

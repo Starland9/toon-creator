@@ -9,10 +9,16 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# Test doubles (`FakeAdapter`, `FakeVoiceLibrary`, `FakeUploadCache`) for the engine and the testkit.
+testing = []
+
 [dependencies]
 tc-domain = { workspace = true }
 tc-catalog = { workspace = true }
 async-trait = { workspace = true }
+blake3 = { workspace = true }
+chrono = { workspace = true }
 reqwest = { workspace = true }
 secrecy = { workspace = true }
 serde = { workspace = true }
