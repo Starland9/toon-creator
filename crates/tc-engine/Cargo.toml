@@ -1,0 +1,28 @@
+[package]
+name = "tc-engine"
+description = "Pipeline engine for Toon Creator: cost estimation, budget guard, job queue, cache"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+tc-domain = { workspace = true }
+tc-catalog = { workspace = true }
+tc-secrets = { workspace = true }
+tc-providers = { workspace = true }
+tc-store = { workspace = true }
+tc-render = { workspace = true }
+async-trait = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tc-testkit = { workspace = true }
+tempfile = { workspace = true }

@@ -1,0 +1,26 @@
+[package]
+name = "tc-providers"
+description = "Provider adapter traits and HTTP adapters (OpenRouter, fal.ai, ElevenLabs) for Toon Creator"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+tc-domain = { workspace = true }
+tc-catalog = { workspace = true }
+async-trait = { workspace = true }
+reqwest = { workspace = true }
+secrecy = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+wiremock = { workspace = true }

@@ -1,0 +1,22 @@
+[package]
+name = "tc-render"
+description = "Video assembly for Toon Creator: ffprobe, timeline, ASS subtitles, audio mix, ffmpeg export"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+tc-domain = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tc-testkit = { workspace = true }
+tempfile = { workspace = true }
