@@ -5,6 +5,7 @@
 //! (platform API). [`map_error`] reads any of them and is a pure function of the response,
 //! shared by key verification, submission, polling and cancellation.
 
+use reqwest::header::HeaderMap;
 use serde_json::Value;
 
 use crate::error::{ProviderError, ProviderErrorKind};
@@ -16,8 +17,11 @@ pub const NEEDS_RETRY_HEADER: &str = "x-fal-needs-retry";
 /// Words of a 403 message that say the account is out of money (or blocked for it); any other
 /// 403 is a permission problem with the key.
 const NO_CREDIT_WORDS: [&str; 4] = ["locked", "balance", "credit", "limit"];
-/// Error types (422) that mean the provider refused the content.
+/// Error types (422, or the `error_type` of a failed job) that mean the provider refused the
+/// content.
 const MODERATION_TYPES: [&str; 2] = ["content_policy_violation", "no_media_generated"];
+/// Longest job error text kept in a message, in characters.
+const MAX_JOB_ERROR_CHARS: usize = 500;
 
 /// What a fal error body says, whatever its shape.
 #[derive(Debug, Default, PartialEq)]
@@ -58,12 +62,36 @@ pub fn map_error(response: &ErrorResponse) -> ProviderError {
 /// `true` when fal says the same request may be sent again (the failure was on its side and
 /// nothing was billed).
 fn needs_retry(response: &ErrorResponse) -> bool {
-    response
-        .headers
+    header_needs_retry(&response.headers)
+}
+
+/// `true` when `headers` carry `X-Fal-Needs-Retry: 1` (or `true`).
+pub(super) fn header_needs_retry(headers: &HeaderMap) -> bool {
+    headers
         .get(NEEDS_RETRY_HEADER)
         .and_then(|value| value.to_str().ok())
         .map(str::trim)
         .is_some_and(|value| value == "1" || value.eq_ignore_ascii_case("true"))
+}
+
+/// The failure of a job that fal reports in a `COMPLETED` status (`error`, `error_type`):
+/// `Transient` when fal says it may be retried, `ContentRejected` for a moderation refusal
+/// (by type, or named in the text), `Unknown` for anything else. The text is bounded and masked.
+pub(super) fn job_error(error: &str, error_type: Option<&str>, needs_retry: bool) -> ProviderError {
+    let lower = error.to_lowercase();
+    let moderated = error_type.is_some_and(|kind| MODERATION_TYPES.contains(&kind))
+        || MODERATION_TYPES.iter().any(|kind| lower.contains(kind));
+    let kind = if needs_retry {
+        ProviderErrorKind::Transient
+    } else if moderated {
+        ProviderErrorKind::ContentRejected
+    } else {
+        ProviderErrorKind::Unknown
+    };
+    let text: String = error.trim().chars().take(MAX_JOB_ERROR_CHARS).collect();
+    let mut failure = ProviderError::new(kind, format!("fal job failed: {text}"));
+    failure.provider_code = error_type.map(str::to_owned);
+    failure
 }
 
 fn mentions_no_credit(text: &str) -> bool {

@@ -1,8 +1,14 @@
 //! fal.ai adapter (capabilities `Image`, `Video`, `LipSync`, `Music`, `Sfx`)
 //! (contracts/provider-adapter.md section 5).
 
+mod audio;
 mod error;
+mod image;
+mod lipsync;
+mod queue;
+mod upload;
 mod verify;
+mod video;
 
 use async_trait::async_trait;
 use reqwest::RequestBuilder;
@@ -131,11 +137,30 @@ pub(crate) fn authorize(
     Ok(request.header(AUTHORIZATION, secret_header_value(AUTH_SCHEME, key)?))
 }
 
-fn not_implemented() -> ProviderError {
-    ProviderError::new(
-        ProviderErrorKind::InvalidRequest,
-        "capability not implemented yet",
-    )
+/// Checks that `model` is a fal model of the capability `req` asks for, before any network
+/// call (the key is only ever sent to the endpoint of the model it belongs to).
+fn check_request(model: &ModelSpec, req: &GenRequest) -> Result<(), ProviderError> {
+    let invalid = |message: String| ProviderError::new(ProviderErrorKind::InvalidRequest, message);
+    let capability = req.capability();
+    if !CAPABILITIES.contains(&capability) {
+        return Err(invalid(format!(
+            "fal does not serve {capability:?} requests"
+        )));
+    }
+    if model.provider.as_str() != PROVIDER_ID {
+        return Err(invalid(format!(
+            "model {} is not served by fal",
+            model.key()
+        )));
+    }
+    if model.capability != capability {
+        return Err(invalid(format!(
+            "model {} is a {:?} model, the request is {capability:?}",
+            model.key(),
+            model.capability
+        )));
+    }
+    Ok(())
 }
 
 #[async_trait]
@@ -158,28 +183,36 @@ impl ProviderAdapter for FalAdapter {
 
     async fn submit(
         &self,
-        _ctx: &CallCtx<'_>,
-        _model: &ModelSpec,
-        _req: &GenRequest,
+        ctx: &CallCtx<'_>,
+        model: &ModelSpec,
+        req: &GenRequest,
     ) -> Result<Submission, ProviderError> {
-        Err(not_implemented())
+        check_request(model, req)?;
+        match req {
+            GenRequest::Image(req) => image::submit(self, ctx, model, req).await,
+            GenRequest::Video(req) => video::submit(self, ctx, model, req).await,
+            GenRequest::LipSync(req) => lipsync::submit(self, ctx, model, req).await,
+            GenRequest::Music(req) => audio::submit_music(self, ctx, model, req).await,
+            GenRequest::Sfx(req) => audio::submit_sfx(self, ctx, model, req).await,
+            // `check_request` already refused the capabilities fal does not serve.
+            GenRequest::Text(_) | GenRequest::Voice(_) => Err(ProviderError::new(
+                ProviderErrorKind::InvalidRequest,
+                "fal does not serve this capability",
+            )),
+        }
     }
 
     async fn poll(
         &self,
-        _ctx: &CallCtx<'_>,
-        _model: &ModelSpec,
-        _handle: &RemoteHandle,
+        ctx: &CallCtx<'_>,
+        model: &ModelSpec,
+        handle: &RemoteHandle,
     ) -> Result<PollOutcome, ProviderError> {
-        Err(not_implemented())
+        queue::poll(ctx, model, handle).await
     }
 
-    async fn cancel(
-        &self,
-        _ctx: &CallCtx<'_>,
-        _handle: &RemoteHandle,
-    ) -> Result<(), ProviderError> {
-        Err(not_implemented())
+    async fn cancel(&self, ctx: &CallCtx<'_>, handle: &RemoteHandle) -> Result<(), ProviderError> {
+        queue::cancel(ctx, handle).await
     }
 }
 

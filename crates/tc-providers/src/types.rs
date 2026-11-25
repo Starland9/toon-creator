@@ -316,6 +316,9 @@ pub struct GenOutput {
     pub reported_cost: Option<UsdMicros>,
     /// The provider's usage block, kept for the ledger.
     pub raw_usage: Option<serde_json::Value>,
+    /// The clip carries a sound track that cannot be turned off at the model
+    /// (`ModelSpec.strip_audio`): the editing step drops it.
+    pub strip_audio: bool,
 }
 
 /// Outcome of a submission.

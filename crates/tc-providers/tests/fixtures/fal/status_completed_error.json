@@ -1,0 +1,9 @@
+{
+  "status": "COMPLETED",
+  "request_id": "764cabcf-b745-4b3e-ae38-1200304cf45b",
+  "response_url": "https://queue.fal.run/fal-ai/nano-banana-pro/requests/764cabcf-b745-4b3e-ae38-1200304cf45b",
+  "error": "The prompt could not be processed because it contains content flagged by a content checker.",
+  "error_type": "content_policy_violation",
+  "logs": null,
+  "metrics": {}
+}

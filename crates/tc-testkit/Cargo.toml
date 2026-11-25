@@ -20,5 +20,6 @@ tokio = { workspace = true }
 wiremock = { workspace = true }
 
 [dev-dependencies]
+tc-catalog = { workspace = true }
 reqwest = { workspace = true }
 secrecy = { workspace = true }
