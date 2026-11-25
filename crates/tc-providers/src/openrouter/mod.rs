@@ -1,8 +1,11 @@
 //! OpenRouter adapter (capability `Text`): script writing through chat completions
 //! (contracts/provider-adapter.md section 3).
 
+mod chat;
 mod error;
 mod verify;
+
+use std::time::Duration;
 
 use async_trait::async_trait;
 use reqwest::RequestBuilder;
@@ -25,6 +28,11 @@ pub const BASE_URL_ENV: &str = "TOON_OPENROUTER_BASE_URL";
 /// The real API, with its `/api/v1` prefix.
 pub const DEFAULT_BASE_URL: &str = "https://openrouter.ai/api/v1";
 
+/// Default total time allowed to a chat completion (sending, generating, reading the answer): a
+/// script of several thousand tokens takes minutes on a slow model. Past it the outcome is
+/// unknown and the call is `Ambiguous` (the provider may have billed it).
+pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(300);
+
 /// `HTTP-Referer` sent with every request (OpenRouter's app attribution).
 const REFERER: &str = "https://toon-creator.app";
 /// `X-OpenRouter-Title` sent with every request.
@@ -37,6 +45,8 @@ const CAPABILITIES: &[Capability] = &[Capability::Text];
 pub struct OpenRouterConfig {
     /// API root, without trailing slash (`https://openrouter.ai/api/v1`).
     pub base_url: String,
+    /// Total time allowed to one chat completion; see [`DEFAULT_REQUEST_TIMEOUT`].
+    pub request_timeout: Duration,
 }
 
 impl OpenRouterConfig {
@@ -44,7 +54,15 @@ impl OpenRouterConfig {
     pub fn with_base_url(base_url: impl Into<String>) -> Self {
         Self {
             base_url: trim_base_url(&base_url.into()),
+            request_timeout: DEFAULT_REQUEST_TIMEOUT,
         }
+    }
+
+    /// Replaces the time allowed to one chat completion (tests use a short one).
+    #[must_use]
+    pub fn with_request_timeout(mut self, request_timeout: Duration) -> Self {
+        self.request_timeout = request_timeout;
+        self
     }
 
     /// The real API unless `lookup` knows [`BASE_URL_ENV`].
@@ -101,10 +119,18 @@ pub(crate) fn authorize(
         .header("X-OpenRouter-Title", TITLE))
 }
 
-fn not_implemented() -> ProviderError {
+/// OpenRouter answers every generation in the same HTTP exchange: there is no job to follow.
+fn synchronous_only(operation: &str) -> ProviderError {
     ProviderError::new(
         ProviderErrorKind::InvalidRequest,
-        "capability not implemented yet",
+        format!("OpenRouter answers synchronously: there is nothing to {operation}"),
+    )
+}
+
+fn unsupported_capability(capability: Capability) -> ProviderError {
+    ProviderError::new(
+        ProviderErrorKind::InvalidRequest,
+        format!("OpenRouter serves the Text capability only, not {capability}"),
     )
 }
 
@@ -128,11 +154,14 @@ impl ProviderAdapter for OpenRouterAdapter {
 
     async fn submit(
         &self,
-        _ctx: &CallCtx<'_>,
-        _model: &ModelSpec,
-        _req: &GenRequest,
+        ctx: &CallCtx<'_>,
+        model: &ModelSpec,
+        req: &GenRequest,
     ) -> Result<Submission, ProviderError> {
-        Err(not_implemented())
+        match req {
+            GenRequest::Text(text) => chat::submit(self, ctx, model, text).await,
+            other => Err(unsupported_capability(other.capability())),
+        }
     }
 
     async fn poll(
@@ -141,7 +170,7 @@ impl ProviderAdapter for OpenRouterAdapter {
         _model: &ModelSpec,
         _handle: &RemoteHandle,
     ) -> Result<PollOutcome, ProviderError> {
-        Err(not_implemented())
+        Err(synchronous_only("poll"))
     }
 
     async fn cancel(
@@ -149,7 +178,7 @@ impl ProviderAdapter for OpenRouterAdapter {
         _ctx: &CallCtx<'_>,
         _handle: &RemoteHandle,
     ) -> Result<(), ProviderError> {
-        Err(not_implemented())
+        Err(synchronous_only("cancel"))
     }
 }
 

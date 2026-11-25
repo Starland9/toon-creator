@@ -1,0 +1,32 @@
+{
+  "id": "gen-1796000100-ZyXwVuTsRqPoNmLkJiHg",
+  "object": "chat.completion",
+  "created": 1796000100,
+  "model": "vendor/script-model",
+  "provider": "ExampleProvider",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "error",
+      "native_finish_reason": "error",
+      "message": {
+        "role": "assistant",
+        "content": ""
+      },
+      "error": {
+        "code": 502,
+        "message": "Provider returned error",
+        "metadata": {
+          "provider_name": "ExampleProvider",
+          "raw": "upstream connect error or disconnect/reset before headers"
+        }
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1843,
+    "completion_tokens": 0,
+    "total_tokens": 1843,
+    "cost": 0
+  }
+}

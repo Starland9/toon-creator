@@ -1,0 +1,42 @@
+{
+  "id": "gen-1796000000-AbCdEfGhIjKlMnOpQrSt",
+  "object": "chat.completion",
+  "created": 1796000000,
+  "model": "vendor/script-model",
+  "provider": "ExampleProvider",
+  "system_fingerprint": null,
+  "choices": [
+    {
+      "index": 0,
+      "logprobs": null,
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "{\"title\": \"Le téléphone rose\", \"logline\": \"Mr Lonely découvre que son téléphone rose attire tous les regards du quartier.\", \"summary\": \"Le téléphone rose sonne encore, et Bleu en profite pour se moquer du fauteuil orange.\", \"shots\": [{\"visualDescription\": \"Mr Lonely, en peignoir bleu, fixe son téléphone rose qui sonne sur le guéridon.\", \"framing\": \"Medium\", \"cameraMotion\": \"léger travelling avant\", \"setId\": \"0193b2c4-7a10-7000-8000-000000000010\", \"charactersPresent\": [\"0193b2c4-7a10-7000-8000-000000000001\", \"0193b2c4-7a10-7000-8000-000000000002\"], \"line\": {\"speakerId\": \"0193b2c4-7a10-7000-8000-000000000001\", \"text\": \"Quoi ? Vous n'avez jamais vu un homme assumer le rose ?\", \"emotion\": \"blasé\", \"offScreen\": false}, \"silentDurationS\": null}, {\"visualDescription\": \"Bleu, perchée sur le fauteuil orange, penche la tête avec un air moqueur.\", \"framing\": \"CloseUp\", \"cameraMotion\": null, \"setId\": \"0193b2c4-7a10-7000-8000-000000000010\", \"charactersPresent\": [\"0193b2c4-7a10-7000-8000-000000000002\"], \"line\": {\"speakerId\": \"0193b2c4-7a10-7000-8000-000000000002\", \"text\": \"Il est surtout en train d'assumer le fauteuil orange.\", \"emotion\": \"sarcastique\", \"offScreen\": false}, \"silentDurationS\": null}, {\"visualDescription\": \"Le téléphone rose vibre seul sur le guéridon, le rideau jaune bouge à peine.\", \"framing\": \"Insert\", \"cameraMotion\": null, \"setId\": \"0193b2c4-7a10-7000-8000-000000000010\", \"charactersPresent\": [], \"line\": null, \"silentDurationS\": 3.0}, {\"visualDescription\": \"Mr Lonely décroche, soupire, puis raccroche sans un mot.\", \"framing\": \"Wide\", \"cameraMotion\": \"plan fixe\", \"setId\": \"0193b2c4-7a10-7000-8000-000000000010\", \"charactersPresent\": [\"0193b2c4-7a10-7000-8000-000000000001\", \"0193b2c4-7a10-7000-8000-000000000002\"], \"line\": {\"speakerId\": \"0193b2c4-7a10-7000-8000-000000000001\", \"text\": \"Le téléphone sonne depuis vingt minutes, personne ne décroche.\", \"emotion\": \"las\", \"offScreen\": false}, \"silentDurationS\": null}, {\"visualDescription\": \"Mr Lonely se tourne vers la perruche, l'index levé.\", \"framing\": \"OverShoulder\", \"cameraMotion\": null, \"setId\": \"0193b2c4-7a10-7000-8000-000000000010\", \"charactersPresent\": [\"0193b2c4-7a10-7000-8000-000000000001\", \"0193b2c4-7a10-7000-8000-000000000002\"], \"line\": {\"speakerId\": \"0193b2c4-7a10-7000-8000-000000000001\", \"text\": \"Chut, Bleu. Le silence, c'est mon dernier ami.\", \"emotion\": \"mélancolique\", \"offScreen\": false}, \"silentDurationS\": null}], \"publication\": {\"caption\": \"Quand ton téléphone rose est ton seul ami 📞\", \"hashtags\": [\"#MrLonely\", \"#humour\", \"#dessinanime\"]}}",
+        "refusal": null,
+        "reasoning": null
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1843,
+    "completion_tokens": 912,
+    "total_tokens": 2755,
+    "cost": 0.0412,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": null,
+      "upstream_inference_prompt_cost": 0.003686,
+      "upstream_inference_completions_cost": 0.00912
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 0
+    }
+  }
+}

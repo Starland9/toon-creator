@@ -1,0 +1,29 @@
+{
+  "id": "gen-1796000200-QwErTyUiOpAsDfGhJkLz",
+  "object": "chat.completion",
+  "created": 1796000200,
+  "model": "vendor/script-model",
+  "provider": "ExampleProvider",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "length",
+      "native_finish_reason": "max_tokens",
+      "message": {
+        "role": "assistant",
+        "content": "",
+        "refusal": null,
+        "reasoning": "Let me think about the episode structure first..."
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1843,
+    "completion_tokens": 8000,
+    "total_tokens": 9843,
+    "cost": 0.0801,
+    "completion_tokens_details": {
+      "reasoning_tokens": 8000
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "error": {
+    "code": 403,
+    "message": "Your chosen model requires moderation and your input was flagged",
+    "metadata": {
+      "reasons": [
+        "harassment",
+        "violence"
+      ],
+      "flagged_input": "Mr Lonely menace son voisin avec un fauteuil...",
+      "provider_name": "ExampleProvider",
+      "model_slug": "vendor/script-model"
+    }
+  }
+}
