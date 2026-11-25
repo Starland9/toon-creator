@@ -27,6 +27,7 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
+chrono = { workspace = true }
 insta = { workspace = true, features = ["json"] }
 tc-providers = { workspace = true, features = ["testing"] }
 tc-testkit = { workspace = true }

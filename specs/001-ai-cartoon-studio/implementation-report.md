@@ -37,6 +37,7 @@ L'orchestrateur vérifie chaque tâche (tests, clippy) avant de la cocher et de 
 | T058 Musique + bruitages | ✅ | 4fb6c94 + 7c2e001 | fal + ElevenLabs |
 | T033 Service des séries | ✅ | 53724d8 | 25 tests ; écoutes de voix non comptées dans le registre des dépenses (pas d'épisode associé), plafonnées à 500 caractères et mises en cache |
 | Correctif empreinte voix | ✅ | e849ba8 | bug trouvé par un agent : deux voix sur la même réplique partageaient le cache ; corrigé + test de régression (vérifié par mutation) |
+| T030–T031 Réglages (US1 terminé ✅) | ✅ | 53f0d9c, 2a1fef6 | 86 tests Rust app + 122 tests Vitest ; le premier récit fonctionne de bout en bout |
 | T026–T028 Vérification des clés | ✅ | 86d7179, 70c8b30, 3088621 | 157 tests fournisseurs (TDD) ; les clés collées sont nettoyées (retours à la ligne) |
 
 ## Écarts de méthode

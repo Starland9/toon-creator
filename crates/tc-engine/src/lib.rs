@@ -24,6 +24,7 @@ pub mod engine;
 pub mod error;
 pub mod events;
 pub mod jobs;
+pub mod pipeline;
 pub mod prompts;
 pub mod providers;
 pub mod series;

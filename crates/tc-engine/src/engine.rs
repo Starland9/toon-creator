@@ -69,6 +69,8 @@ pub struct Engine {
     episode_locks: Mutex<HashMap<EpisodeId, Arc<tokio::sync::Mutex<()>>>>,
     /// The per-series locks that serialize every write of `series.json` (see `crate::series`).
     pub(crate) series_locks: SeriesLocks,
+    /// What runs when a step of the pipeline hands over to the next (see `crate::pipeline`).
+    pub(crate) stage_hooks: crate::pipeline::StageHooks,
     pub(crate) jobs: JobRuntime,
 }
 
@@ -130,6 +132,7 @@ impl Engine {
             ffmpeg: RwLock::new(ffmpeg),
             episode_locks: Mutex::new(HashMap::new()),
             series_locks: SeriesLocks::default(),
+            stage_hooks: crate::pipeline::StageHooks::default(),
             jobs: JobRuntime::new(HttpClient::for_downloads()?),
         }))
     }
