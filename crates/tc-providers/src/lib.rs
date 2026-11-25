@@ -5,6 +5,13 @@
 //! adapter per service (OpenRouter for text, fal.ai for media, ElevenLabs for voice, music and
 //! sound effects). The engine only ever sees the traits.
 
+pub mod error;
+pub mod http;
+pub mod redact;
+
+pub use error::{ProviderError, ProviderErrorKind};
+pub use http::HttpClient;
+
 #[cfg(test)]
 mod tests {
     #[test]
