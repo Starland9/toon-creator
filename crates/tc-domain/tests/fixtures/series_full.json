@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "id": "0193b2c4-0000-7000-8000-000000000001",
+  "name": "Mr Lonely Comedy",
+  "language": "fr-FR",
+  "style": {
+    "prompt": "dessin animé 2D, aplats de couleur, contours épais",
+    "images": ["style/style-01.png"]
+  },
+  "bible": "Mr Lonely est un homme blasé qui assume tout. Running gag : le rideau jaune.",
+  "defaultBudgetCap": 20000000,
+  "characters": [
+    {
+      "id": "0193b2c4-0000-7000-8000-0000000000c1",
+      "name": "Mr Lonely",
+      "description": "Homme d'âge mûr, costume gris, regard en coin.",
+      "referenceImages": [
+        "characters/0193b2c4-0000-7000-8000-0000000000c1/ref-01.png",
+        "characters/0193b2c4-0000-7000-8000-0000000000c1/ref-02.webp"
+      ],
+      "voice": {
+        "provider": "elevenlabs",
+        "voiceId": "voice-123",
+        "voiceName": "Roger",
+        "origin": { "kind": "Library" },
+        "settings": { "stability": 0.5, "similarity": 0.75, "style": 0.25, "speed": 1 }
+      }
+    },
+    {
+      "id": "0193b2c4-0000-7000-8000-0000000000c2",
+      "name": "La voisine",
+      "description": "Voisine curieuse.",
+      "referenceImages": ["characters/0193b2c4-0000-7000-8000-0000000000c2/ref-01.jpg"],
+      "voice": {
+        "provider": "elevenlabs",
+        "voiceId": "voice-456",
+        "voiceName": "Voisine clonée",
+        "origin": {
+          "kind": "Cloned",
+          "consent": {
+            "personName": "Jane Doe",
+            "confirmedAt": "2026-11-25T21:00:00Z",
+            "sampleFiles": ["characters/0193b2c4-0000-7000-8000-0000000000c2/voice-samples/sample-01.mp3"]
+          }
+        },
+        "settings": { "stability": 0.4, "similarity": 0.8, "style": 0, "speed": 1.1 }
+      }
+    },
+    {
+      "id": "0193b2c4-0000-7000-8000-0000000000c3",
+      "name": "Le chat",
+      "description": "",
+      "referenceImages": ["characters/0193b2c4-0000-7000-8000-0000000000c3/ref-01.png"],
+      "voice": {
+        "provider": "elevenlabs",
+        "voiceId": "voice-789",
+        "voiceName": "Voix grave",
+        "origin": { "kind": "Designed", "description": "voix grave et lente de vieux chat" },
+        "settings": { "stability": 0.5, "similarity": 0.75, "style": 0, "speed": 0.9 }
+      }
+    }
+  ],
+  "sets": [
+    {
+      "id": "0193b2c4-0000-7000-8000-0000000000d1",
+      "name": "Salon au rideau jaune",
+      "description": "Salon années 70, rideau jaune.",
+      "referenceImages": ["sets/0193b2c4-0000-7000-8000-0000000000d1/ref-01.png"]
+    }
+  ],
+  "branding": {
+    "logo": { "image": "branding/logo.png", "position": "TopLeft", "opacity": 0.85, "widthPct": 18 },
+    "intro": {
+      "image": "branding/intro.png",
+      "audio": { "file": "branding/audio-01.mp3", "inS": 0, "outS": 2.5, "fadeOutS": 0.3 },
+      "durationS": 2.5,
+      "position": "AfterFirstShot"
+    },
+    "endCard": { "image": "branding/endcard.png", "audio": null, "durationS": 2 },
+    "audioFiles": ["branding/audio-01.mp3"]
+  },
+  "backgroundMusic": [
+    {
+      "file": "music/music-01.mp3",
+      "title": "Ukulélé léger",
+      "origin": { "kind": "Imported", "rightsConfirmed": true }
+    },
+    {
+      "file": "music/music-02.mp3",
+      "title": "Jingle généré",
+      "origin": { "kind": "Generated", "takeId": "0193b2c4-0000-7000-8000-0000000001b1" }
+    }
+  ],
+  "createdAt": "2026-11-25T20:00:00Z",
+  "updatedAt": "2026-11-25T21:30:00Z"
+}
