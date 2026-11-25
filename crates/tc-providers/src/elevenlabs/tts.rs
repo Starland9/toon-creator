@@ -31,8 +31,8 @@ use crate::params::{GenericParams, build_body};
 use crate::types::{GenOutput, MediaPayload, Submission, VoiceRequest};
 
 /// The audio format asked for (`output_format`) and its media type.
-const OUTPUT_FORMAT: &str = "mp3_44100_128";
-const AUDIO_MIME: &str = "audio/mpeg";
+pub(super) const OUTPUT_FORMAT: &str = "mp3_44100_128";
+pub(super) const AUDIO_MIME: &str = "audio/mpeg";
 /// Response header with the number of characters billed.
 const CHARACTER_COST_HEADER: &str = "character-cost";
 

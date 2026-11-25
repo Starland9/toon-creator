@@ -2,7 +2,10 @@
 //! (contracts/provider-adapter.md section 4).
 
 mod alignment;
+mod audio;
 mod error;
+mod music;
+mod sfx;
 mod tts;
 mod verify;
 mod voices;
@@ -116,13 +119,6 @@ pub(crate) fn authorize(
     Ok(request.header(API_KEY_HEADER, secret_header_value("", key)?))
 }
 
-fn not_implemented() -> ProviderError {
-    ProviderError::new(
-        ProviderErrorKind::InvalidRequest,
-        "capability not implemented yet",
-    )
-}
-
 /// ElevenLabs answers every generation in the same HTTP exchange: there is no job to follow.
 fn synchronous_only(operation: &str) -> ProviderError {
     ProviderError::new(
@@ -164,7 +160,8 @@ impl ProviderAdapter for ElevenLabsAdapter {
     ) -> Result<Submission, ProviderError> {
         match req {
             GenRequest::Voice(voice) => tts::submit(self, ctx, model, voice).await,
-            GenRequest::Music(_) | GenRequest::Sfx(_) => Err(not_implemented()),
+            GenRequest::Music(music) => music::submit(self, ctx, model, music).await,
+            GenRequest::Sfx(sfx) => sfx::submit(self, ctx, model, sfx).await,
             other => Err(unsupported_capability(other.capability())),
         }
     }
