@@ -9,5 +9,132 @@
     "confirm": "Confirm",
     "save": "Save",
     "close": "Close"
+  },
+  "nav": {
+    "label": "Main navigation",
+    "series": "Series",
+    "settings": "Settings",
+    "spending": "Spending"
+  },
+  "pages": {
+    "series": { "title": "Series" },
+    "seriesDetail": { "title": "Series" },
+    "episode": { "title": "Episode" },
+    "settings": { "title": "Settings" },
+    "spending": { "title": "Spending" },
+    "comingSoon": "This screen is coming soon."
+  },
+  "banner": {
+    "warning": "Warning",
+    "startupError": {
+      "title": "Toon Creator could not start",
+      "hint": "Fix the problem, then restart the application."
+    },
+    "ffmpegMissing": "ffmpeg is missing or unusable: editing and export are disabled. Install ffmpeg 6.1 or newer, or set its location in Settings.",
+    "ffmpegNoLibass": "Your ffmpeg cannot burn in subtitles (libass is missing): exported videos will have no subtitles.",
+    "keychainUnavailable": "The system keychain is unavailable: API keys can be neither read nor saved."
+  },
+  "capabilities": {
+    "Text": "Script",
+    "Image": "Image",
+    "Video": "Video",
+    "Voice": "Voice",
+    "LipSync": "Lip-sync",
+    "Music": "Music",
+    "Sfx": "Sound effect"
+  },
+  "cost": {
+    "estimated": "Estimated cost",
+    "actual": "Actual cost"
+  },
+  "budget": {
+    "meterLabel": "Episode spending and cap",
+    "spent": "Spent",
+    "reserved": "Reserved",
+    "cap": "Cap",
+    "level": {
+      "ok": "Within budget",
+      "warning": "Close to the cap",
+      "exceeded": "Cap reached"
+    },
+    "blockedToast": "Generation refused: it would exceed the {{cap}} cap (estimated cost {{estimate}}, already spent {{spent}}, reserved {{reserved}})."
+  },
+  "jobs": {
+    "title": "Jobs",
+    "toggle": "Jobs",
+    "description": "Running and past generations.",
+    "empty": "No jobs yet.",
+    "activeCount_one": "{{count}} job in progress",
+    "activeCount_other": "{{count}} jobs in progress",
+    "attempts_one": "{{count}} attempt",
+    "attempts_other": "{{count}} attempts",
+    "group": {
+      "attention": "Needs attention",
+      "active": "In progress",
+      "failed": "Failed",
+      "succeeded": "Done",
+      "cancelled": "Cancelled"
+    },
+    "state": {
+      "queued": "Queued",
+      "submitting": "Sending",
+      "submitted": "Accepted",
+      "running": "Running",
+      "downloading": "Downloading",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "needs_attention": "Needs a check"
+    },
+    "cancel": "Cancel",
+    "attentionNotice": "Uncertain result: the request may already have been billed.",
+    "retry": "Retry",
+    "abandon": "Abandon",
+    "retryConfirm": {
+      "title": "Retry this generation?",
+      "body": "The provider may already have billed this request: sending it again may charge you twice.",
+      "confirm": "Retry anyway"
+    }
+  },
+  "errors": {
+    "validation": "Some of the values entered are invalid ({{count}}).",
+    "notFound": "Not found: {{what}}.",
+    "alreadyExists": "This item already exists ({{path}}).",
+    "io": "A file or folder could not be read or written. Check the access rights and the free disk space.",
+    "documentInvalid": "A project file is unreadable or corrupted ({{path}}).",
+    "unsupportedSchema": "This data was written by a newer version of Toon Creator (format {{found}}, this version handles up to format {{supported}}). Update the application.",
+    "migrationFailed": "Updating a project file failed ({{path}}): {{reason}}",
+    "invalidPath": "Invalid file path.",
+    "seriesMismatch": "This episode does not belong to this series.",
+    "database": "The local database is unreachable. Close any other instance of Toon Creator, then try again.",
+    "workspaceLocked": "The workspace is already in use by another instance of Toon Creator (process {{pid}}).",
+    "noHomeDir": "The user's home folder cannot be found: choose a workspace folder in Settings.",
+    "notAFile": "This is not a file ({{path}}).",
+    "unsupportedMedia": "This media format is not supported.",
+    "fileTooLarge": "This file is too large.",
+    "keychainUnavailable": "The system keychain is unavailable: API keys cannot be read or saved.",
+    "secretStore": "Internal keychain error.",
+    "stageLocked": "This action is not possible at this stage of the episode.",
+    "ffmpegMissing": "ffmpeg cannot be found. Install it (version 6.1 or newer) or set its location in Settings.",
+    "ffmpegTooOld": "The ffmpeg version ({{found}}) is too old: install version 6.1 or newer.",
+    "ffmpegNoLibass": "Your ffmpeg cannot burn in subtitles (libass is missing): install a build that includes it.",
+    "mediaProbeFailed": "A media file could not be analysed.",
+    "mediaProbeTimeout": "Analysing a media file took too long.",
+    "providerNotConnected": "No API key for {{provider}}. Add it in Settings.",
+    "budgetExceeded": "Spending cap exceeded: cap {{cap}}, already spent {{spent}}, reserved {{reserved}}, this generation would cost {{estimate}} ({{missing}} short).",
+    "takeKindMismatch": "This result does not match the requested kind of take.",
+    "internal": "An unexpected error occurred.",
+    "provider": {
+      "invalidKey": "The service rejected the API key. Check it in Settings.",
+      "noCredit": "The account has no credit left at the provider. Top it up, then try again.",
+      "rateLimited": "Too many requests sent to the provider. Wait a moment before trying again.",
+      "transient": "The provider is temporarily unavailable. Try again in a few minutes.",
+      "ambiguous": "Uncertain result: the request may have been billed. Check with the provider before retrying.",
+      "contentRejected": "The provider rejected the content (safety filter). Reword the description.",
+      "invalidRequest": "The provider rejected the request: invalid parameters for this model.",
+      "modelUnavailable": "This model is no longer available at the provider. Pick another one in Settings.",
+      "download": "The result is ready, but downloading it failed.",
+      "unknown": "The provider returned an unexpected error."
+    }
   }
 }

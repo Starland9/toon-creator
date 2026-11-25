@@ -1,19 +1,34 @@
-import { Clapperboard } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { RouterProvider } from "react-router";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useEngineEvents } from "@/lib/events";
+import { queryClient as appQueryClient } from "@/lib/ipc";
+import { getAppRouter } from "@/router";
 
-export function App() {
-  const { t } = useTranslation();
+type AppRouter = ReturnType<typeof getAppRouter>;
 
+interface AppProps {
+  /** The router; defaults to the hash router of the app (tests pass a memory router). */
+  router?: AppRouter;
+  /** The query client; defaults to the one of the app. */
+  queryClient?: QueryClient;
+}
+
+/** Subscribes to the engine's events for as long as the app lives. Renders nothing. */
+function EngineEvents() {
+  useEngineEvents();
+  return null;
+}
+
+export function App({ router = getAppRouter(), queryClient = appQueryClient }: AppProps) {
   return (
-    <TooltipProvider>
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background text-foreground">
-        <Clapperboard className="size-12 text-primary" aria-hidden="true" />
-        <h1 className="text-3xl font-semibold tracking-tight">{t("app.title")}</h1>
-        <p className="text-muted-foreground">{t("app.tagline")}</p>
-      </div>
-      <Toaster />
-    </TooltipProvider>
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <EngineEvents />
+        <RouterProvider router={router} />
+        <Toaster />
+      </TooltipProvider>
+    </QueryClientProvider>
   );
 }

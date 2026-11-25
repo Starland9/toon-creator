@@ -9,5 +9,132 @@
     "confirm": "Confirmer",
     "save": "Enregistrer",
     "close": "Fermer"
+  },
+  "nav": {
+    "label": "Navigation principale",
+    "series": "Séries",
+    "settings": "Réglages",
+    "spending": "Dépenses"
+  },
+  "pages": {
+    "series": { "title": "Séries" },
+    "seriesDetail": { "title": "Série" },
+    "episode": { "title": "Épisode" },
+    "settings": { "title": "Réglages" },
+    "spending": { "title": "Dépenses" },
+    "comingSoon": "Cet écran sera bientôt disponible."
+  },
+  "banner": {
+    "warning": "Avertissement",
+    "startupError": {
+      "title": "Toon Creator n'a pas pu démarrer",
+      "hint": "Corrigez le problème, puis relancez l'application."
+    },
+    "ffmpegMissing": "ffmpeg est introuvable ou inutilisable : le montage et l'export sont désactivés. Installez ffmpeg 6.1 ou plus récent, ou indiquez son emplacement dans les Réglages.",
+    "ffmpegNoLibass": "Votre ffmpeg ne sait pas incruster de sous-titres (libass manquant) : les vidéos exportées n'auront pas de sous-titres.",
+    "keychainUnavailable": "Le trousseau du système est inaccessible : les clés API ne peuvent être ni lues ni enregistrées."
+  },
+  "capabilities": {
+    "Text": "Script",
+    "Image": "Image",
+    "Video": "Vidéo",
+    "Voice": "Voix",
+    "LipSync": "Synchro labiale",
+    "Music": "Musique",
+    "Sfx": "Bruitage"
+  },
+  "cost": {
+    "estimated": "Coût estimé",
+    "actual": "Coût réel"
+  },
+  "budget": {
+    "meterLabel": "Dépenses et plafond de l'épisode",
+    "spent": "Dépensé",
+    "reserved": "Réservé",
+    "cap": "Plafond",
+    "level": {
+      "ok": "Dans le budget",
+      "warning": "Proche du plafond",
+      "exceeded": "Plafond atteint"
+    },
+    "blockedToast": "Génération refusée : le plafond de {{cap}} serait dépassé (coût estimé {{estimate}}, déjà dépensé {{spent}}, réservé {{reserved}})."
+  },
+  "jobs": {
+    "title": "Travaux",
+    "toggle": "Travaux",
+    "description": "Les générations en cours et passées.",
+    "empty": "Aucun travail pour le moment.",
+    "activeCount_one": "{{count}} travail en cours",
+    "activeCount_other": "{{count}} travaux en cours",
+    "attempts_one": "{{count}} essai",
+    "attempts_other": "{{count}} essais",
+    "group": {
+      "attention": "À traiter",
+      "active": "En cours",
+      "failed": "Échoués",
+      "succeeded": "Terminés",
+      "cancelled": "Annulés"
+    },
+    "state": {
+      "queued": "En attente",
+      "submitting": "Envoi",
+      "submitted": "Accepté",
+      "running": "En cours",
+      "downloading": "Téléchargement",
+      "succeeded": "Réussi",
+      "failed": "Échoué",
+      "cancelled": "Annulé",
+      "needs_attention": "À vérifier"
+    },
+    "cancel": "Annuler",
+    "attentionNotice": "Résultat incertain : la requête a peut-être été facturée.",
+    "retry": "Réessayer",
+    "abandon": "Abandonner",
+    "retryConfirm": {
+      "title": "Réessayer cette génération ?",
+      "body": "Le fournisseur a peut-être déjà facturé cette requête : la relancer peut vous la faire payer deux fois.",
+      "confirm": "Réessayer quand même"
+    }
+  },
+  "errors": {
+    "validation": "Certaines informations saisies sont invalides ({{count}}).",
+    "notFound": "Introuvable : {{what}}.",
+    "alreadyExists": "Cet élément existe déjà ({{path}}).",
+    "io": "Un fichier ou un dossier n'a pas pu être lu ou écrit. Vérifiez les droits d'accès et l'espace disque.",
+    "documentInvalid": "Un fichier du projet est illisible ou corrompu ({{path}}).",
+    "unsupportedSchema": "Ces données ont été écrites par une version plus récente de Toon Creator (format {{found}}, cette version gère jusqu'au format {{supported}}). Mettez l'application à jour.",
+    "migrationFailed": "La mise à jour d'un fichier du projet a échoué ({{path}}) : {{reason}}",
+    "invalidPath": "Chemin de fichier invalide.",
+    "seriesMismatch": "Cet épisode n'appartient pas à cette série.",
+    "database": "La base de données locale est inaccessible. Fermez les autres instances de Toon Creator, puis réessayez.",
+    "workspaceLocked": "Le dossier de travail est déjà utilisé par une autre instance de Toon Creator (processus {{pid}}).",
+    "noHomeDir": "Le dossier personnel de l'utilisateur est introuvable : choisissez un dossier de travail dans les Réglages.",
+    "notAFile": "Ce n'est pas un fichier ({{path}}).",
+    "unsupportedMedia": "Ce format de média n'est pas pris en charge.",
+    "fileTooLarge": "Ce fichier est trop volumineux.",
+    "keychainUnavailable": "Le trousseau du système est inaccessible : impossible de lire ou d'enregistrer les clés API.",
+    "secretStore": "Erreur interne du trousseau de clés.",
+    "stageLocked": "Cette action n'est pas possible à cette étape de l'épisode.",
+    "ffmpegMissing": "ffmpeg est introuvable. Installez-le (version 6.1 ou plus récente) ou indiquez son emplacement dans les Réglages.",
+    "ffmpegTooOld": "La version de ffmpeg ({{found}}) est trop ancienne : installez la version 6.1 ou plus récente.",
+    "ffmpegNoLibass": "Votre ffmpeg ne sait pas incruster de sous-titres (libass manquant) : installez une version qui l'inclut.",
+    "mediaProbeFailed": "Impossible d'analyser un fichier média.",
+    "mediaProbeTimeout": "L'analyse d'un fichier média a pris trop de temps.",
+    "providerNotConnected": "Aucune clé API pour {{provider}}. Ajoutez-la dans les Réglages.",
+    "budgetExceeded": "Plafond de dépense dépassé : plafond {{cap}}, déjà dépensé {{spent}}, réservé {{reserved}}, cette génération coûterait {{estimate}} (il manque {{missing}}).",
+    "takeKindMismatch": "Ce résultat ne correspond pas au type de prise demandé.",
+    "internal": "Une erreur inattendue s'est produite.",
+    "provider": {
+      "invalidKey": "Le service a refusé la clé API. Vérifiez-la dans les Réglages.",
+      "noCredit": "Le crédit du compte est épuisé chez le fournisseur. Rechargez-le, puis réessayez.",
+      "rateLimited": "Trop de requêtes envoyées au fournisseur. Patientez un moment avant de réessayer.",
+      "transient": "Le fournisseur est momentanément indisponible. Réessayez dans quelques minutes.",
+      "ambiguous": "Résultat incertain : la requête a peut-être été facturée. Vérifiez chez le fournisseur avant de réessayer.",
+      "contentRejected": "Le fournisseur a refusé le contenu (filtre de sécurité). Reformulez la description.",
+      "invalidRequest": "Le fournisseur a refusé la requête : paramètres invalides pour ce modèle.",
+      "modelUnavailable": "Ce modèle n'est plus disponible chez le fournisseur. Choisissez-en un autre dans les Réglages.",
+      "download": "Le résultat est prêt, mais son téléchargement a échoué.",
+      "unknown": "Le fournisseur a renvoyé une erreur inattendue."
+    }
   }
 }
