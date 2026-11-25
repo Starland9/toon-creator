@@ -1,0 +1,27 @@
+{
+  "tier": "starter",
+  "character_count": 1234,
+  "character_limit": 30000,
+  "max_character_limit_extension": 0,
+  "can_extend_character_limit": false,
+  "allowed_to_extend_character_limit": false,
+  "next_character_count_reset_unix": 1796083200,
+  "voice_slots_used": 3,
+  "professional_voice_slots_used": 0,
+  "voice_limit": 10,
+  "max_voice_add_edits": 20,
+  "voice_add_edit_counter": 1,
+  "professional_voice_limit": 1,
+  "can_extend_voice_limit": false,
+  "can_use_instant_voice_cloning": true,
+  "can_use_professional_voice_cloning": false,
+  "currency": "usd",
+  "status": "active",
+  "billing_period": "monthly_period",
+  "character_refresh_period": "monthly_period",
+  "next_invoice": {
+    "amount_due_cents": 500,
+    "next_payment_attempt_unix": 1796083200
+  },
+  "has_open_invoices": false
+}

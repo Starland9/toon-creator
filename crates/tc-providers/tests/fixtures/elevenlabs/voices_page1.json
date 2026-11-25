@@ -1,0 +1,84 @@
+{
+  "voices": [
+    {
+      "voice_id": "21m00Tcm4TlvDq8ikWAM",
+      "name": "Rachel",
+      "samples": null,
+      "category": "premade",
+      "fine_tuning": {
+        "is_allowed_to_fine_tune": true,
+        "state": {},
+        "verification_failures": [],
+        "verification_attempts_count": 0,
+        "manual_verification_requested": false
+      },
+      "labels": {
+        "accent": "american",
+        "descriptive": "calm",
+        "age": "young",
+        "gender": "female",
+        "language": "en",
+        "use_case": "narration"
+      },
+      "description": null,
+      "preview_url": "https://storage.googleapis.com/eleven-public-prod/premade/voices/21m00Tcm4TlvDq8ikWAM/df6788f9-5c96-470d-8312-aab3b3d8f50a.mp3",
+      "available_for_tiers": [],
+      "settings": null,
+      "sharing": null,
+      "high_quality_base_model_ids": ["eleven_multilingual_v2"],
+      "verified_languages": [
+        {
+          "language": "en",
+          "model_id": "eleven_multilingual_v2",
+          "accent": "american",
+          "locale": "en-US",
+          "preview_url": "https://storage.googleapis.com/eleven-public-prod/premade/voices/21m00Tcm4TlvDq8ikWAM/en.mp3"
+        },
+        {
+          "language": "fr",
+          "model_id": "eleven_multilingual_v2",
+          "accent": "standard",
+          "locale": "fr-FR",
+          "preview_url": "https://storage.googleapis.com/eleven-public-prod/premade/voices/21m00Tcm4TlvDq8ikWAM/fr.mp3"
+        },
+        {
+          "language": "fr",
+          "model_id": "eleven_turbo_v2_5",
+          "accent": "standard",
+          "locale": "fr-FR",
+          "preview_url": null
+        }
+      ],
+      "safety_control": null,
+      "voice_verification": {
+        "requires_verification": false,
+        "is_verified": false,
+        "verification_failures": [],
+        "verification_attempts_count": 0,
+        "language": null,
+        "verification_attempts": null
+      },
+      "permission_level": null,
+      "is_owner": false,
+      "is_legacy": false,
+      "is_mixed": false,
+      "created_at_unix": null
+    },
+    {
+      "voice_id": "pNInz6obpgDQGcFmaJgB",
+      "name": "Adam",
+      "category": "premade",
+      "labels": {
+        "accent": "american",
+        "age": "middle_aged",
+        "gender": "male"
+      },
+      "description": "Deep narrator voice",
+      "preview_url": "https://storage.googleapis.com/eleven-public-prod/premade/voices/pNInz6obpgDQGcFmaJgB/adam.mp3",
+      "verified_languages": []
+    }
+  ],
+  "has_more": true,
+  "total_count": 4,
+  "next_page_token": "ZGVtby1wYWdlLTI="
+}

@@ -1,0 +1,18 @@
+{
+  "voices": [
+    {
+      "voice_id": "bare-voice-id-001"
+    },
+    {
+      "voice_id": "sparse-voice-id-002",
+      "name": null,
+      "labels": null,
+      "preview_url": null,
+      "verified_languages": null,
+      "category": "generated"
+    }
+  ],
+  "has_more": false,
+  "total_count": 4,
+  "next_page_token": null
+}
