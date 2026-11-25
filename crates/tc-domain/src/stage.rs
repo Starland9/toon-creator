@@ -23,6 +23,7 @@ use crate::common::Capability;
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize,
 )]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum EpisodeStage {
     /// Only an idea; no script yet.
     #[default]
@@ -103,6 +104,7 @@ impl EpisodeStage {
 
 /// Something that can happen to an episode and move it between stages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum StageAction {
     /// The user asked for the script to be (re)generated.
     GenerateScript,

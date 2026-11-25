@@ -36,6 +36,7 @@ const BACKGROUND_MUSIC_MAX: usize = 5;
 
 /// Visual style of a series: a prompt and up to 6 style reference images (`style/style-NN.<ext>`).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase", default)]
 pub struct VisualStyle {
     /// Style prompt, at most 2000 characters.
@@ -53,6 +54,7 @@ impl VisualStyle {
 
 /// A series (`series.json`): the recurring universe of the channel.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct Series {
     /// On-disk schema version.
@@ -214,6 +216,7 @@ fn name_key(name: &str) -> Option<String> {
 
 /// A recurring character.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct Character {
     /// Identifier.
@@ -274,6 +277,7 @@ impl Character {
 
 /// The voice a character speaks with.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct VoiceAssignment {
     /// Provider that serves the voice.
@@ -315,6 +319,7 @@ impl VoiceAssignment {
 /// Origin of a voice. JSON: `{"kind":"Library"}`, `{"kind":"Designed","description":"…"}`,
 /// `{"kind":"Cloned","consent":{…}}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "kind", rename_all_fields = "camelCase")]
 pub enum VoiceOrigin {
     /// Picked from the provider's voice library.
@@ -353,6 +358,7 @@ impl VoiceOrigin {
 /// Consent recorded before any voice cloning. Samples are copied to
 /// `characters/<id>/voice-samples/`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct CloneConsent {
     /// Whose voice is cloned.
@@ -379,15 +385,20 @@ impl CloneConsent {
 
 /// Voice synthesis settings.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase", default)]
 pub struct VoiceSettings {
     /// Stability, `0..=1`.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub stability: f32,
     /// Similarity boost, `0..=1`.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub similarity: f32,
     /// Style exaggeration, `0..=1`.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub style: f32,
     /// Speaking speed, `0.7..=1.2`.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub speed: f32,
 }
 
@@ -423,6 +434,7 @@ impl VoiceSettings {
 
 /// A recurring set (decor), e.g. « Salon au rideau jaune ».
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct SetLocation {
     /// Identifier.
@@ -481,6 +493,7 @@ impl SetLocation {
 /// Channel branding. Intro and end card are full video segments of the timeline: their sound is
 /// never mixed under a line and the background music is muted during them.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase", default)]
 pub struct Branding {
     /// Logo overlay.
@@ -514,6 +527,7 @@ impl Branding {
 
 /// Corner of the frame a logo is pinned to (inside the TikTok safe zone).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum LogoPosition {
     /// Top left (default).
     #[default]
@@ -528,6 +542,7 @@ pub enum LogoPosition {
 
 /// Logo overlay. Defaults: `TopLeft`, opacity 0.85, 18 % of the frame width.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct Logo {
     /// The logo image (`branding/logo.<ext>`).
@@ -537,9 +552,11 @@ pub struct Logo {
     pub position: LogoPosition,
     /// Opacity, `0..=1`.
     #[serde(default = "Logo::default_opacity")]
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub opacity: f32,
     /// Width as a percentage of the frame width, `(0, 100]`.
     #[serde(default = "Logo::default_width_pct")]
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub width_pct: f32,
 }
 
@@ -576,6 +593,7 @@ impl Logo {
 
 /// Where the intro segment is inserted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum IntroPosition {
     /// After the first shot, so the hook stays first (default).
     #[default]
@@ -586,6 +604,7 @@ pub enum IntroPosition {
 
 /// Intro segment: a still image, optionally with an audio clip.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct Intro {
     /// The intro image (`branding/intro.<ext>`).
@@ -595,6 +614,7 @@ pub struct Intro {
     pub audio: Option<AudioClip>,
     /// Duration in seconds: the clip length if there is audio, else 3 s.
     #[serde(default = "Intro::default_duration_s")]
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub duration_s: f32,
     /// Insertion point.
     #[serde(default)]
@@ -634,6 +654,7 @@ impl Intro {
 /// End card segment: a still image (fitted to 1080×1920, blurred background if the ratio
 /// differs), optionally with an audio clip.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct EndCard {
     /// The end card image (`branding/endcard.<ext>`).
@@ -643,6 +664,7 @@ pub struct EndCard {
     pub audio: Option<AudioClip>,
     /// Duration in seconds: the clip length if there is audio, else 2 s.
     #[serde(default = "EndCard::default_duration_s")]
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub duration_s: f32,
 }
 
@@ -677,16 +699,20 @@ impl EndCard {
 
 /// An excerpt of an imported branding audio file: `0 <= inS < outS <= file duration`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct AudioClip {
     /// The branding audio file (`branding/audio-NN.<ext>`).
     pub file: AssetPath,
     /// Start of the excerpt, in seconds.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub in_s: f32,
     /// End of the excerpt, in seconds.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub out_s: f32,
     /// Fade-out length, in seconds (default 0.3).
     #[serde(default = "AudioClip::default_fade_out_s")]
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub fade_out_s: f32,
 }
 
@@ -761,6 +787,7 @@ impl AudioClip {
 
 /// A background music track of the series (instrumental).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct BackgroundMusic {
     /// The audio file (`music/music-NN.<ext>`).
@@ -780,6 +807,7 @@ impl BackgroundMusic {
 /// Origin of a music track. JSON: `{"kind":"Imported","rightsConfirmed":true}` or
 /// `{"kind":"Generated","takeId":"…"}`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "kind", rename_all_fields = "camelCase")]
 pub enum MusicOrigin {
     /// Imported by the user, who must have ticked « j'ai les droits ».

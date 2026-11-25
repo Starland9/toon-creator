@@ -15,8 +15,13 @@ const MICROS_PER_USD: i64 = 1_000_000;
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize,
 )]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(transparent)]
-pub struct UsdMicros(i64);
+pub struct UsdMicros(
+    // TypeScript has no 64-bit integer: amounts cross the IPC boundary as plain numbers (an
+    // amount stays far below 2^53 micro-dollars, i.e. 9 billion dollars).
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))] i64,
+);
 
 impl UsdMicros {
     /// Zero dollars.

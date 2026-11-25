@@ -9,11 +9,17 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# Derives `specta::Type` on the catalog types the UI receives (`ModelSpec`, `Pricing`...).
+specta = ["dep:specta", "dep:specta-typescript", "tc-domain/specta"]
+
 [dependencies]
 tc-domain = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
+specta = { workspace = true, optional = true }
+specta-typescript = { workspace = true, optional = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

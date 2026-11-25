@@ -17,6 +17,7 @@ const COVER_TITLE_MAX: usize = 60;
 
 /// Reference to a media: a take of the episode or a file of the episode folder (`media/…`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "kind", rename_all_fields = "camelCase")]
 pub enum MediaRef {
     /// A take, by id.
@@ -33,18 +34,21 @@ pub enum MediaRef {
 
 /// Background music of the episode.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct MusicTrack {
     /// The audio.
     pub media: MediaRef,
     /// Volume in dB (default -14).
     #[serde(default = "MusicTrack::default_volume_db")]
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub volume_db: f32,
     /// Lower the music under voices (default true).
     #[serde(default = "MusicTrack::default_ducking")]
     pub ducking: bool,
     /// Where in the audio the music starts, in seconds (default 0).
     #[serde(default)]
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub start_offset_s: f32,
 }
 
@@ -85,6 +89,7 @@ impl MusicTrack {
 
 /// A sound effect placed on a shot.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct SfxCue {
     /// Identifier.
@@ -92,9 +97,11 @@ pub struct SfxCue {
     /// The sound.
     pub asset: MediaRef,
     /// Position inside the shot, in seconds.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub at_s: f32,
     /// Gain in dB relative to the global effects volume.
     #[serde(default)]
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub volume_db: f32,
 }
 
@@ -122,6 +129,7 @@ impl SfxCue {
 
 /// Subtitle look.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum SubtitlePreset {
     /// Big bold TikTok-style captions (default; more presets may be added later).
     #[default]
@@ -130,6 +138,7 @@ pub enum SubtitlePreset {
 
 /// Subtitle settings.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase", default)]
 pub struct SubtitleSettings {
     /// Burn subtitles in (default true).
@@ -155,6 +164,7 @@ impl Default for SubtitleSettings {
 
 /// Which branding elements of the series are applied to this episode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase", default)]
 pub struct BrandingEnabled {
     /// Logo overlay.
@@ -177,6 +187,7 @@ impl Default for BrandingEnabled {
 
 /// Cover image choice; `None` = first shot and the episode title.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase", default)]
 pub struct CoverSettings {
     /// Shot whose key image is the cover.
@@ -187,17 +198,21 @@ pub struct CoverSettings {
 
 /// Everything the user decides while editing (`episode.json › edit`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase", default)]
 pub struct EditDecisions {
     /// Background music; `None` = no music.
     pub music: Option<MusicTrack>,
     /// Voice gain in dB (default 0).
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub voice_volume_db: f32,
     /// Sound-effects gain in dB (default -6).
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub sfx_volume_db: f32,
     /// Subtitles.
     pub subtitles: SubtitleSettings,
     /// Loudness target in LUFS (default -14).
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub loudness_target_lufs: f32,
     /// Branding toggles.
     pub branding_enabled: BrandingEnabled,

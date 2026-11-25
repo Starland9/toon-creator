@@ -15,6 +15,7 @@ pub const DEFAULT_ESTIMATED_OUTPUT_TOKENS: u32 = 4000;
 
 /// One model offered by one provider, with its prices and how to call it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ModelSpec {
     /// The provider that serves the model.
@@ -35,6 +36,7 @@ pub struct ModelSpec {
     pub limits: ModelLimits,
     /// Parameters sent as is to the model (always a JSON object).
     #[serde(default = "empty_object")]
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Unknown))]
     pub defaults: Value,
     /// Generic parameter name -> name at the model. A `:int` / `:string` suffix forces the type
     /// of `durationS`; a `null` value means the parameter is not supported by the model.
@@ -94,16 +96,20 @@ impl ModelSpec {
 
 /// Technical limits of a model. Every field is optional in the file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct ModelLimits {
     /// Shortest accepted duration, in seconds.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "specta", specta(type = Option<specta_typescript::Number>))]
     pub min_duration_s: Option<f64>,
     /// Longest accepted duration, in seconds.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "specta", specta(type = Option<specta_typescript::Number>))]
     pub max_duration_s: Option<f64>,
     /// Duration granularity; `1` = whole seconds only.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "specta", specta(type = Option<specta_typescript::Number>))]
     pub duration_step_s: Option<f64>,
     /// Maximum number of reference images.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -161,6 +167,7 @@ impl ModelLimits {
 
 /// How a model is billed. Tagged by `kind` in JSON. All prices are in micro-dollars.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "kind", rename_all_fields = "camelCase", deny_unknown_fields)]
 pub enum Pricing {
     /// Billed per generated second, flat or per resolution tier.
@@ -173,6 +180,7 @@ pub enum Pricing {
         by_resolution: BTreeMap<String, UsdMicros>,
         /// Shortest billed duration: shorter clips are billed as this many seconds.
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "specta", specta(type = Option<specta_typescript::Number>))]
         min_billed_seconds: Option<f64>,
     },
     /// Billed per minute of media.
@@ -215,6 +223,7 @@ pub enum Pricing {
         usd_micros: UsdMicros,
         /// Seconds of media included in the flat price.
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "specta", specta(type = Option<specta_typescript::Number>))]
         included_seconds: Option<f64>,
         /// Price of each second beyond the included ones.
         #[serde(default, skip_serializing_if = "Option::is_none")]

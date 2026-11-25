@@ -53,6 +53,7 @@ pub enum ValueError {
 
 /// One step of the pipeline = one capability. Serialized as the variant name (`"LipSync"`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum Capability {
     /// Script writing (LLM).
     Text,
@@ -124,6 +125,15 @@ macro_rules! validated_string {
         #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
         #[serde(try_from = "String")]
         pub struct $name(String);
+
+        // A plain string on the wire. Written by hand because specta refuses the asymmetric
+        // `try_from` conversion in the unified (no serialize/deserialize phases) export.
+        #[cfg(feature = "specta")]
+        impl specta::Type for $name {
+            fn definition(types: &mut specta::Types) -> specta::datatype::DataType {
+                <String as specta::Type>::definition(types)
+            }
+        }
 
         impl $name {
             /// Validates and wraps `value`.
@@ -320,6 +330,7 @@ impl Default for LanguageTag {
 /// A model chosen for a step: `{ provider, model }`. It must exist in the catalog to be used for
 /// a generation (checked by the engine, not here).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct ModelRef {
     /// The provider that serves the model.
@@ -352,6 +363,7 @@ impl ModelRef {
 /// Version of the on-disk schema of `series.json` / `episode.json` / `settings.json`.
 /// Serialized as a bare number; v1 = `1`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(transparent)]
 pub struct SchemaVersion(u32);
 

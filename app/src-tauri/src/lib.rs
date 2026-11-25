@@ -11,6 +11,7 @@
 //! * [`media_server`]: the local HTTP server of the workspace files (research.md R8).
 
 pub mod commands;
+pub mod dto;
 pub mod error;
 pub mod events;
 pub mod media_server;
@@ -45,6 +46,22 @@ fn specta_builder() -> Builder<tauri::Wry> {
             system::media_base_url,
             system::startup_error,
         ])
+        // The payloads of the engine's events (`job://updated`...): events are not commands, so
+        // they are registered by hand to reach `bindings.ts`.
+        .typ::<dto::JobDto>()
+        .typ::<dto::EpisodeUpdated>()
+        .typ::<dto::BudgetBlocked>()
+        .typ::<dto::RenderProgress>()
+        .typ::<dto::RenderDone>()
+        .typ::<dto::RenderFailed>()
+        // The domain objects the screens read and edit, before any command returns them.
+        .typ::<tc_domain::Series>()
+        .typ::<tc_domain::Episode>()
+        .typ::<tc_domain::AppSettings>()
+        .typ::<tc_domain::ValidationError>()
+        .typ::<tc_domain::StageAction>()
+        .typ::<tc_catalog::ModelSpec>()
+        .typ::<tc_catalog::CatalogWarning>()
 }
 
 /// Writes the TypeScript bindings for all registered commands to `path`.
@@ -127,6 +144,24 @@ mod tests {
             "export type AppError",
             "i18nKey",
             "DoctorReport",
+            // The payloads of the engine's events.
+            "export type JobDto",
+            "export type JobState",
+            "export type EpisodeUpdated",
+            "export type BudgetBlocked",
+            "export type RenderProgress",
+            "export type RenderDone",
+            "export type RenderFailed",
+            "export type RenderId = string",
+            // The domain: money and ids are plain numbers and strings.
+            "export type UsdMicros = number",
+            "export type SeriesId = string",
+            "createdAt: string",
+            "export type Series",
+            "export type Episode",
+            "export type AppSettings",
+            "export type ModelSpec",
+            "export type CatalogWarning",
         ] {
             assert!(
                 bindings.contains(expected),

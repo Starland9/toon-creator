@@ -5189,6 +5189,7 @@ dependencies = [
  "serde",
  "serde_json",
  "specta",
+ "specta-typescript",
  "thiserror 2.0.21",
  "uuid",
 ]
@@ -5589,6 +5590,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
  "tauri-specta",
+ "tc-catalog",
  "tc-domain",
  "tc-engine",
  "tc-providers",

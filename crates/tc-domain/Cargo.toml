@@ -9,9 +9,21 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# Derives `specta::Type` on every public serde type, so the desktop shell can export TypeScript
+# bindings of the domain (research.md R1). Off by default: the core does not depend on specta.
+specta = ["dep:specta", "dep:specta-typescript"]
+
 [dependencies]
 chrono = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 uuid = { workspace = true }
+
+# `chrono` / `uuid`: specta knows `DateTime<Utc>` and `Uuid` as strings (they are serialized as
+# ISO-8601 and hyphenated UUID strings). `specta-typescript` provides `Number`: floats and
+# 64-bit integers are exported as a plain `number` (by default specta writes `number | null` for
+# floats and refuses i64).
+specta = { workspace = true, optional = true, features = ["chrono", "uuid"] }
+specta-typescript = { workspace = true, optional = true }

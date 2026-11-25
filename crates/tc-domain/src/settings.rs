@@ -13,6 +13,7 @@ use crate::validation::{ValidationError, ValidationResult, check_text, run};
 
 /// Language of the user interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "lowercase")]
 pub enum UiLanguage {
     /// French (default).
@@ -24,6 +25,7 @@ pub enum UiLanguage {
 
 /// Result of the last connection check of a provider.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum ConnectionStatus {
     /// Never verified.
     #[default]
@@ -40,6 +42,7 @@ pub enum ConnectionStatus {
 
 /// Per-provider settings (never the key).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase", default)]
 pub struct ProviderSettings {
     /// Whether the provider is offered in the model pickers.
@@ -52,6 +55,7 @@ pub struct ProviderSettings {
 
 /// `settings.json`. Every field has a default so that a partial or hand-edited file loads.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase", default)]
 pub struct AppSettings {
     /// On-disk schema version.

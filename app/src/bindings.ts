@@ -25,6 +25,18 @@ export const commands = {
 };
 
 /* Types */
+/**  The take currently used for each element of a shot. */
+export type ActiveTakes = {
+	/**  Active voice. */
+	voice?: TakeId | null,
+	/**  Active key image. */
+	keyframe?: TakeId | null,
+	/**  Active silent video. */
+	video?: TakeId | null,
+	/**  Active lip-sync clip. */
+	lipsync?: TakeId | null,
+};
+
 /**
  *  The error returned by every command: `{ kind, message, i18nKey, params }`. In TypeScript it is
  *  `AppError`.
@@ -40,6 +52,175 @@ export type AppError = {
 	params: { [key in string]: ParamValue },
 };
 
+/**  `settings.json`. Every field has a default so that a partial or hand-edited file loads. */
+export type AppSettings = {
+	/**  On-disk schema version. */
+	schemaVersion?: SchemaVersion,
+	/**  Language of the UI. */
+	uiLanguage?: UiLanguage,
+	/**
+	 *  Root folder of the workspace. The only absolute path stored anywhere (it is specific to
+	 *  the machine). The default is the literal `~/ToonCreator`: `tc-store` expands `~`.
+	 */
+	workspaceDir?: string,
+	/**  Path of the `ffmpeg` binary; `None` = look it up in the `PATH`. */
+	ffmpegPath?: string | null,
+	/**  Default per-episode budget cap (default 25 USD). */
+	defaultBudgetCap?: UsdMicros,
+	/**  Default model of each pipeline step. */
+	defaultModels?: Partial<{ [key in Capability]: ModelRef }>,
+	/**  Settings of each provider. */
+	providers?: { [key in string]: ProviderSettings },
+	/**  Maximum simultaneous jobs per provider (default 3, at least 1). */
+	maxConcurrentJobsPerProvider?: number,
+};
+
+/**  An excerpt of an imported branding audio file: `0 <= inS < outS <= file duration`. */
+export type AudioClip = {
+	/**  The branding audio file (`branding/audio-NN.<ext>`). */
+	file: string,
+	/**  Start of the excerpt, in seconds. */
+	inS: number,
+	/**  End of the excerpt, in seconds. */
+	outS: number,
+	/**  Fade-out length, in seconds (default 0.3). */
+	fadeOutS?: number,
+};
+
+/**  A background music track of the series (instrumental). */
+export type BackgroundMusic = {
+	/**  The audio file (`music/music-NN.<ext>`). */
+	file: string,
+	/**  Display title. */
+	title: string,
+	/**  Imported (with rights) or generated. */
+	origin: MusicOrigin,
+};
+
+/**
+ *  Channel branding. Intro and end card are full video segments of the timeline: their sound is
+ *  never mixed under a line and the background music is muted during them.
+ */
+export type Branding = {
+	/**  Logo overlay. */
+	logo?: Logo | null,
+	/**  Intro segment. */
+	intro?: Intro | null,
+	/**  End card segment. */
+	endCard?: EndCard | null,
+	/**  Imported branding audio files (`branding/audio-NN.<ext>`), e.g. the channel jingle. */
+	audioFiles?: string[],
+};
+
+/**  Which branding elements of the series are applied to this episode. */
+export type BrandingEnabled = {
+	/**  Logo overlay. */
+	logo?: boolean,
+	/**  Intro segment. */
+	intro?: boolean,
+	/**  End card segment. */
+	endCard?: boolean,
+};
+
+/**  `budget://blocked`: a generation was refused by the spending cap of the episode. */
+export type BudgetBlocked = {
+	/**  The episode. */
+	episodeId: EpisodeId,
+	/**  Its cap. */
+	cap: UsdMicros,
+	/**  Already spent. */
+	spent: UsdMicros,
+	/**  Committed to jobs in progress. */
+	reserved: UsdMicros,
+	/**  What the refused generation would have cost. */
+	estimate: UsdMicros,
+};
+
+/**  One step of the pipeline = one capability. Serialized as the variant name (`"LipSync"`). */
+export type Capability = 
+/**  Script writing (LLM). */
+"Text" | 
+/**  Key images. */
+"Image" | 
+/**  Image-to-video clips. */
+"Video" | 
+/**  Speech synthesis. */
+"Voice" | 
+/**  Lip-sync of a clip with a voice. */
+"LipSync" | 
+/**  Background music. */
+"Music" | 
+/**  Sound effects. */
+"Sfx";
+
+/**  Which file a warning comes from. */
+export type CatalogSource = 
+/**  The catalog compiled into the application. */
+"Embedded" | 
+/**  `<workspace>/catalog.override.json`. */
+"Override";
+
+/**  A problem found while loading the catalog. Never fatal: the rest of the catalog is loaded. */
+export type CatalogWarning = {
+	/**  The file the problem was found in. */
+	source: CatalogSource,
+	/**  The entry concerned (`models[3] fal/some-model`, `defaults.Video`), `None` for the file. */
+	entry: string | null,
+	/**  What is wrong and what was done about it. */
+	message: string,
+};
+
+/**  A recurring character. */
+export type Character = {
+	/**  Identifier. */
+	id: CharacterId,
+	/**  Name, 1–40 characters, unique in the series (case-insensitive). */
+	name: string,
+	/**  Appearance and personality, at most 1000 characters; injected in prompts. */
+	description?: string,
+	/**  1–8 reference images (`characters/<id>/ref-NN.<ext>`). */
+	referenceImages?: string[],
+	/**  Voice; required before voice generation (checked by the pipeline, not by `validate`). */
+	voice?: VoiceAssignment | null,
+};
+
+/**  Identifier of a recurring character. */
+export type CharacterId = string;
+
+/**
+ *  Consent recorded before any voice cloning. Samples are copied to
+ *  `characters/<id>/voice-samples/`.
+ */
+export type CloneConsent = {
+	/**  Whose voice is cloned. */
+	personName: string,
+	/**  When the user confirmed they have this person's consent. */
+	confirmedAt: string,
+	/**  The audio samples (at least one). */
+	sampleFiles: string[],
+};
+
+/**  Result of the last connection check of a provider. */
+export type ConnectionStatus = 
+/**  Never verified. */
+"Unknown" | 
+/**  The key works. */
+"Connected" | 
+/**  The provider rejected the key. */
+"InvalidKey" | 
+/**  The key works but the account has no credit. */
+"NoCredit" | 
+/**  The provider could not be reached. */
+"Unreachable";
+
+/**  Cover image choice; `None` = first shot and the episode title. */
+export type CoverSettings = {
+	/**  Shot whose key image is the cover. */
+	shotId?: ShotId | null,
+	/**  Cover title, at most 60 characters. */
+	title?: string | null,
+};
+
 /**  Result of `doctor`: what works on this machine, and what to fix. */
 export type DoctorReport = {
 	/**  ffmpeg and ffprobe, needed to render. */
@@ -52,6 +233,110 @@ export type DoctorReport = {
 	catalogWarnings: number,
 	/**  Why the application did not start fully, if it did not. */
 	startupError: AppError | null,
+};
+
+/**  Everything the user decides while editing (`episode.json › edit`). */
+export type EditDecisions = {
+	/**  Background music; `None` = no music. */
+	music?: MusicTrack | null,
+	/**  Voice gain in dB (default 0). */
+	voiceVolumeDb?: number,
+	/**  Sound-effects gain in dB (default -6). */
+	sfxVolumeDb?: number,
+	/**  Subtitles. */
+	subtitles?: SubtitleSettings,
+	/**  Loudness target in LUFS (default -14). */
+	loudnessTargetLufs?: number,
+	/**  Branding toggles. */
+	brandingEnabled?: BrandingEnabled,
+	/**  Cover. */
+	cover?: CoverSettings,
+};
+
+/**
+ *  End card segment: a still image (fitted to 1080×1920, blurred background if the ratio
+ *  differs), optionally with an audio clip.
+ */
+export type EndCard = {
+	/**  The end card image (`branding/endcard.<ext>`). */
+	image: string,
+	/**  Optional audio excerpt. */
+	audio?: AudioClip | null,
+	/**  Duration in seconds: the clip length if there is audio, else 2 s. */
+	durationS?: number,
+};
+
+/**  An episode (`episode.json`). */
+export type Episode = {
+	/**  On-disk schema version. */
+	schemaVersion?: SchemaVersion,
+	/**  Identifier. */
+	id: EpisodeId,
+	/**  The series it belongs to. */
+	seriesId: SeriesId,
+	/**  Title, 1–100 characters. */
+	title: string,
+	/**  The idea, 1–4000 characters. */
+	idea: string,
+	/**  Tone (« comique absurde »). */
+	tone?: string,
+	/**
+	 *  One-sentence summary, at most 300 characters; generated with the script, editable; feeds
+	 *  the series' lightweight memory.
+	 */
+	summary?: string,
+	/**  Target duration. */
+	targetDuration?: TargetDuration,
+	/**  Characters of the episode: at least one, all in the series. */
+	cast: CharacterId[],
+	/**  Pipeline stage. */
+	stage?: EpisodeStage,
+	/**  Spending cap for this episode (copied from the default at creation). */
+	budgetCap: UsdMicros,
+	/**  Per-step model overrides for this episode. */
+	stageModels?: Partial<{ [key in Capability]: ModelRef }>,
+	/**  The script, once generated. */
+	script?: Script | null,
+	/**  Publication text. */
+	publication?: Publication,
+	/**  Editing decisions. */
+	edit?: EditDecisions,
+	/**  Creation time. */
+	createdAt: string,
+	/**  Last modification time. */
+	updatedAt: string,
+};
+
+/**  Identifier of an episode (`episode.json`). */
+export type EpisodeId = string;
+
+/**
+ *  Where an episode is in the production pipeline. Ordered: `Idea < ScriptDraft < …`, so that
+ *  « stage ≥ ScriptValidated » is a plain comparison. Serialized as the variant name.
+ */
+export type EpisodeStage = 
+/**  Only an idea; no script yet. */
+"Idea" | 
+/**  Script generated, editable. */
+"ScriptDraft" | 
+/**  Script locked; voices and key images may be generated. */
+"ScriptValidated" | 
+/**
+ *  Storyboard (voices + key images) approved and video cost confirmed; videos and lip-sync
+ *  may be generated.
+ */
+"StoryboardValidated" | 
+/**  Every shot has its final video; editing and export are available. */
+"Assembly" | 
+/**  Exported at least once. */
+"Exported";
+
+/**  `episode://updated`: `episode.json` was written, the UI reloads it. */
+export type EpisodeUpdated = {
+	/**  The series of the episode. */
+	seriesId: SeriesId,
+	/**  The episode. */
+	episodeId: EpisodeId,
 };
 
 /**  What sort of failure it is (`AppError.kind`). */
@@ -91,12 +376,254 @@ export type FfmpegReport = {
 	error: AppError | null,
 };
 
+/**  Camera framing of a shot. */
+export type Framing = 
+/**  Wide shot. */
+"Wide" | 
+/**  Medium shot. */
+"Medium" | 
+/**  Close-up. */
+"CloseUp" | 
+/**  Over-the-shoulder. */
+"OverShoulder" | 
+/**  Insert (detail). */
+"Insert";
+
+/**  Intro segment: a still image, optionally with an audio clip. */
+export type Intro = {
+	/**  The intro image (`branding/intro.<ext>`). */
+	image: string,
+	/**  Optional audio excerpt. */
+	audio?: AudioClip | null,
+	/**  Duration in seconds: the clip length if there is audio, else 3 s. */
+	durationS?: number,
+	/**  Insertion point. */
+	position?: IntroPosition,
+};
+
+/**  Where the intro segment is inserted. */
+export type IntroPosition = 
+/**  After the first shot, so the hook stays first (default). */
+"AfterFirstShot" | 
+/**  Before everything. */
+"Start";
+
+/**  What the UI needs to know about a job (`job://updated`, `jobs_list`). */
+export type JobDto = {
+	/**  The job. */
+	id: JobId,
+	/**  The episode it works for. */
+	episodeId: EpisodeId,
+	/**  The series of that episode. */
+	seriesId: SeriesId,
+	/**  The shot concerned, if any. */
+	shotId: ShotId | null,
+	/**  What is generated. */
+	capability: Capability,
+	/**  The provider. */
+	provider: string,
+	/**  The model at that provider. */
+	model: string,
+	/**  Where the job is. */
+	state: JobState,
+	/**  How many submissions were attempted. */
+	attempts: number,
+	/**  Estimated cost. */
+	estimated: UsdMicros,
+	/**  Actual cost, when known. */
+	actual: UsdMicros | null,
+	/**  Machine code of the last error (`ambiguous`, `no_credit`...). */
+	errorKind: string | null,
+	/**  Readable last error (secrets masked). */
+	errorMessage: string | null,
+	/**  The take produced, once the job succeeded. */
+	resultTakeId: TakeId | null,
+	/**  When the job was created. */
+	createdAt: string,
+	/**  When the job last changed. */
+	updatedAt: string,
+};
+
+/**  Identifier of a generation job (SQLite `jobs` table). */
+export type JobId = string;
+
+/**  Where a job is. `needs_attention`: the billing outcome is unknown and the user must decide. */
+export type JobState = 
+/**  Waiting for a worker (also: back after a transient error). */
+"queued" | 
+/**  The submission request is being sent. */
+"submitting" | 
+/**  The provider accepted the job. */
+"submitted" | 
+/**  The provider is working on it. */
+"running" | 
+/**  The result is being downloaded. */
+"downloading" | 
+/**  Done: the result is a take. */
+"succeeded" | 
+/**  Definitive failure. */
+"failed" | 
+/**  Cancelled by the user. */
+"cancelled" | 
+/**  Ambiguous outcome (billing uncertain): never retried automatically. */
+"needs_attention";
+
 /**  The system keychain. */
 export type KeychainReport = {
 	/**  The keychain answered. */
 	available: boolean,
 	/**  Why it did not. */
 	error: AppError | null,
+};
+
+/**  A line of dialogue (at most one per shot). */
+export type Line = {
+	/**  Who speaks (a cast member). */
+	speaker: CharacterId,
+	/**  What is said, 1–400 characters. */
+	text: string,
+	/**  Emotion (« blasé »), sent to the voice and video prompts. */
+	emotion: string,
+	/**
+	 *  `true` when the speaker is not visible: no lip-sync, and the speaker need not be in
+	 *  `charactersPresent`.
+	 */
+	offScreen: boolean,
+};
+
+/**  Logo overlay. Defaults: `TopLeft`, opacity 0.85, 18 % of the frame width. */
+export type Logo = {
+	/**  The logo image (`branding/logo.<ext>`). */
+	image: string,
+	/**  Corner. */
+	position?: LogoPosition,
+	/**  Opacity, `0..=1`. */
+	opacity?: number,
+	/**  Width as a percentage of the frame width, `(0, 100]`. */
+	widthPct?: number,
+};
+
+/**  Corner of the frame a logo is pinned to (inside the TikTok safe zone). */
+export type LogoPosition = 
+/**  Top left (default). */
+"TopLeft" | 
+/**  Top right. */
+"TopRight" | 
+/**  Bottom left. */
+"BottomLeft" | 
+/**  Bottom right. */
+"BottomRight";
+
+/**
+ *  Technical metadata of a media file (from ffprobe or the provider). Absent values are omitted
+ *  from the JSON.
+ */
+export type MediaMeta = {
+	/**  Duration in seconds. */
+	durationS?: number | null,
+	/**  Width in pixels. */
+	width?: number | null,
+	/**  Height in pixels. */
+	height?: number | null,
+	/**  Word timings (voice takes). */
+	wordTimings?: WordTiming[] | null,
+};
+
+/**  Reference to a media: a take of the episode or a file of the episode folder (`media/…`). */
+export type MediaRef = 
+/**  A take, by id. */
+{ kind: "Take"; 
+/**  The take. */
+takeId: TakeId } | 
+/**  A file, by relative path. An imported file requires « j'ai les droits » at import time. */
+{ kind: "Asset"; 
+/**  The file. */
+path: string };
+
+/**  Technical limits of a model. Every field is optional in the file. */
+export type ModelLimits = {
+	/**  Shortest accepted duration, in seconds. */
+	minDurationS?: number | null,
+	/**  Longest accepted duration, in seconds. */
+	maxDurationS?: number | null,
+	/**  Duration granularity; `1` = whole seconds only. */
+	durationStepS?: number | null,
+	/**  Maximum number of reference images. */
+	maxRefImages?: number | null,
+	/**  Maximum number of characters of text (voice models). */
+	maxChars?: number | null,
+	/**  Accepted resolutions (`"720p"`, `"1080p"`...). */
+	resolutions?: string[],
+	/**  How long to wait for a job, in seconds. */
+	maxWaitS?: number,
+};
+
+/**
+ *  A model chosen for a step: `{ provider, model }`. It must exist in the catalog to be used for
+ *  a generation (checked by the engine, not here).
+ */
+export type ModelRef = {
+	/**  The provider that serves the model. */
+	provider: string,
+	/**  The model identifier at that provider (`ModelSpec.modelId`). */
+	model: string,
+};
+
+/**  One model offered by one provider, with its prices and how to call it. */
+export type ModelSpec = {
+	/**  The provider that serves the model. */
+	provider: string,
+	/**  Identifier of the model at the provider (e.g. a fal endpoint). May contain slashes. */
+	modelId: string,
+	/**  The pipeline step this model can perform. */
+	capability: Capability,
+	/**  Name shown to the user. */
+	displayName: string,
+	/**  Free-form remark shown next to the model. */
+	notes?: string | null,
+	/**  How the model is billed. */
+	pricing: Pricing,
+	/**  Technical limits of the model. */
+	limits?: ModelLimits,
+	/**  Parameters sent as is to the model (always a JSON object). */
+	defaults?: unknown,
+	/**
+	 *  Generic parameter name -> name at the model. A `:int` / `:string` suffix forces the type
+	 *  of `durationS`; a `null` value means the parameter is not supported by the model.
+	 */
+	paramMap?: { [key in string]: string | null },
+	/**  JSON path of the media in the provider's result (e.g. `images[0].url`, `video.url`). */
+	outputPath?: string | null,
+	/**  The model produces sound with no way to avoid it: the track is removed when editing. */
+	stripAudio?: boolean,
+	/**  Withdrawn model: still resolvable for old projects, but not to be offered any more. */
+	deprecated?: boolean,
+};
+
+/**
+ *  Origin of a music track. JSON: `{"kind":"Imported","rightsConfirmed":true}` or
+ *  `{"kind":"Generated","takeId":"…"}`.
+ */
+export type MusicOrigin = 
+/**  Imported by the user, who must have ticked « j'ai les droits ». */
+{ kind: "Imported"; 
+/**  Must be `true`. */
+rightsConfirmed: boolean } | 
+/**  Generated by a music model. */
+{ kind: "Generated"; 
+/**  The take that produced the file. */
+takeId: TakeId };
+
+/**  Background music of the episode. */
+export type MusicTrack = {
+	/**  The audio. */
+	media: MediaRef,
+	/**  Volume in dB (default -14). */
+	volumeDb?: number,
+	/**  Lower the music under voices (default true). */
+	ducking?: boolean,
+	/**  Where in the audio the music starts, in seconds (default 0). */
+	startOffsetS?: number,
 };
 
 /**
@@ -119,3 +646,443 @@ null |
 ParamValue[] | 
 /**  An object. */
 { [key in string]: ParamValue };
+
+/**  How a model is billed. Tagged by `kind` in JSON. All prices are in micro-dollars. */
+export type Pricing = 
+/**  Billed per generated second, flat or per resolution tier. */
+{ kind: "PerSecond"; 
+/**  Flat rate, used when no resolution tier applies. */
+usdMicrosPerSecond?: UsdMicros | null; 
+/**  Rate per second by resolution (`"720p"` -> price). */
+byResolution?: { [key in string]: UsdMicros }; 
+/**  Shortest billed duration: shorter clips are billed as this many seconds. */
+minBilledSeconds?: number | null } | 
+/**  Billed per minute of media. */
+{ kind: "PerMinute"; 
+/**  Price of one minute. */
+usdMicrosPerMinute: UsdMicros; 
+/**  Every started minute is billed in full. */
+roundUpToMinute?: boolean } | 
+/**  Billed per generated image. */
+{ kind: "PerImage"; 
+/**  Price of one image. */
+usdMicrosPerImage: UsdMicros; 
+/**  Extra price per reference image sent, for each generated image. */
+usdMicrosPerReferenceImage?: UsdMicros | null } | 
+/**  Billed per thousand characters of text. */
+{ kind: "PerThousandChars"; 
+/**  Price of 1 000 characters. */
+usdMicrosPer1kChars: UsdMicros } | 
+/**  Billed per million tokens, input and output separately. */
+{ kind: "PerMillionTokens"; 
+/**  Price of one million input tokens. */
+inputUsdMicrosPerMTok: UsdMicros; 
+/**  Price of one million output tokens. */
+outputUsdMicrosPerMTok: UsdMicros; 
+/**  Output size assumed when the caller gives none. */
+estimatedOutputTokens?: number } | 
+/**  Flat price per request, with an optional duration included and a price per extra second. */
+{ kind: "PerRequest"; 
+/**  Price of one request. */
+usdMicros: UsdMicros; 
+/**  Seconds of media included in the flat price. */
+includedSeconds?: number | null; 
+/**  Price of each second beyond the included ones. */
+usdMicrosPerExtraSecond?: UsdMicros | null };
+
+/**  Per-provider settings (never the key). */
+export type ProviderSettings = {
+	/**  Whether the provider is offered in the model pickers. */
+	enabled?: boolean,
+	/**  When the key was last verified. */
+	lastVerifiedAt?: string | null,
+	/**  Outcome of the last verification. */
+	lastStatus?: ConnectionStatus,
+};
+
+/**
+ *  TikTok publication text. `aiLabelReminder` is a constant reminder to tick the platform's
+ *  « AI-generated content » label.
+ */
+export type Publication = {
+	/**  Caption, at most 2200 characters. */
+	caption?: string,
+	/**  At most 10 hashtags, each `#` followed by letters, digits or `_`. */
+	hashtags?: string[],
+	/**  Reminder to label the video as AI-generated (always shown). */
+	aiLabelReminder?: boolean,
+};
+
+/**  `render://done`: a render finished. */
+export type RenderDone = {
+	/**  The render. */
+	renderId: RenderId,
+	/**  The video produced, relative to the workspace with `/` separators. */
+	outputPath: string,
+	/**  `publication.txt`, for an export. */
+	publicationPath: string | null,
+};
+
+/**  `render://failed`: a render failed. */
+export type RenderFailed = {
+	/**  The render. */
+	renderId: RenderId,
+	/**  Why. */
+	error: AppError,
+};
+
+/**  Identifier of a preview or export render (`render://*` events, `render_cancel`): a UUID string. */
+export type RenderId = string;
+
+/**  `render://progress`: a render advances. */
+export type RenderProgress = {
+	/**  The render. */
+	renderId: RenderId,
+	/**  What it is doing (`encode`, `mix`...). */
+	phase: string,
+	/**  Progress of the whole render, from 0 to 1. */
+	progress: number,
+};
+
+/**
+ *  Version of the on-disk schema of `series.json` / `episode.json` / `settings.json`.
+ *  Serialized as a bare number; v1 = `1`.
+ */
+export type SchemaVersion = number;
+
+/**  The script: shots in episode order. */
+export type Script = {
+	/**  The shots. */
+	shots: Shot[],
+};
+
+/**  A series (`series.json`): the recurring universe of the channel. */
+export type Series = {
+	/**  On-disk schema version. */
+	schemaVersion?: SchemaVersion,
+	/**  Identifier. */
+	id: SeriesId,
+	/**  Display name, 1–80 characters. */
+	name: string,
+	/**  Language of the videos. */
+	language?: string,
+	/**  Visual style. */
+	style?: VisualStyle,
+	/**
+	 *  Series bible (concept, personalities, register, running gags), at most 6000 characters,
+	 *  injected in the script prompt.
+	 */
+	bible?: string,
+	/**  Per-episode budget cap overriding the global default. */
+	defaultBudgetCap?: UsdMicros | null,
+	/**  Recurring characters; names unique (case-insensitive). */
+	characters?: Character[],
+	/**  Recurring sets; names unique (case-insensitive). */
+	sets?: SetLocation[],
+	/**  Optional channel branding. */
+	branding?: Branding | null,
+	/**  0–5 instrumental background tracks of the series (`music/music-NN.<ext>`). */
+	backgroundMusic?: BackgroundMusic[],
+	/**  Creation time. */
+	createdAt: string,
+	/**  Last modification time. */
+	updatedAt: string,
+};
+
+/**  Identifier of a series (`series.json`). */
+export type SeriesId = string;
+
+/**  Identifier of a recurring set (decor). */
+export type SetId = string;
+
+/**  A recurring set (decor), e.g. « Salon au rideau jaune ». */
+export type SetLocation = {
+	/**  Identifier. */
+	id: SetId,
+	/**  Name, 1–60 characters, unique in the series (case-insensitive). */
+	name: string,
+	/**  Description, at most 1000 characters. */
+	description?: string,
+	/**  1–6 reference images (`sets/<id>/ref-NN.<ext>`). */
+	referenceImages?: string[],
+};
+
+/**  A sound effect placed on a shot. */
+export type SfxCue = {
+	/**  Identifier. */
+	id: SfxCueId,
+	/**  The sound. */
+	asset: MediaRef,
+	/**  Position inside the shot, in seconds. */
+	atS: number,
+	/**  Gain in dB relative to the global effects volume. */
+	volumeDb?: number,
+};
+
+/**  Identifier of a sound-effect cue placed on a shot. */
+export type SfxCueId = string;
+
+/**  One shot of the script. */
+export type Shot = {
+	/**  Stable identifier (unchanged by reordering). */
+	id: ShotId,
+	/**  What is seen, 1–1500 characters. */
+	visualDescription: string,
+	/**  Framing. */
+	framing: Framing,
+	/**  Camera motion (« léger travelling avant »). */
+	cameraMotion?: string | null,
+	/**  Set (decor) of the shot; its images are references for the key image. */
+	setId?: SetId | null,
+	/**  Characters on screen, a subset of the episode cast. */
+	charactersPresent?: CharacterId[],
+	/**  The line spoken in this shot, if any. */
+	line?: Line | null,
+	/**
+	 *  Planned duration in seconds: estimated at script time, then the voice duration plus
+	 *  margins; 3 s for a shot without a line.
+	 */
+	plannedDurationS: number,
+	/**  Every take, by kind. */
+	takes?: ShotTakes,
+	/**  The take in use, by kind. */
+	active?: ActiveTakes,
+	/**  « To regenerate » flags. */
+	stale?: StaleFlags,
+	/**  Trim of the final clip. */
+	trim?: Trim,
+	/**  Sound-effect cues. */
+	sfx?: SfxCue[],
+};
+
+/**  Identifier of a shot; stable when shots are reordered. */
+export type ShotId = string;
+
+/**  All takes of a shot, by kind (complete history). */
+export type ShotTakes = {
+	/**  Voice takes. */
+	voice?: Take[],
+	/**  Key image takes. */
+	keyframe?: Take[],
+	/**  Silent video takes. */
+	video?: Take[],
+	/**  Lip-sync takes. */
+	lipsync?: Take[],
+};
+
+/**  Something that can happen to an episode and move it between stages. */
+export type StageAction = 
+/**  The user asked for the script to be (re)generated. */
+"GenerateScript" | 
+/**  The script job finished and its result was stored. */
+"ScriptReady" | 
+/**  The user validated the script (pause 1). */
+"ValidateScript" | 
+/**  The user reopened the script for editing. */
+"UnlockScript" | 
+/**  The user validated the storyboard and confirmed the video cost (pause 2). */
+"ValidateStoryboard" | 
+/**  Every shot now has its final active video. */
+"AllVideosReady" | 
+/**  The episode was exported. */
+"Export";
+
+/**
+ *  « To regenerate » flags: set when something an element depends on was modified (FR-020);
+ *  nothing is regenerated automatically.
+ */
+export type StaleFlags = {
+	/**  The voice is out of date. */
+	voice?: boolean,
+	/**  The key image is out of date. */
+	keyframe?: boolean,
+	/**  The video is out of date. */
+	video?: boolean,
+	/**  The lip-sync clip is out of date. */
+	lipsync?: boolean,
+};
+
+/**  Subtitle look. */
+export type SubtitlePreset = 
+/**  Big bold TikTok-style captions (default; more presets may be added later). */
+"TikTokBold";
+
+/**  Subtitle settings. */
+export type SubtitleSettings = {
+	/**  Burn subtitles in (default true). */
+	enabled?: boolean,
+	/**  Look. */
+	preset?: SubtitlePreset,
+	/**  Words shown at once (default 3, at least 1). */
+	maxWordsPerChunk?: number,
+	/**  Manually corrected subtitle text, by shot. */
+	overrides?: { [key in ShotId]: string },
+};
+
+/**  One version of an element of a shot. */
+export type Take = {
+	/**  Identifier. */
+	id: TakeId,
+	/**  What it is. */
+	kind: TakeKind,
+	/**  The media file, relative to the episode folder (`takes/<shotId>/<kind>-<takeId>.<ext>`). */
+	file: string,
+	/**  How it was obtained. */
+	origin: TakeOrigin,
+	/**  The model that produced it; absent when imported. */
+	model?: ModelRef | null,
+	/**  Prompt edited by the user for this take. */
+	promptOverride?: string | null,
+	/**  Fingerprint of the request. */
+	fingerprint?: string | null,
+	/**  Estimated and actual cost. */
+	cost?: TakeCost,
+	/**  Technical metadata. */
+	media?: MediaMeta,
+	/**  Creation time. */
+	createdAt: string,
+};
+
+/**  Estimated and actual cost of a take; both 0 for imports and cache hits. */
+export type TakeCost = {
+	/**  Estimate shown before the generation. */
+	estimated: UsdMicros,
+	/**  Actual cost, when the provider reports it. */
+	actual?: UsdMicros | null,
+};
+
+/**  Identifier of a take (one generated or imported version of an element of a shot). */
+export type TakeId = string;
+
+/**  What a take is. */
+export type TakeKind = 
+/**  Speech audio of a line. */
+"Voice" | 
+/**  Key image of a shot. */
+"Keyframe" | 
+/**  Silent video clip. */
+"Video" | 
+/**  Lip-synced clip (video + voice). */
+"LipSync" | 
+/**  Music. */
+"Music" | 
+/**  Sound effect. */
+"Sfx";
+
+/**  How a take came to be. */
+export type TakeOrigin = 
+/**  Produced by a generation job. */
+{ kind: "Generated"; 
+/**  The job that produced it. */
+jobId: JobId } | 
+/**
+ *  Imported by the user (cost 0, becomes active). Possible for keyframes (PNG/JPG/WebP) and
+ *  videos (MP4/MOV/WebM, ≤ 500 MB), and for imported music and sound effects; never for
+ *  voices or lip-sync clips.
+ */
+{ kind: "Imported" } | 
+/**  Reused from the cache: an identical request had already been paid for (cost 0). */
+{ kind: "CacheHit"; 
+/**  Fingerprint of the original request. */
+fromFingerprint: string };
+
+/**  Target duration of the final video, in seconds. */
+export type TargetDuration = {
+	/**  Minimum, at least 10. */
+	minS: number,
+	/**  Maximum, at most 180, not below the minimum. */
+	maxS: number,
+};
+
+/**  Trim of the final clip of a shot. */
+export type Trim = {
+	/**  Start, in seconds (default 0). */
+	inS?: number,
+	/**  End, in seconds; `None` = until the end of the clip. */
+	outS?: number | null,
+};
+
+/**  Language of the user interface. */
+export type UiLanguage = 
+/**  French (default). */
+"fr" | 
+/**  English. */
+"en";
+
+/**
+ *  An amount of US dollars in millionths of a dollar. Serialized as a bare integer.
+ * 
+ *  Costs and caps are `>= 0`; the type itself allows negative values (differences) and the
+ *  aggregates' `validate()` reject them where they make no sense.
+ */
+export type UsdMicros = number;
+
+/**  One rule violation found by a `validate()` method. */
+export type ValidationError = {
+	/**  Location of the faulty field (`characters[1].name`); empty for the aggregate itself. */
+	path: string,
+	/**  Stable, translatable code (`name.tooLong`). */
+	code: string,
+	/**  Values for message interpolation (`{"max": "40"}`). */
+	params?: { [key in string]: string },
+};
+
+/**  Visual style of a series: a prompt and up to 6 style reference images (`style/style-NN.<ext>`). */
+export type VisualStyle = {
+	/**  Style prompt, at most 2000 characters. */
+	prompt?: string,
+	/**  Style reference images, at most 6. */
+	images?: string[],
+};
+
+/**  The voice a character speaks with. */
+export type VoiceAssignment = {
+	/**  Provider that serves the voice. */
+	provider: string,
+	/**  Voice identifier at the provider. */
+	voiceId: string,
+	/**  Human-readable voice name. */
+	voiceName: string,
+	/**  Where the voice comes from. */
+	origin: VoiceOrigin,
+	/**  Synthesis settings. */
+	settings?: VoiceSettings,
+};
+
+/**
+ *  Origin of a voice. JSON: `{"kind":"Library"}`, `{"kind":"Designed","description":"…"}`,
+ *  `{"kind":"Cloned","consent":{…}}`.
+ */
+export type VoiceOrigin = 
+/**  Picked from the provider's voice library. */
+{ kind: "Library" } | 
+/**  Designed from a text description (at most 1000 characters). */
+{ kind: "Designed"; 
+/**  The description the voice was designed from. */
+description: string } | 
+/**  Cloned from samples, with the consent of the person (mandatory). */
+{ kind: "Cloned"; 
+/**  Proof of consent and the copied samples. */
+consent: CloneConsent };
+
+/**  Voice synthesis settings. */
+export type VoiceSettings = {
+	/**  Stability, `0..=1`. */
+	stability?: number,
+	/**  Similarity boost, `0..=1`. */
+	similarity?: number,
+	/**  Style exaggeration, `0..=1`. */
+	style?: number,
+	/**  Speaking speed, `0.7..=1.2`. */
+	speed?: number,
+};
+
+/**  One word of a voice take with its timing (grouped from the provider's character alignment). */
+export type WordTiming = {
+	/**  The word. */
+	word: string,
+	/**  Start, in seconds from the beginning of the audio. */
+	startS: number,
+	/**  End, in seconds. */
+	endS: number,
+};

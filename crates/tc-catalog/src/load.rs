@@ -14,6 +14,7 @@ use crate::model::ModelSpec;
 
 /// Which file a warning comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum CatalogSource {
     /// The catalog compiled into the application.
     Embedded,
@@ -32,6 +33,7 @@ impl fmt::Display for CatalogSource {
 
 /// A problem found while loading the catalog. Never fatal: the rest of the catalog is loaded.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct CatalogWarning {
     /// The file the problem was found in.
     pub source: CatalogSource,

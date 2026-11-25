@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 
 /// One rule violation found by a `validate()` method.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct ValidationError {
     /// Location of the faulty field (`characters[1].name`); empty for the aggregate itself.

@@ -44,6 +44,7 @@ const SHOT_KINDS: [(TakeKind, &str); 4] = [
 
 /// Target duration of the final video, in seconds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct TargetDuration {
     /// Minimum, at least 10.
@@ -81,6 +82,7 @@ impl TargetDuration {
 /// TikTok publication text. `aiLabelReminder` is a constant reminder to tick the platform's
 /// « AI-generated content » label.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase", default)]
 pub struct Publication {
     /// Caption, at most 2200 characters.
@@ -123,6 +125,7 @@ fn is_valid_hashtag(tag: &str) -> bool {
 
 /// An episode (`episode.json`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct Episode {
     /// On-disk schema version.
@@ -329,6 +332,7 @@ impl Episode {
 
 /// The script: shots in episode order.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct Script {
     /// The shots.
@@ -337,6 +341,7 @@ pub struct Script {
 
 /// Camera framing of a shot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum Framing {
     /// Wide shot.
     Wide,
@@ -352,6 +357,7 @@ pub enum Framing {
 
 /// A line of dialogue (at most one per shot).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct Line {
     /// Who speaks (a cast member).
@@ -417,6 +423,7 @@ impl Line {
 
 /// All takes of a shot, by kind (complete history).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase", default)]
 pub struct ShotTakes {
     /// Voice takes.
@@ -456,6 +463,7 @@ impl ShotTakes {
 
 /// The take currently used for each element of a shot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase", default)]
 pub struct ActiveTakes {
     /// Active voice.
@@ -496,6 +504,7 @@ impl ActiveTakes {
 /// « To regenerate » flags: set when something an element depends on was modified (FR-020);
 /// nothing is regenerated automatically.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase", default)]
 pub struct StaleFlags {
     /// The voice is out of date.
@@ -535,11 +544,14 @@ impl StaleFlags {
 
 /// Trim of the final clip of a shot.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase", default)]
 pub struct Trim {
     /// Start, in seconds (default 0).
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub in_s: f32,
     /// End, in seconds; `None` = until the end of the clip.
+    #[cfg_attr(feature = "specta", specta(type = Option<specta_typescript::Number>))]
     pub out_s: Option<f32>,
 }
 
@@ -560,6 +572,7 @@ impl Trim {
 
 /// One shot of the script.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct Shot {
     /// Stable identifier (unchanged by reordering).
@@ -582,6 +595,7 @@ pub struct Shot {
     pub line: Option<Line>,
     /// Planned duration in seconds: estimated at script time, then the voice duration plus
     /// margins; 3 s for a shot without a line.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub planned_duration_s: f32,
     /// Every take, by kind.
     #[serde(default)]

@@ -13,6 +13,7 @@ use crate::validation::{ValidationError, ValidationResult, check_range, index, j
 
 /// What a take is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum TakeKind {
     /// Speech audio of a line.
     Voice,
@@ -55,6 +56,7 @@ impl TakeKind {
 
 /// How a take came to be.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "kind", rename_all_fields = "camelCase")]
 pub enum TakeOrigin {
     /// Produced by a generation job.
@@ -75,6 +77,7 @@ pub enum TakeOrigin {
 
 /// Estimated and actual cost of a take; both 0 for imports and cache hits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct TakeCost {
     /// Estimate shown before the generation.
@@ -94,23 +97,28 @@ impl TakeCost {
 
 /// One word of a voice take with its timing (grouped from the provider's character alignment).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct WordTiming {
     /// The word.
     pub word: String,
     /// Start, in seconds from the beginning of the audio.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub start_s: f32,
     /// End, in seconds.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub end_s: f32,
 }
 
 /// Technical metadata of a media file (from ffprobe or the provider). Absent values are omitted
 /// from the JSON.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase", default)]
 pub struct MediaMeta {
     /// Duration in seconds.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "specta", specta(type = Option<specta_typescript::Number>))]
     pub duration_s: Option<f32>,
     /// Width in pixels.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -125,6 +133,7 @@ pub struct MediaMeta {
 
 /// One version of an element of a shot.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct Take {
     /// Identifier.

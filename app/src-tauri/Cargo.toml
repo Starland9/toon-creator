@@ -31,7 +31,10 @@ tauri-specta = { workspace = true }
 specta = { workspace = true, features = ["serde_json"] }
 specta-typescript = { workspace = true }
 
-# The core: the shell only validates input, calls the engine and forwards its events.
+# The core: the shell only validates input, calls the engine and forwards its events. The domain
+# and the catalog derive `specta::Type` (feature `specta`) so their types reach `bindings.ts`.
+tc-catalog = { workspace = true, features = ["specta"] }
+tc-domain = { workspace = true, features = ["specta"] }
 tc-engine = { workspace = true }
 tc-providers = { workspace = true }
 tc-secrets = { workspace = true }
@@ -51,7 +54,6 @@ uuid = { workspace = true, features = ["v4"] }
 [dev-dependencies]
 async-trait = { workspace = true }
 secrecy = { workspace = true }
-tc-domain = { workspace = true }
 tc-testkit = { workspace = true }
 reqwest = { workspace = true }
 tempfile = { workspace = true }
