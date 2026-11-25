@@ -1,0 +1,9 @@
+---
+source: crates/tc-render/tests/publication.rs
+expression: "publication_text(&publication(), &language(\"fr-FR\"), \"Le lapin\")"
+---
+Le lapin qui avait peur des carottes 🥕 Regardez jusqu'à la fin !
+
+#dessinanime #lapin #humour
+
+Pense à activer l'étiquette « Contenu généré par IA » dans TikTok avant de publier.

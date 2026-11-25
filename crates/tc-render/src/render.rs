@@ -442,7 +442,7 @@ async fn prepare_subtitles(
 }
 
 /// Copies the font files (not recursively) of `from` into the new folder `to`.
-async fn copy_fonts(from: &Path, to: &Path) -> io::Result<()> {
+pub(crate) async fn copy_fonts(from: &Path, to: &Path) -> io::Result<()> {
     let mut entries = tokio::fs::read_dir(from).await?;
     tokio::fs::create_dir_all(to).await?;
     while let Some(entry) = entries.next_entry().await? {

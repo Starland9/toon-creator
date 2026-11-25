@@ -1,0 +1,9 @@
+---
+source: crates/tc-render/tests/publication.rs
+expression: "publication_text(&publication(), &language(\"en-US\"), \"The rabbit\")"
+---
+Le lapin qui avait peur des carottes 🥕 Regardez jusqu'à la fin !
+
+#dessinanime #lapin #humour
+
+Remember to turn on TikTok's 'AI-generated content' label before posting.

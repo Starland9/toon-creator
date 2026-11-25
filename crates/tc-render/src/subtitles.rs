@@ -84,7 +84,7 @@ impl Look {
 }
 
 /// A font family usable inside a comma-separated `Style:` line.
-fn style_font(font_family: &str) -> String {
+pub(crate) fn style_font(font_family: &str) -> String {
     let cleaned: String = font_family
         .chars()
         .map(|c| if c == ',' || c.is_control() { ' ' } else { c })
