@@ -105,7 +105,13 @@ fn request_parts(
         ),
         GenRequest::Voice(voice) => (
             body(&GenericParams::for_voice(voice))?,
-            json!({ "settings": voice.settings }),
+            // The voice id goes in the URL path, not the body: it must be part of the
+            // fingerprint, or two characters saying the same line would share one cached take.
+            json!({
+                "settings": voice.settings,
+                "voiceId": voice.voice_id,
+                "language": voice.language,
+            }),
             Vec::new(),
             Some(voice.text.clone()),
         ),

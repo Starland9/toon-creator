@@ -377,3 +377,22 @@ async fn a_cache_hit_attaches_a_free_take_without_a_job_a_check_or_a_call() {
             .any(|event| matches!(event, EngineEvent::BudgetBlocked { .. }))
     );
 }
+
+// ------------------------------------------------------------------- fingerprint regression
+
+/// Regression: the voice id travels in the URL path, not in the body. It must still be part of
+/// the fingerprint, otherwise two characters saying the same line would share one cached take
+/// and the second character would get the first one's voice.
+#[tokio::test]
+async fn two_voices_saying_the_same_line_do_not_share_a_fingerprint() {
+    let env = JobEnv::new().await;
+    let first = env.voice_spec(0, "Quoi ? Vous n'avez jamais vu un homme assumer le rose ?");
+    let mut second = first.clone();
+    if let GenRequest::Voice(voice) = &mut second.request {
+        voice.voice_id = "voice-2".to_owned();
+    }
+    let a = env.engine.job_fingerprint(&first).unwrap();
+    let b = env.engine.job_fingerprint(&second).unwrap();
+    assert_ne!(a, b, "a different voice must give a different fingerprint");
+    assert_eq!(a, env.engine.job_fingerprint(&first).unwrap());
+}
