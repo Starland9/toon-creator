@@ -1,0 +1,7 @@
+minimumReleaseAgeExclude:
+  - "@types/react@19.3.3"
+  - "@vitest/mocker@5.1.2"
+  - "@vitest/spy@5.1.2"
+  - i18next@27.2.9
+  - lucide-react@1.80.0
+  - vitest@5.1.2

@@ -1,0 +1,13 @@
+{
+  "app": {
+    "title": "Toon Creator",
+    "tagline": "Le studio de dessins animés IA pour TikTok"
+  },
+  "common": {
+    "loading": "Chargement…",
+    "cancel": "Annuler",
+    "confirm": "Confirmer",
+    "save": "Enregistrer",
+    "close": "Fermer"
+  }
+}
