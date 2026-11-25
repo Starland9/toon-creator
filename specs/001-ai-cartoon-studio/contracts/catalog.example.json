@@ -1,0 +1,181 @@
+{
+  "catalogVersion": 1,
+  "updatedAt": "2026-11-25",
+  "defaults": {
+    "Text": "openrouter/anthropic/claude-sonnet-5",
+    "Image": "fal/fal-ai/nano-banana-pro/edit",
+    "Video": "fal/kling/v4/image-to-video",
+    "Voice": "elevenlabs/eleven_multilingual_v2",
+    "LipSync": "fal/fal-ai/kling-video/lipsync/audio-to-video",
+    "Music": "elevenlabs/music_v2_5",
+    "Sfx": "elevenlabs/eleven_text_to_sound_v3"
+  },
+  "models": [
+    {
+      "provider": "openrouter", "modelId": "anthropic/claude-sonnet-5", "capability": "Text",
+      "displayName": "Claude Sonnet 5 (qualité)",
+      "pricing": { "kind": "PerMillionTokens", "inputUsdMicrosPerMTok": 2000000, "outputUsdMicrosPerMTok": 10000000, "estimatedOutputTokens": 4000 },
+      "defaults": { "reasoning": { "effort": "none" }, "temperature": 0.9 }
+    },
+    {
+      "provider": "openrouter", "modelId": "mistralai/mistral-large-4-0", "capability": "Text",
+      "displayName": "Mistral Large 4 (bon rapport qualité/prix, français)",
+      "pricing": { "kind": "PerMillionTokens", "inputUsdMicrosPerMTok": 700000, "outputUsdMicrosPerMTok": 2100000, "estimatedOutputTokens": 4000 },
+      "defaults": { "temperature": 0.9 }
+    },
+    {
+      "provider": "openrouter", "modelId": "anthropic/claude-haiku-5.5", "capability": "Text",
+      "displayName": "Claude Haiku 5.5 (économique)",
+      "pricing": { "kind": "PerMillionTokens", "inputUsdMicrosPerMTok": 100000, "outputUsdMicrosPerMTok": 500000, "estimatedOutputTokens": 4000 },
+      "defaults": { "temperature": 0.9 }
+    },
+    {
+      "provider": "elevenlabs", "modelId": "eleven_multilingual_v2", "capability": "Voice",
+      "displayName": "ElevenLabs Multilingual v2 (stable, horodatage garanti)",
+      "pricing": { "kind": "PerThousandChars", "usdMicrosPer1kChars": 80000 },
+      "limits": { "maxChars": 10000 },
+      "paramMap": { "language": null }
+    },
+    {
+      "provider": "elevenlabs", "modelId": "eleven_flash_v2_5", "capability": "Voice",
+      "displayName": "ElevenLabs Flash v2.5 (moitié prix)",
+      "pricing": { "kind": "PerThousandChars", "usdMicrosPer1kChars": 40000 },
+      "limits": { "maxChars": 40000 },
+      "paramMap": { "language": "language_code" }
+    },
+    {
+      "provider": "elevenlabs", "modelId": "eleven_v3", "capability": "Voice",
+      "displayName": "ElevenLabs v3 (expressif — horodatage non vérifié)",
+      "notes": "Compatibilité avec /with-timestamps non confirmée au 2026-11-25 : sans alignement, les sous-titres sont répartis uniformément.",
+      "pricing": { "kind": "PerThousandChars", "usdMicrosPer1kChars": 80000 },
+      "limits": { "maxChars": 5000 },
+      "paramMap": { "language": "language_code" }
+    },
+    {
+      "provider": "fal", "modelId": "fal-ai/nano-banana-pro/edit", "capability": "Image",
+      "displayName": "Nano Banana Pro Edit (cohérence persos, 14 réf.)",
+      "pricing": { "kind": "PerImage", "usdMicrosPerImage": 150000 },
+      "limits": { "maxRefImages": 14 },
+      "defaults": { "num_images": 1, "resolution": "1K", "output_format": "png" },
+      "paramMap": { "prompt": "prompt", "references": "image_urls", "aspectRatio": "aspect_ratio" },
+      "outputPath": "images[0].url"
+    },
+    {
+      "provider": "fal", "modelId": "fal-ai/nano-banana-2/edit", "capability": "Image",
+      "displayName": "Nano Banana 2 Edit (moins cher)",
+      "pricing": { "kind": "PerImage", "usdMicrosPerImage": 80000 },
+      "limits": { "maxRefImages": 14 },
+      "defaults": { "num_images": 1, "output_format": "png" },
+      "paramMap": { "prompt": "prompt", "references": "image_urls", "aspectRatio": "aspect_ratio" },
+      "outputPath": "images[0].url"
+    },
+    {
+      "provider": "fal", "modelId": "bytedance/seedream/v5.5/edit", "capability": "Image",
+      "displayName": "Seedream 5.5 Edit (économique, 10 réf.)",
+      "pricing": { "kind": "PerImage", "usdMicrosPerImage": 30000, "usdMicrosPerReferenceImage": 12000 },
+      "limits": { "maxRefImages": 10 },
+      "defaults": { "num_images": 1, "image_size": { "width": 1080, "height": 1920 } },
+      "paramMap": { "prompt": "prompt", "references": "image_urls", "aspectRatio": null },
+      "outputPath": "images[0].url"
+    },
+    {
+      "provider": "fal", "modelId": "kling/v4/image-to-video", "capability": "Video",
+      "displayName": "Kling 4.0 (meilleur rendu 2D/anime)",
+      "notes": "Pas d'option audio : piste retirée au montage. Pas d'aspect_ratio : suit l'image clé (9:16).",
+      "pricing": { "kind": "PerSecond", "byResolution": { "720p": 157000, "1080p": 235000 } },
+      "limits": { "minDurationS": 3, "maxDurationS": 30, "durationStepS": 1, "resolutions": ["720p", "1080p"], "maxWaitS": 1800 },
+      "defaults": { "resolution": "720p" },
+      "paramMap": { "prompt": "prompt", "startImage": "start_image_url", "durationS": "duration:int", "resolution": "resolution", "aspectRatio": null, "audioOff": null },
+      "outputPath": "video.url",
+      "stripAudio": true
+    },
+    {
+      "provider": "fal", "modelId": "kling/v4/flash/image-to-video", "capability": "Video",
+      "displayName": "Kling 4.0 Flash (rapide, 720p)",
+      "pricing": { "kind": "PerSecond", "usdMicrosPerSecond": 94000 },
+      "limits": { "minDurationS": 3, "maxDurationS": 20, "durationStepS": 1, "resolutions": ["720p"] },
+      "paramMap": { "prompt": "prompt", "startImage": "start_image_url", "durationS": "duration:int", "aspectRatio": null, "audioOff": null },
+      "outputPath": "video.url",
+      "stripAudio": true
+    },
+    {
+      "provider": "fal", "modelId": "alibaba/wan-3.0/image-to-video", "capability": "Video",
+      "displayName": "Wan 3.0 (économique)",
+      "pricing": { "kind": "PerSecond", "byResolution": { "480p": 50000, "720p": 100000, "1080p": 200000 } },
+      "limits": { "minDurationS": 2, "maxDurationS": 30, "durationStepS": 1, "resolutions": ["480p", "720p", "1080p"] },
+      "defaults": { "resolution": "720p", "aspect_ratio": "9:16", "audio": false },
+      "paramMap": { "prompt": "prompt", "startImage": "start_image_url", "durationS": "duration:int", "resolution": "resolution", "aspectRatio": "aspect_ratio" },
+      "outputPath": "video.url"
+    },
+    {
+      "provider": "fal", "modelId": "bytedance/seedance-2.5/image-to-video", "capability": "Video",
+      "displayName": "Seedance 2.5 (haut de gamme, cher)",
+      "pricing": { "kind": "PerSecond", "byResolution": { "480p": 220500, "720p": 473000, "1080p": 1164000 } },
+      "limits": { "minDurationS": 4, "maxDurationS": 30, "durationStepS": 1, "resolutions": ["480p", "720p", "1080p"] },
+      "defaults": { "resolution": "720p", "generate_audio": false, "aspect_ratio": "auto" },
+      "paramMap": { "prompt": "prompt", "startImage": "image_url", "durationS": "duration:string", "resolution": "resolution", "aspectRatio": null },
+      "outputPath": "video.url"
+    },
+    {
+      "provider": "fal", "modelId": "fal-ai/kling-video/v3/pro/image-to-video", "capability": "Video",
+      "displayName": "Kling 3.0 Pro",
+      "pricing": { "kind": "PerSecond", "usdMicrosPerSecond": 112000 },
+      "limits": { "minDurationS": 3, "maxDurationS": 15, "durationStepS": 1 },
+      "defaults": { "generate_audio": false },
+      "paramMap": { "prompt": "prompt", "startImage": "start_image_url", "durationS": "duration:string", "aspectRatio": null },
+      "outputPath": "video.url"
+    },
+    {
+      "provider": "fal", "modelId": "fal-ai/kling-video/lipsync/audio-to-video", "capability": "LipSync",
+      "displayName": "Kling Lip-sync (économique, plans 2–10 s)",
+      "pricing": { "kind": "PerSecond", "usdMicrosPerSecond": 14000, "minBilledSeconds": 5 },
+      "limits": { "minDurationS": 2, "maxDurationS": 10 },
+      "paramMap": { "video": "video_url", "audio": "audio_url" },
+      "outputPath": "video.url"
+    },
+    {
+      "provider": "fal", "modelId": "fal-ai/sync-lipsync/v2/pro", "capability": "LipSync",
+      "displayName": "Sync Lipsync 2 Pro (qualité)",
+      "pricing": { "kind": "PerMinute", "usdMicrosPerMinute": 5000000 },
+      "defaults": { "sync_mode": "cut_off" },
+      "paramMap": { "video": "video_url", "audio": "audio_url" },
+      "outputPath": "video.url"
+    },
+    {
+      "provider": "fal", "modelId": "fal-ai/latentsync", "capability": "LipSync",
+      "displayName": "LatentSync",
+      "pricing": { "kind": "PerRequest", "usdMicros": 200000, "includedSeconds": 40, "usdMicrosPerExtraSecond": 5000 },
+      "paramMap": { "video": "video_url", "audio": "audio_url" },
+      "outputPath": "video.url"
+    },
+    {
+      "provider": "elevenlabs", "modelId": "music_v2_5", "capability": "Music",
+      "displayName": "Eleven Music v2.5 (instrumental)",
+      "notes": "Plan Starter+ requis pour un usage commercial sans attribution.",
+      "pricing": { "kind": "PerMinute", "usdMicrosPerMinute": 150000 },
+      "limits": { "minDurationS": 3, "maxDurationS": 600 }
+    },
+    {
+      "provider": "fal", "modelId": "fal-ai/stable-audio-3/medium/text-to-audio", "capability": "Music",
+      "displayName": "Stable Audio 3 Medium (forfait)",
+      "pricing": { "kind": "PerRequest", "usdMicros": 37600 },
+      "limits": { "minDurationS": 1, "maxDurationS": 380 },
+      "paramMap": { "prompt": "prompt", "durationS": "duration:int" },
+      "outputPath": "audio.url"
+    },
+    {
+      "provider": "elevenlabs", "modelId": "eleven_text_to_sound_v3", "capability": "Sfx",
+      "displayName": "Eleven Sound Effects v3",
+      "pricing": { "kind": "PerSecond", "usdMicrosPerSecond": 2000 },
+      "limits": { "minDurationS": 0.5, "maxDurationS": 30 }
+    },
+    {
+      "provider": "fal", "modelId": "fal-ai/stable-audio-3/small/sfx/text-to-audio", "capability": "Sfx",
+      "displayName": "Stable Audio 3 SFX (forfait)",
+      "pricing": { "kind": "PerRequest", "usdMicros": 20600 },
+      "limits": { "minDurationS": 1, "maxDurationS": 120 },
+      "paramMap": { "prompt": "prompt", "durationS": "duration:int" },
+      "outputPath": "audio.url"
+    }
+  ]
+}

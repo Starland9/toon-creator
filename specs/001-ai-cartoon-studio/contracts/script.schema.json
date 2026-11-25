@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "toon-creator/script-output/v1",
+  "title": "ScriptOutput",
+  "description": "Sortie structurée attendue du modèle de texte (FR-009/FR-010). Envoyée en mode strict (response_format json_schema, strict=true). Les enums marqués {{...}} sont remplis à l'exécution avec les identifiants réels du cast et des décors de la série, ce qui empêche le modèle d'inventer des personnages. Toutes les propriétés sont requises ; l'absence s'exprime par null (exigence du mode strict).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "title",
+    "logline",
+    "summary",
+    "shots",
+    "publication"
+  ],
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Titre court de l'épisode (≤ 100 car.)"
+    },
+    "logline": {
+      "type": "string",
+      "description": "Résumé en une phrase"
+    },
+    "summary": {
+      "type": "string",
+      "description": "Résumé d'une phrase (≤ 300 car.) mémorisé pour les prochains épisodes de la série (mémoire légère)."
+    },
+    "shots": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "visualDescription",
+          "framing",
+          "cameraMotion",
+          "setId",
+          "charactersPresent",
+          "line",
+          "silentDurationS"
+        ],
+        "properties": {
+          "visualDescription": {
+            "type": "string",
+            "description": "Ce qu'on voit : action, poses, expressions, en une ou deux phrases, sans dialogue."
+          },
+          "framing": {
+            "type": "string",
+            "enum": [
+              "Wide",
+              "Medium",
+              "CloseUp",
+              "OverShoulder",
+              "Insert"
+            ]
+          },
+          "cameraMotion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "setId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "{{SET_IDS}}",
+              null
+            ],
+            "description": "Identifiant d'un décor de la série, ou null."
+          },
+          "charactersPresent": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "{{CAST_IDS}}"
+              ]
+            }
+          },
+          "line": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "speakerId",
+              "text",
+              "emotion",
+              "offScreen"
+            ],
+            "properties": {
+              "speakerId": {
+                "type": "string",
+                "enum": [
+                  "{{CAST_IDS}}"
+                ]
+              },
+              "text": {
+                "type": "string",
+                "description": "Réplique, dans la langue de la série, ≤ 400 caractères, prononçable (pas d'emoji, pas de didascalie)."
+              },
+              "emotion": {
+                "type": "string",
+                "description": "ex. blasé, moqueur, choqué"
+              },
+              "offScreen": {
+                "type": "boolean"
+              }
+            }
+          },
+          "silentDurationS": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Durée en secondes pour un plan SANS réplique (2 à 6) ; null si le plan a une réplique."
+          }
+        }
+      }
+    },
+    "publication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "caption",
+        "hashtags"
+      ],
+      "properties": {
+        "caption": {
+          "type": "string",
+          "description": "Légende TikTok accrocheuse (≤ 300 car. conseillé)."
+        },
+        "hashtags": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "string",
+            "description": "Commence par #, lettres/chiffres/_ uniquement. Validé côté Rust (pas de `pattern` : non supporté par tous les modèles en mode strict)."
+          }
+        }
+      }
+    }
+  }
+}

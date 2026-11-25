@@ -1,0 +1,26 @@
+# Rust
+target/
+**/*.rs.bk
+
+# Node / frontend
+node_modules/
+dist/
+.vite/
+
+# Secrets — API keys never live in the repo (BYOK, stored in the OS keychain)
+.env
+.env.*
+!.env.example
+*.pem
+
+# Claude Code local settings (may contain personal data)
+.claude/settings.local.json
+
+# OS / editors
+.DS_Store
+*.swp
+.idea/
+
+# Local test outputs
+/tmp-out/
+*.log

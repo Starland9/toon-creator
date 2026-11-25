@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "toon-creator/catalog/v1",
+  "title": "ModelCatalog",
+  "description": "Catalogue des modèles (FR-004, US8). Fichier embarqué catalog/models.json + surcharge facultative <workspace>/catalog.override.json (mêmes clés provider+modelId = remplacement). Une entrée invalide est ignorée avec avertissement ; le reste est chargé.",
+  "type": "object",
+  "required": ["catalogVersion", "updatedAt", "models"],
+  "additionalProperties": false,
+  "properties": {
+    "catalogVersion": { "type": "integer", "const": 1 },
+    "updatedAt": { "type": "string", "format": "date" },
+    "defaults": {
+      "type": "object",
+      "description": "Modèle par défaut par capacité (clé = Capability), valeur = \"provider/modelId\".",
+      "additionalProperties": { "type": "string" }
+    },
+    "models": { "type": "array", "items": { "$ref": "#/$defs/model" } }
+  },
+  "$defs": {
+    "model": {
+      "type": "object",
+      "required": ["provider", "modelId", "capability", "displayName", "pricing"],
+      "additionalProperties": false,
+      "properties": {
+        "provider": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "modelId": { "type": "string", "minLength": 1 },
+        "capability": { "enum": ["Text", "Image", "Video", "Voice", "LipSync", "Music", "Sfx"] },
+        "displayName": { "type": "string" },
+        "notes": { "type": "string" },
+        "pricing": { "$ref": "#/$defs/pricing" },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "minDurationS": { "type": "number" },
+            "maxDurationS": { "type": "number" },
+            "durationStepS": { "type": "number", "description": "1 = secondes entières" },
+            "maxRefImages": { "type": "integer" },
+            "maxChars": { "type": "integer" },
+            "resolutions": { "type": "array", "items": { "type": "string" } },
+            "maxWaitS": { "type": "integer", "default": 1200 }
+          }
+        },
+        "defaults": { "type": "object", "description": "Paramètres envoyés tels quels au modèle." },
+        "paramMap": {
+          "type": "object",
+          "description": "Paramètre générique → nom chez le modèle. Génériques : prompt, references, startImage, durationS, resolution, aspectRatio, audioOff, video, audio, voiceId, text, instrumental. Suffixe ':int' ou ':string' pour forcer le type de durationS ; valeur null = paramètre non supporté.",
+          "additionalProperties": { "type": ["string", "null"] }
+        },
+        "outputPath": { "type": "string", "description": "Chemin JSON du média dans le résultat (ex. images[0].url, video.url, audio.url)." },
+        "stripAudio": { "type": "boolean", "description": "Le modèle produit du son sans option pour l'éviter : retirer la piste au montage." },
+        "deprecated": { "type": "boolean", "default": false }
+      }
+    },
+    "pricing": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": { "const": "PerSecond" },
+            "usdMicrosPerSecond": { "type": "integer" },
+            "byResolution": { "type": "object", "additionalProperties": { "type": "integer" } },
+            "minBilledSeconds": { "type": "number" }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "usdMicrosPerMinute"],
+          "properties": {
+            "kind": { "const": "PerMinute" },
+            "usdMicrosPerMinute": { "type": "integer" },
+            "roundUpToMinute": { "type": "boolean", "default": false }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "usdMicrosPerImage"],
+          "properties": {
+            "kind": { "const": "PerImage" },
+            "usdMicrosPerImage": { "type": "integer" },
+            "usdMicrosPerReferenceImage": { "type": "integer" }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "usdMicrosPer1kChars"],
+          "properties": { "kind": { "const": "PerThousandChars" }, "usdMicrosPer1kChars": { "type": "integer" } }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "inputUsdMicrosPerMTok", "outputUsdMicrosPerMTok"],
+          "properties": {
+            "kind": { "const": "PerMillionTokens" },
+            "inputUsdMicrosPerMTok": { "type": "integer" },
+            "outputUsdMicrosPerMTok": { "type": "integer" },
+            "estimatedOutputTokens": { "type": "integer", "default": 4000 }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "usdMicros"],
+          "properties": {
+            "kind": { "const": "PerRequest" },
+            "usdMicros": { "type": "integer" },
+            "includedSeconds": { "type": "number" },
+            "usdMicrosPerExtraSecond": { "type": "integer" }
+          }
+        }
+      ]
+    }
+  }
+}
