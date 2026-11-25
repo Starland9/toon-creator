@@ -19,6 +19,9 @@ L'orchestrateur vérifie chaque tâche (tests, clippy) avant de la cocher et de 
 | T018 Sonde ffprobe | ✅ | 4a84c0d | 22 tests sur ffmpeg 6.1.1 réel (libass détecté) |
 | T012 Secrets | ✅ | 2007fc0 | 8 tests + test trousseau réel (gnome-keyring) passé |
 | T013 HTTP + erreurs | ✅ | 6b0e22d | 32 tests ; redirections limitées à la même origine (une clé ne part jamais ailleurs) |
+| T014 Interface fournisseurs | ✅ | dff3969 | 82 tests ; correspondance des paramètres testée sur les vraies entrées du catalogue |
+| T054–T055 Timeline + ASS | ✅ | 0974fe5, 9f01599 | 84 tests (TDD) ; logo masqué sur générique/carton de fin |
+| T026–T028 Vérification des clés | ✅ | 86d7179, 70c8b30, 3088621 | 157 tests fournisseurs (TDD) ; les clés collées sont nettoyées (retours à la ligne) |
 
 ## Écarts de méthode
 

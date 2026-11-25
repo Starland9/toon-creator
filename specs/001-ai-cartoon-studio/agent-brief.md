@@ -24,7 +24,7 @@ orchestrator gives you one or a few task IDs from `specs/001-ai-cartoon-studio/t
   crates/npm packages/fonts.
 - Rust: run `. "$HOME/.cargo/env"` first. Use `[workspace.dependencies]` versions (`dep = { workspace = true }`);
   add a dependency to the root `Cargo.toml` only if it is missing, with the version from research §R1.
-- Before finishing: `cargo fmt --all`; `cargo clippy -p <crate> --all-targets -- -D warnings`;
+- Before finishing: `cargo fmt -p <crate>` (never `--all`: it reformats files other agents are editing); `cargo clippy -p <crate> --all-targets -- -D warnings`;
   `cargo test -p <crate>` for each crate you touched; if you touched `app/`:
   `pnpm -C app typecheck && pnpm -C app lint && pnpm -C app test`. Do NOT run workspace-wide
   builds (other agents share `target/`; cargo may wait on a lock — that is normal, just wait).
