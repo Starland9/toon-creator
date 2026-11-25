@@ -1,0 +1,9 @@
+{
+  "detail": {
+    "type": "payment_required",
+    "code": "paid_plan_required",
+    "message": "Instant voice cloning is not available on your current plan. Please upgrade your subscription to use this feature.",
+    "status": "payment_required",
+    "request_id": "5d1c0f7a8e2b4c93a6f01d2e7b8c9a40"
+  }
+}

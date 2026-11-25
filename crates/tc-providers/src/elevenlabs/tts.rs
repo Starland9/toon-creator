@@ -176,7 +176,7 @@ fn characters_billed(headers: &reqwest::header::HeaderMap) -> Option<u64> {
 }
 
 /// The audio bytes of `audio_base64`. The error never echoes the text it could not decode.
-fn decode_audio(encoded: &str) -> Result<Vec<u8>, ProviderError> {
+pub(super) fn decode_audio(encoded: &str) -> Result<Vec<u8>, ProviderError> {
     let unusable = |what: &str| {
         ProviderError::new(
             ProviderErrorKind::Unknown,

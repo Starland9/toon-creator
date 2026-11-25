@@ -170,16 +170,38 @@ Recettes vérifiées sur ffmpeg 6.1.1 local.
   (`eq`, `boxblur`, `hqdn3d`, `cropdetect`, `delogo`, `colormatrix`, `mpdecimate` ; utiliser
   `gblur` pour le flou de fond du carton). Décision de distribution reportée à la phase de vente.
 
-## R7. Création et clonage de voix (ElevenLabs) — À VÉRIFIER PAR LA TÂCHE
+## R7. Création et clonage de voix (ElevenLabs) — vérifié le 2026-11-26
 
-Décision (clarification 2026-11-25) : trois sources de voix. Points d'API **non vérifiés par la
-recherche** — la tâche qui les implémente DOIT d'abord lire la doc officielle
-(elevenlabs.io/docs, OpenAPI `api-reference-2.json`) et ajuster les fixtures :
-- création sur description : flux « design » → plusieurs aperçus (`generated_voice_id` + audio)
-  → enregistrement de l'aperçu retenu comme voix (endpoints `text-to-voice`) ;
-- clonage instantané : `POST /v1/voices/add` en multipart (`name`, `files[]`, `description`,
-  `remove_background_noise`) ;
-- erreurs propres aux plans (fonction absente du plan) → message « plan insuffisant ».
+Décision (clarification 2026-11-25) : trois sources de voix. Sources : OpenAPI officiel
+`https://elevenlabs.io/docs/openapi/api-reference-2.json`, pages `api-reference/text-to-voice/{design,create}`,
+`api-reference/voices/ivc/create` et guide `eleven-creative/voices/voice-cloning/instant-voice-cloning`.
+- **Aperçus (design)** : `POST /v1/text-to-voice/design?output_format=mp3_44100_128` (l'ancien
+  `create-previews` est déprécié), JSON `{voice_description (20–1000 car., requis), text (100–1000 car.)
+  | auto_generate_text: true, model_id?, loudness?, seed?, guidance_scale?, quality?, should_enhance?}`
+  → `{previews:[{audio_base_64, generated_voice_id, media_type, duration_secs, language}], text}`
+  (3 aperçus). `model_id` : `eleven_multilingual_ttv_v2` (défaut API) ou `eleven_ttv_v3` — non envoyé
+  (aucun nom de modèle en dur). Facturé en crédits = caractères du texte d'aperçu (celui généré si
+  `auto_generate_text`), une fois pour les 3. mp3 192 kbps exige le plan Creator : `output_format`
+  est donc explicite.
+- **Enregistrement** : `POST /v1/text-to-voice` `{voice_name, voice_description (20–1000 car.),
+  generated_voice_id, labels?}` → voix (`voice_id`, …) ; occupe un emplacement (Free 3, Starter 10,
+  Creator 30, Pro 160).
+- **Clonage instantané** : `POST /v1/voices/add`, multipart `name`, `files` (champ répété, un par
+  fichier), `remove_background_noise` (`true`/`false`), `description`, `labels` →
+  `{voice_id, requires_verification, library_voice_match?}`. **Aucune limite de taille, de nombre ni de
+  format n'est documentée** ; le guide conseille 1–2 min d'audio propre (> 3 min inutile), ≥ 5 s par
+  fichier et ≥ 10 s au total, MP3 ≥ 128 kbps. L'adaptateur plafonne localement à 50 Mo (mémoire),
+  n'accepte que `audio/*` ; `requires_verification: true` → erreur `voice_requires_verification`.
+- **Erreurs** : seuls 409 (« a generation for this preview is already in progress, retry » →
+  `Transient`) et 422 sont documentés. **Le plan requis et l'erreur « fonction absente du plan » ne
+  sont pas documentés** ; forme rapportée par des tiers (réponses réelles) : 402
+  `{detail:{type:"payment_required", code:"paid_plan_required", message, status}}` (le tableau générique
+  en ferait un `NoCredit`). Reconnus : ce code, `can_not_use_instant_voice_cloning`, `only_for_*`, et un
+  repli sur le texte (« upgrade », « your plan »…) → `InvalidRequest` + `provider_code =
+  "plan_insufficient"` (traduit par l'interface). Les codes de crédit (`quota_exceeded`,
+  `insufficient_credits`) restent `NoCredit`. Le clonage instantané n'est pas dans le plan Free (non
+  officiel) ; `GET /v1/user/subscription` expose `can_use_instant_voice_cloning` (documenté) pour
+  griser l'action avant tout appel.
 Le consentement au clonage est enregistré localement (data-model.md `VoiceAssignment.consent`).
 
 ## R8. Lecture vidéo dans l'interface

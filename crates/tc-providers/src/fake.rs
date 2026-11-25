@@ -3,8 +3,8 @@
 //! (constitution IV).
 //!
 //! [`FakeAdapter`] plays a provider from a script: every `submit` / `poll` / `cancel` /
-//! `verify_key` / `list_voices` call pops the next scripted response, and atomic counters record
-//! how many calls were made, so a test can assert that a restarted engine did **not** submit
+//! `verify_key` / `list_voices` / `design_previews` / `save_designed` / `clone_voice` call pops
+//! the next scripted response, and atomic counters record how many calls were made, so a test can assert that a restarted engine did **not** submit
 //! again. [`FakeUploadCache`] is an in-memory [`UploadCache`].
 
 use std::collections::{HashMap, VecDeque};
@@ -16,12 +16,14 @@ use secrecy::SecretString;
 use tc_catalog::ModelSpec;
 use tc_domain::{Capability, ProviderId, Timestamp, now};
 
-use crate::adapter::{AccountStatus, CallCtx, ProviderAdapter, UploadCache, VoiceLibrary};
+use crate::adapter::{
+    AccountStatus, CallCtx, ProviderAdapter, UploadCache, VoiceCloner, VoiceDesigner, VoiceLibrary,
+};
 use crate::error::{ProviderError, ProviderErrorKind};
 use crate::http::HttpClient;
 use crate::types::{
-    GenOutput, GenRequest, MediaPayload, PollOutcome, RemoteHandle, Submission, VoicePage,
-    VoiceQuery,
+    DesignPreview, GenOutput, GenRequest, LocalFile, MediaPayload, PollOutcome, RemoteHandle,
+    Submission, VoicePage, VoiceQuery,
 };
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -48,9 +50,43 @@ pub fn fake_handle(request_id: &str) -> RemoteHandle {
     }
 }
 
+/// The arguments of one `design_previews` call, as the fake recorded them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FakeDesignCall {
+    /// The voice description.
+    pub description: String,
+    /// The sample text (`None` when the caller left it to the provider).
+    pub sample_text: Option<String>,
+}
+
+/// The arguments of one `save_designed` call, as the fake recorded them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FakeSaveCall {
+    /// The preview kept.
+    pub generated_voice_id: String,
+    /// The name given to the voice.
+    pub name: String,
+    /// The description stored with the voice.
+    pub description: String,
+}
+
+/// The arguments of one `clone_voice` call, as the fake recorded them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FakeCloneCall {
+    /// The name given to the voice.
+    pub name: String,
+    /// The samples (descriptions of the files; the fake never reads them).
+    pub samples: Vec<LocalFile>,
+    /// The description stored with the voice.
+    pub description: Option<String>,
+    /// Whether background noise removal was asked for.
+    pub remove_background_noise: bool,
+}
+
 /// A scripted provider. Responses are consumed in the order they were pushed; an unscripted
-/// `submit` or `poll` fails with `Unknown` (so a test notices unexpected calls), an unscripted
-/// `verify_key`, `cancel` or `list_voices` succeeds with an empty answer.
+/// `submit`, `poll`, `design_previews`, `save_designed` or `clone_voice` fails with `Unknown` (so
+/// a test notices unexpected, possibly paid, calls), an unscripted `verify_key`, `cancel` or
+/// `list_voices` succeeds with an empty answer.
 pub struct FakeAdapter {
     id: ProviderId,
     capabilities: &'static [Capability],
@@ -59,14 +95,23 @@ pub struct FakeAdapter {
     poll_script: Mutex<VecDeque<Result<PollOutcome, ProviderError>>>,
     cancel_script: Mutex<VecDeque<Result<(), ProviderError>>>,
     voices_script: Mutex<VecDeque<Result<VoicePage, ProviderError>>>,
+    design_script: Mutex<VecDeque<Result<Vec<DesignPreview>, ProviderError>>>,
+    save_script: Mutex<VecDeque<Result<String, ProviderError>>>,
+    clone_script: Mutex<VecDeque<Result<String, ProviderError>>>,
     verify_calls: AtomicUsize,
     submit_calls: AtomicUsize,
     poll_calls: AtomicUsize,
     cancel_calls: AtomicUsize,
     voices_calls: AtomicUsize,
+    design_calls: AtomicUsize,
+    save_calls: AtomicUsize,
+    clone_calls: AtomicUsize,
     submitted: Mutex<Vec<(String, GenRequest)>>,
     polled: Mutex<Vec<RemoteHandle>>,
     cancelled: Mutex<Vec<RemoteHandle>>,
+    designed: Mutex<Vec<FakeDesignCall>>,
+    saved: Mutex<Vec<FakeSaveCall>>,
+    cloned: Mutex<Vec<FakeCloneCall>>,
 }
 
 impl FakeAdapter {
@@ -81,14 +126,23 @@ impl FakeAdapter {
             poll_script: Mutex::default(),
             cancel_script: Mutex::default(),
             voices_script: Mutex::default(),
+            design_script: Mutex::default(),
+            save_script: Mutex::default(),
+            clone_script: Mutex::default(),
             verify_calls: AtomicUsize::new(0),
             submit_calls: AtomicUsize::new(0),
             poll_calls: AtomicUsize::new(0),
             cancel_calls: AtomicUsize::new(0),
             voices_calls: AtomicUsize::new(0),
+            design_calls: AtomicUsize::new(0),
+            save_calls: AtomicUsize::new(0),
+            clone_calls: AtomicUsize::new(0),
             submitted: Mutex::default(),
             polled: Mutex::default(),
             cancelled: Mutex::default(),
+            designed: Mutex::default(),
+            saved: Mutex::default(),
+            cloned: Mutex::default(),
         }
     }
 
@@ -122,6 +176,27 @@ impl FakeAdapter {
         self
     }
 
+    /// Scripts the next `design_previews` answer.
+    pub fn push_design_previews(
+        &self,
+        response: Result<Vec<DesignPreview>, ProviderError>,
+    ) -> &Self {
+        lock(&self.design_script).push_back(response);
+        self
+    }
+
+    /// Scripts the next `save_designed` answer (the voice id).
+    pub fn push_save_designed(&self, response: Result<String, ProviderError>) -> &Self {
+        lock(&self.save_script).push_back(response);
+        self
+    }
+
+    /// Scripts the next `clone_voice` answer (the voice id).
+    pub fn push_clone(&self, response: Result<String, ProviderError>) -> &Self {
+        lock(&self.clone_script).push_back(response);
+        self
+    }
+
     /// Number of `verify_key` calls so far.
     #[must_use]
     pub fn verify_calls(&self) -> usize {
@@ -150,6 +225,42 @@ impl FakeAdapter {
     #[must_use]
     pub fn list_voices_calls(&self) -> usize {
         self.voices_calls.load(Ordering::SeqCst)
+    }
+
+    /// Number of `design_previews` calls so far.
+    #[must_use]
+    pub fn design_previews_calls(&self) -> usize {
+        self.design_calls.load(Ordering::SeqCst)
+    }
+
+    /// Number of `save_designed` calls so far.
+    #[must_use]
+    pub fn save_designed_calls(&self) -> usize {
+        self.save_calls.load(Ordering::SeqCst)
+    }
+
+    /// Number of `clone_voice` calls so far.
+    #[must_use]
+    pub fn clone_voice_calls(&self) -> usize {
+        self.clone_calls.load(Ordering::SeqCst)
+    }
+
+    /// The `design_previews` calls so far, in order.
+    #[must_use]
+    pub fn design_requests(&self) -> Vec<FakeDesignCall> {
+        lock(&self.designed).clone()
+    }
+
+    /// The `save_designed` calls so far, in order.
+    #[must_use]
+    pub fn save_requests(&self) -> Vec<FakeSaveCall> {
+        lock(&self.saved).clone()
+    }
+
+    /// The `clone_voice` calls so far, in order.
+    #[must_use]
+    pub fn clone_requests(&self) -> Vec<FakeCloneCall> {
+        lock(&self.cloned).clone()
     }
 
     /// The submitted requests so far, with the `ModelSpec::key()` of the model they ran on.
@@ -244,6 +355,69 @@ impl VoiceLibrary for FakeAdapter {
         lock(&self.voices_script)
             .pop_front()
             .unwrap_or_else(|| Ok(VoicePage::default()))
+    }
+}
+
+#[async_trait]
+impl VoiceDesigner for FakeAdapter {
+    async fn design_previews(
+        &self,
+        _key: &SecretString,
+        _http: &HttpClient,
+        description: &str,
+        sample_text: Option<&str>,
+    ) -> Result<Vec<DesignPreview>, ProviderError> {
+        self.design_calls.fetch_add(1, Ordering::SeqCst);
+        lock(&self.designed).push(FakeDesignCall {
+            description: description.to_owned(),
+            sample_text: sample_text.map(str::to_owned),
+        });
+        lock(&self.design_script)
+            .pop_front()
+            .unwrap_or_else(|| Err(self.unscripted("design_previews")))
+    }
+
+    async fn save_designed(
+        &self,
+        _key: &SecretString,
+        _http: &HttpClient,
+        generated_voice_id: &str,
+        name: &str,
+        description: &str,
+    ) -> Result<String, ProviderError> {
+        self.save_calls.fetch_add(1, Ordering::SeqCst);
+        lock(&self.saved).push(FakeSaveCall {
+            generated_voice_id: generated_voice_id.to_owned(),
+            name: name.to_owned(),
+            description: description.to_owned(),
+        });
+        lock(&self.save_script)
+            .pop_front()
+            .unwrap_or_else(|| Err(self.unscripted("save_designed")))
+    }
+}
+
+#[async_trait]
+impl VoiceCloner for FakeAdapter {
+    async fn clone_voice(
+        &self,
+        _key: &SecretString,
+        _http: &HttpClient,
+        name: &str,
+        samples: &[LocalFile],
+        description: Option<&str>,
+        remove_background_noise: bool,
+    ) -> Result<String, ProviderError> {
+        self.clone_calls.fetch_add(1, Ordering::SeqCst);
+        lock(&self.cloned).push(FakeCloneCall {
+            name: name.to_owned(),
+            samples: samples.to_vec(),
+            description: description.map(str::to_owned),
+            remove_background_noise,
+        });
+        lock(&self.clone_script)
+            .pop_front()
+            .unwrap_or_else(|| Err(self.unscripted("clone_voice")))
     }
 }
 
@@ -514,5 +688,150 @@ mod tests {
             cache.get("fresh").as_deref(),
             Some("https://cdn/fresh2.png")
         );
+    }
+
+    fn preview(id: &str) -> DesignPreview {
+        DesignPreview {
+            generated_voice_id: id.to_owned(),
+            audio: vec![1, 2, 3],
+            mime: "audio/mpeg".to_owned(),
+            duration_s: Some(1.5),
+        }
+    }
+
+    fn sample(name: &str) -> LocalFile {
+        LocalFile {
+            path: format!("/tmp/{name}").into(),
+            blake3: "0".repeat(64),
+            mime: "audio/mpeg".to_owned(),
+        }
+    }
+
+    #[tokio::test]
+    async fn voice_creation_plays_its_script_records_its_calls_and_fails_loudly_when_unscripted() {
+        let adapter =
+            FakeAdapter::new(ProviderId::new("elevenlabs").unwrap(), &[Capability::Voice]);
+        let key = SecretString::from("test-key-123456");
+        let http = HttpClient::new().unwrap();
+        adapter
+            .push_design_previews(Ok(vec![preview("g1"), preview("g2")]))
+            .push_design_previews(Err(error(ProviderErrorKind::Ambiguous)))
+            .push_save_designed(Ok("voice-1".to_owned()))
+            .push_clone(Err(ProviderError::new(
+                ProviderErrorKind::InvalidRequest,
+                "plan",
+            )
+            .with_provider_code("plan_insufficient")))
+            .push_clone(Ok("voice-2".to_owned()));
+
+        let previews = adapter
+            .design_previews(&key, &http, "a fox voice, deep and sly", None)
+            .await
+            .unwrap();
+        assert_eq!(previews, [preview("g1"), preview("g2")]);
+        let err = adapter
+            .design_previews(&key, &http, "another voice", Some("some text"))
+            .await
+            .unwrap_err();
+        assert_eq!(err.kind, ProviderErrorKind::Ambiguous);
+        assert_eq!(
+            adapter
+                .save_designed(&key, &http, "g1", "Fox", "a fox voice, deep and sly")
+                .await
+                .unwrap(),
+            "voice-1"
+        );
+        let plan = adapter
+            .clone_voice(&key, &http, "Dad", &[sample("a.mp3")], Some("warm"), true)
+            .await
+            .unwrap_err();
+        assert_eq!(plan.provider_code.as_deref(), Some("plan_insufficient"));
+        assert_eq!(
+            adapter
+                .clone_voice(
+                    &key,
+                    &http,
+                    "Dad",
+                    &[sample("a.mp3"), sample("b.mp3")],
+                    None,
+                    false
+                )
+                .await
+                .unwrap(),
+            "voice-2"
+        );
+
+        assert_eq!(adapter.design_previews_calls(), 2);
+        assert_eq!(adapter.save_designed_calls(), 1);
+        assert_eq!(adapter.clone_voice_calls(), 2);
+        assert_eq!(adapter.submit_calls(), 0, "voice creation is not a submit");
+        assert_eq!(
+            adapter.design_requests(),
+            [
+                FakeDesignCall {
+                    description: "a fox voice, deep and sly".to_owned(),
+                    sample_text: None
+                },
+                FakeDesignCall {
+                    description: "another voice".to_owned(),
+                    sample_text: Some("some text".to_owned())
+                }
+            ]
+        );
+        assert_eq!(
+            adapter.save_requests(),
+            [FakeSaveCall {
+                generated_voice_id: "g1".to_owned(),
+                name: "Fox".to_owned(),
+                description: "a fox voice, deep and sly".to_owned()
+            }]
+        );
+        let clones = adapter.clone_requests();
+        assert_eq!(clones.len(), 2);
+        assert_eq!(clones[0].description.as_deref(), Some("warm"));
+        assert!(clones[0].remove_background_noise);
+        assert_eq!(clones[1].samples, [sample("a.mp3"), sample("b.mp3")]);
+        assert_eq!(clones[1].description, None);
+
+        // Nothing scripted any more: a loud failure, still counted and recorded.
+        for err in [
+            adapter
+                .design_previews(&key, &http, "x", None)
+                .await
+                .map(|_| ())
+                .unwrap_err(),
+            adapter
+                .save_designed(&key, &http, "g", "n", "d")
+                .await
+                .map(|_| ())
+                .unwrap_err(),
+            adapter
+                .clone_voice(&key, &http, "n", &[], None, false)
+                .await
+                .map(|_| ())
+                .unwrap_err(),
+        ] {
+            assert_eq!(err.kind, ProviderErrorKind::Unknown);
+            assert!(
+                err.message.contains("no scripted response"),
+                "{}",
+                err.message
+            );
+        }
+        assert_eq!(
+            (
+                adapter.design_previews_calls(),
+                adapter.save_designed_calls(),
+                adapter.clone_voice_calls()
+            ),
+            (3, 2, 3)
+        );
+    }
+
+    #[test]
+    fn fake_voice_creation_is_usable_as_trait_objects() {
+        let adapter = std::sync::Arc::new(fake());
+        let _designer: std::sync::Arc<dyn VoiceDesigner> = adapter.clone();
+        let _cloner: std::sync::Arc<dyn VoiceCloner> = adapter;
     }
 }

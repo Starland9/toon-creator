@@ -122,8 +122,8 @@ Fixtures : `key_ok.json`, `key_401.json`, `chat_script_ok.json`, `chat_200_error
 | Bruitage | `POST /v1/sound-generation?output_format=mp3_44100_128` `{text, duration_seconds (0.5–30), prompt_influence:0.3, model_id:"eleven_text_to_sound_v3"}` → **binaire** audio |
 | Musique | `POST /v1/music` `{prompt, music_length_ms (3000–600000), force_instrumental:true, model_id:"music_v2_5"}` → **binaire** audio |
 | Synchrone | toutes les générations → `Submission::Completed` |
-| Création de voix | trait `VoiceDesigner` : `design_previews(description, sample_text) -> Vec<{generated_voice_id, audio}>` puis `save_designed(generated_voice_id, name, description) -> voice_id` — endpoints `text-to-voice` **à vérifier dans la doc officielle** (research.md §R7) |
-| Clonage | trait `VoiceCloner` : `clone_voice(name, samples: Vec<LocalFile>, description) -> voice_id` — `POST /v1/voices/add` multipart **à vérifier** (research.md §R7) |
+| Création de voix | trait `VoiceDesigner` : `design_previews(description, sample_text) -> Vec<{generated_voice_id, audio}>` puis `save_designed(generated_voice_id, name, description) -> voice_id` — `POST /v1/text-to-voice/design` puis `POST /v1/text-to-voice` (vérifié le 2026-11-26, research.md §R7) |
+| Clonage | trait `VoiceCloner` : `clone_voice(name, samples: Vec<LocalFile>, description) -> voice_id` — `POST /v1/voices/add` multipart (vérifié le 2026-11-26, research.md §R7) ; erreur de plan → `provider_code = "plan_insufficient"` |
 
 Erreurs : forme `{detail:{type, code, message, status?}}` **ou** (422) `{detail:[{loc, msg, type}]}`
 (désérialiser `detail` en enum non tagué). 401 + `invalid_api_key`/`missing_api_key` →

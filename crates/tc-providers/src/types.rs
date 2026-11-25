@@ -399,6 +399,36 @@ pub struct VoicePage {
     pub next_cursor: Option<String>,
 }
 
+// ---------------------------------------------------------------------------------------------
+// Voice design
+// ---------------------------------------------------------------------------------------------
+
+/// One voice proposed by a voice design call (`VoiceDesigner::design_previews`): a sample of
+/// the voice speaking, and the identifier to give to `VoiceDesigner::save_designed` to keep it.
+#[derive(Clone, PartialEq)]
+pub struct DesignPreview {
+    /// Identifier of the proposed voice at the provider (not a usable voice id until saved).
+    pub generated_voice_id: String,
+    /// The audio sample, decoded.
+    pub audio: Vec<u8>,
+    /// Media type of `audio` (`audio/mpeg`).
+    pub mime: String,
+    /// Length of the sample in seconds, when the provider says it.
+    pub duration_s: Option<f32>,
+}
+
+impl std::fmt::Debug for DesignPreview {
+    /// Never prints the audio bytes.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DesignPreview")
+            .field("generated_voice_id", &self.generated_voice_id)
+            .field("audio_len", &self.audio.len())
+            .field("mime", &self.mime)
+            .field("duration_s", &self.duration_s)
+            .finish()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

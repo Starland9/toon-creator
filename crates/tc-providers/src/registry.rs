@@ -1,5 +1,5 @@
 //! The set of providers known to the application: `ProviderId` to adapter (and, for providers
-//! that have one, to voice library). Built once at startup; the engine resolves a model's
+//! that have them, to voice library, voice designer and voice cloner). Built once at startup; the engine resolves a model's
 //! `provider` through it, so it never names a concrete adapter (constitution I).
 
 use std::collections::BTreeMap;
@@ -8,13 +8,15 @@ use std::sync::Arc;
 
 use tc_domain::ProviderId;
 
-use crate::adapter::{ProviderAdapter, VoiceLibrary};
+use crate::adapter::{ProviderAdapter, VoiceCloner, VoiceDesigner, VoiceLibrary};
 
 /// Adapters and voice libraries by provider.
 #[derive(Default, Clone)]
 pub struct ProviderRegistry {
     adapters: BTreeMap<ProviderId, Arc<dyn ProviderAdapter>>,
     voice_libraries: BTreeMap<ProviderId, Arc<dyn VoiceLibrary>>,
+    voice_designers: BTreeMap<ProviderId, Arc<dyn VoiceDesigner>>,
+    voice_cloners: BTreeMap<ProviderId, Arc<dyn VoiceCloner>>,
 }
 
 impl ProviderRegistry {
@@ -43,12 +45,35 @@ impl ProviderRegistry {
         self.voice_libraries.insert(provider, library)
     }
 
-    /// Registers a type that is both the adapter and the voice library of its provider.
+    /// Registers the voice designer of `provider` (ElevenLabs creates voices from a description).
+    /// A previous one is replaced and returned.
+    pub fn register_voice_designer(
+        &mut self,
+        provider: ProviderId,
+        designer: Arc<dyn VoiceDesigner>,
+    ) -> Option<Arc<dyn VoiceDesigner>> {
+        self.voice_designers.insert(provider, designer)
+    }
+
+    /// Registers the voice cloner of `provider` (ElevenLabs clones voices from samples). A
+    /// previous one is replaced and returned.
+    pub fn register_voice_cloner(
+        &mut self,
+        provider: ProviderId,
+        cloner: Arc<dyn VoiceCloner>,
+    ) -> Option<Arc<dyn VoiceCloner>> {
+        self.voice_cloners.insert(provider, cloner)
+    }
+
+    /// Registers a type that is the adapter, the voice library, the voice designer and the voice
+    /// cloner of its provider.
     pub fn register_with_voices<T>(&mut self, adapter: Arc<T>)
     where
-        T: ProviderAdapter + VoiceLibrary + 'static,
+        T: ProviderAdapter + VoiceLibrary + VoiceDesigner + VoiceCloner + 'static,
     {
         self.register_voice_library(adapter.id(), adapter.clone());
+        self.register_voice_designer(adapter.id(), adapter.clone());
+        self.register_voice_cloner(adapter.id(), adapter.clone());
         self.register(adapter);
     }
 
@@ -62,6 +87,18 @@ impl ProviderRegistry {
     #[must_use]
     pub fn voice_library(&self, provider: &ProviderId) -> Option<Arc<dyn VoiceLibrary>> {
         self.voice_libraries.get(provider).cloned()
+    }
+
+    /// The voice designer of `provider` (voice creation from a description), when it has one.
+    #[must_use]
+    pub fn voice_designer(&self, provider: &ProviderId) -> Option<Arc<dyn VoiceDesigner>> {
+        self.voice_designers.get(provider).cloned()
+    }
+
+    /// The voice cloner of `provider` (voice creation from samples), when it has one.
+    #[must_use]
+    pub fn voice_cloner(&self, provider: &ProviderId) -> Option<Arc<dyn VoiceCloner>> {
+        self.voice_cloners.get(provider).cloned()
     }
 
     /// Identifiers of the registered providers, sorted.
@@ -90,6 +127,14 @@ impl fmt::Debug for ProviderRegistry {
             .field(
                 "voice_libraries",
                 &self.voice_libraries.keys().collect::<Vec<_>>(),
+            )
+            .field(
+                "voice_designers",
+                &self.voice_designers.keys().collect::<Vec<_>>(),
+            )
+            .field(
+                "voice_cloners",
+                &self.voice_cloners.keys().collect::<Vec<_>>(),
             )
             .finish()
     }
@@ -171,12 +216,51 @@ mod tests {
     }
 
     #[test]
-    fn one_object_can_be_adapter_and_voice_library() {
+    fn one_object_can_be_adapter_voice_library_designer_and_cloner() {
         let mut registry = ProviderRegistry::new();
         registry.register_with_voices(fake("elevenlabs", &[Capability::Voice]));
         assert!(registry.get(&id("elevenlabs")).is_some());
         assert!(registry.voice_library(&id("elevenlabs")).is_some());
+        assert!(registry.voice_designer(&id("elevenlabs")).is_some());
+        assert!(registry.voice_cloner(&id("elevenlabs")).is_some());
         assert_eq!(registry.ids(), [id("elevenlabs")]);
+    }
+
+    #[test]
+    fn voice_designers_and_cloners_are_optional_and_per_provider() {
+        let mut registry = ProviderRegistry::new();
+        registry.register(fake("elevenlabs", &[Capability::Voice]));
+        registry.register(fake("fal", &[Capability::Video]));
+        assert!(registry.voice_designer(&id("elevenlabs")).is_none());
+        assert!(registry.voice_cloner(&id("elevenlabs")).is_none());
+
+        let eleven = fake("elevenlabs", &[Capability::Voice]);
+        assert!(
+            registry
+                .register_voice_designer(id("elevenlabs"), eleven.clone())
+                .is_none()
+        );
+        assert!(registry.voice_designer(&id("elevenlabs")).is_some());
+        assert!(
+            registry.voice_cloner(&id("elevenlabs")).is_none(),
+            "designing and cloning are registered separately"
+        );
+        assert!(
+            registry
+                .register_voice_cloner(id("elevenlabs"), eleven)
+                .is_none()
+        );
+        assert!(registry.voice_cloner(&id("elevenlabs")).is_some());
+        assert!(registry.voice_designer(&id("fal")).is_none());
+        assert!(registry.voice_cloner(&id("fal")).is_none());
+        assert_eq!(registry.len(), 2, "creators alone are not providers");
+
+        // A second registration replaces and returns the first.
+        assert!(
+            registry
+                .register_voice_designer(id("elevenlabs"), fake("elevenlabs", &[]))
+                .is_some()
+        );
     }
 
     #[test]

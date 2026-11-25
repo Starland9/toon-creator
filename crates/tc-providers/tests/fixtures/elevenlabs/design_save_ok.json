@@ -1,0 +1,36 @@
+{
+  "voice_id": "V9qLd3TzXa7BnKe2WmPc",
+  "name": "Renard malicieux",
+  "samples": null,
+  "category": "generated",
+  "fine_tuning": {
+    "is_allowed_to_fine_tune": false,
+    "state": {},
+    "verification_failures": [],
+    "verification_attempts_count": 0,
+    "manual_verification_requested": false
+  },
+  "labels": {},
+  "description": "Une voix de renard rusé, grave et malicieuse, avec un léger accent du sud.",
+  "preview_url": "https://storage.googleapis.com/eleven-public-prod/previews/V9qLd3TzXa7BnKe2WmPc.mp3",
+  "available_for_tiers": [],
+  "settings": null,
+  "sharing": null,
+  "high_quality_base_model_ids": [],
+  "verified_languages": [],
+  "collection_ids": [],
+  "safety_control": null,
+  "voice_verification": {
+    "requires_verification": false,
+    "is_verified": false,
+    "verification_failures": [],
+    "verification_attempts_count": 0,
+    "language": null,
+    "verification_attempts": null
+  },
+  "permission_on_resource": "admin",
+  "is_owner": true,
+  "is_legacy": false,
+  "is_mixed": false,
+  "created_at_unix": 1796000000
+}

@@ -13,7 +13,10 @@ use tc_domain::{Capability, ProviderId, Timestamp, UsdMicros};
 
 use crate::error::ProviderError;
 use crate::http::HttpClient;
-use crate::types::{GenRequest, PollOutcome, RemoteHandle, Submission, VoicePage, VoiceQuery};
+use crate::types::{
+    DesignPreview, GenRequest, LocalFile, PollOutcome, RemoteHandle, Submission, VoicePage,
+    VoiceQuery,
+};
 
 /// How long an uploaded file stays usable at the provider, in days.
 pub const UPLOAD_VALIDITY_DAYS: i64 = 6;
@@ -118,6 +121,54 @@ pub trait VoiceLibrary: Send + Sync {
     ) -> Result<VoicePage, ProviderError>;
 }
 
+/// A provider that creates a voice from a text description (ElevenLabs "voice design"): a first
+/// paid call proposes several voices to listen to, a second one keeps the chosen one.
+///
+/// Both calls are never retried by the adapter, and a timeout after the request left is
+/// `Ambiguous` (the first one is billed; a retried second one could create a duplicate voice).
+#[async_trait]
+pub trait VoiceDesigner: Send + Sync {
+    /// Proposes voices matching `description`, each with an audio sample. `sample_text` is the
+    /// text the voices speak; the provider writes one when it is `None` or blank.
+    async fn design_previews(
+        &self,
+        key: &SecretString,
+        http: &HttpClient,
+        description: &str,
+        sample_text: Option<&str>,
+    ) -> Result<Vec<DesignPreview>, ProviderError>;
+
+    /// Keeps the proposed voice `generated_voice_id` under `name` and returns the voice id to give
+    /// to `VoiceRequest::voice_id`. `description` is stored with the voice.
+    async fn save_designed(
+        &self,
+        key: &SecretString,
+        http: &HttpClient,
+        generated_voice_id: &str,
+        name: &str,
+        description: &str,
+    ) -> Result<String, ProviderError>;
+}
+
+/// A provider that clones a voice from audio samples (ElevenLabs "instant voice cloning").
+///
+/// Never retried by the adapter; a timeout after the request left is `Ambiguous` (the voice may
+/// exist already: look at the voice list before trying again).
+#[async_trait]
+pub trait VoiceCloner: Send + Sync {
+    /// Creates a voice called `name` from the audio `samples` and returns its voice id.
+    /// `remove_background_noise` runs the samples through the provider's noise isolation first.
+    async fn clone_voice(
+        &self,
+        key: &SecretString,
+        http: &HttpClient,
+        name: &str,
+        samples: &[LocalFile],
+        description: Option<&str>,
+        remove_background_noise: bool,
+    ) -> Result<String, ProviderError>;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -135,6 +186,8 @@ mod tests {
         fn assert_send_sync<T: Send + Sync + ?Sized>() {}
         assert_send_sync::<dyn ProviderAdapter>();
         assert_send_sync::<dyn VoiceLibrary>();
+        assert_send_sync::<dyn VoiceDesigner>();
+        assert_send_sync::<dyn VoiceCloner>();
         assert_send_sync::<dyn UploadCache>();
     }
 }

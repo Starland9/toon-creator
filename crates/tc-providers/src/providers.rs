@@ -11,7 +11,8 @@ use crate::http::HttpClient;
 use crate::openrouter::OpenRouterAdapter;
 use crate::registry::ProviderRegistry;
 
-/// A registry with OpenRouter, fal and ElevenLabs (also registered as a voice library).
+/// A registry with OpenRouter, fal and ElevenLabs (also registered as voice library, voice
+/// designer and voice cloner).
 ///
 /// Each adapter reads its base URL from the environment (`TOON_OPENROUTER_BASE_URL`,
 /// `TOON_ELEVENLABS_BASE_URL`, `TOON_FAL_BASE_URL`) and falls back to the real API. fal checks
@@ -108,6 +109,20 @@ mod tests {
         assert!(registry.voice_library(&id("elevenlabs")).is_some());
         assert!(registry.voice_library(&id("fal")).is_none());
         assert!(registry.voice_library(&id("openrouter")).is_none());
+    }
+
+    #[test]
+    fn only_elevenlabs_creates_voices() {
+        let registry = default_registry(HttpClient::new().unwrap());
+        assert!(registry.voice_designer(&id("elevenlabs")).is_some());
+        assert!(registry.voice_cloner(&id("elevenlabs")).is_some());
+        for other in ["fal", "openrouter"] {
+            assert!(registry.voice_designer(&id(other)).is_none(), "{other}");
+            assert!(registry.voice_cloner(&id(other)).is_none(), "{other}");
+        }
+        let with_endpoint = default_registry_with("fal-ai/some/model");
+        assert!(with_endpoint.voice_designer(&id("elevenlabs")).is_some());
+        assert!(with_endpoint.voice_cloner(&id("elevenlabs")).is_some());
     }
 
     #[test]

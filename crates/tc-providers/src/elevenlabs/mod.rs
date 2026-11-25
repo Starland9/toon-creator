@@ -3,6 +3,8 @@
 
 mod alignment;
 mod audio;
+mod clone;
+mod design;
 mod error;
 mod music;
 mod sfx;
@@ -18,13 +20,25 @@ use secrecy::SecretString;
 use tc_catalog::ModelSpec;
 use tc_domain::{Capability, ProviderId};
 
-use crate::adapter::{AccountStatus, CallCtx, ProviderAdapter, VoiceLibrary};
+use crate::adapter::{
+    AccountStatus, CallCtx, ProviderAdapter, VoiceCloner, VoiceDesigner, VoiceLibrary,
+};
 use crate::error::{ProviderError, ProviderErrorKind};
 use crate::http::{HttpClient, base_url_override, secret_header_value, trim_base_url};
-use crate::types::{GenRequest, PollOutcome, RemoteHandle, Submission, VoicePage, VoiceQuery};
+use crate::types::{
+    DesignPreview, GenRequest, LocalFile, PollOutcome, RemoteHandle, Submission, VoicePage,
+    VoiceQuery,
+};
 
 pub use alignment::words_from_alignment;
-pub use error::{Detail, DetailObject, ValidationIssue, map_error};
+pub use clone::MAX_CLONE_SAMPLES_BYTES;
+pub use design::{
+    DESCRIPTION_MAX_CHARS, DESCRIPTION_MIN_CHARS, SAMPLE_TEXT_MAX_CHARS, SAMPLE_TEXT_MIN_CHARS,
+};
+pub use error::{
+    Detail, DetailObject, PLAN_INSUFFICIENT_CODE, ValidationIssue, map_error,
+    map_voice_creation_error,
+};
 
 /// Identifier of the provider in the catalog and the registry.
 pub const PROVIDER_ID: &str = "elevenlabs";
@@ -193,6 +207,54 @@ impl VoiceLibrary for ElevenLabsAdapter {
         query: VoiceQuery,
     ) -> Result<VoicePage, ProviderError> {
         voices::list_voices(self, key, http, query).await
+    }
+}
+
+#[async_trait]
+impl VoiceDesigner for ElevenLabsAdapter {
+    async fn design_previews(
+        &self,
+        key: &SecretString,
+        http: &HttpClient,
+        description: &str,
+        sample_text: Option<&str>,
+    ) -> Result<Vec<DesignPreview>, ProviderError> {
+        design::design_previews(self, key, http, description, sample_text).await
+    }
+
+    async fn save_designed(
+        &self,
+        key: &SecretString,
+        http: &HttpClient,
+        generated_voice_id: &str,
+        name: &str,
+        description: &str,
+    ) -> Result<String, ProviderError> {
+        design::save_designed(self, key, http, generated_voice_id, name, description).await
+    }
+}
+
+#[async_trait]
+impl VoiceCloner for ElevenLabsAdapter {
+    async fn clone_voice(
+        &self,
+        key: &SecretString,
+        http: &HttpClient,
+        name: &str,
+        samples: &[LocalFile],
+        description: Option<&str>,
+        remove_background_noise: bool,
+    ) -> Result<String, ProviderError> {
+        clone::clone_voice(
+            self,
+            key,
+            http,
+            name,
+            samples,
+            description,
+            remove_background_noise,
+        )
+        .await
     }
 }
 

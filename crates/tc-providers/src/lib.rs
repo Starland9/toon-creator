@@ -3,7 +3,8 @@
 //! Defines the capability-level request/response types, the `ProviderAdapter` trait, the shared
 //! HTTP client (retries, secret redaction, `ProviderError`), the provider registry, and one
 //! adapter per service (OpenRouter for text, fal.ai for media, ElevenLabs for voice, music and
-//! sound effects). The engine only ever sees the traits.
+//! sound effects, and the creation of voices by description or by cloning). The engine only
+//! ever sees the traits.
 
 pub mod adapter;
 pub mod elevenlabs;
@@ -20,8 +21,8 @@ pub mod registry;
 pub mod types;
 
 pub use adapter::{
-    AccountStatus, CallCtx, ProviderAdapter, UPLOAD_VALIDITY_DAYS, UploadCache, VoiceLibrary,
-    upload_expires_at,
+    AccountStatus, CallCtx, ProviderAdapter, UPLOAD_VALIDITY_DAYS, UploadCache, VoiceCloner,
+    VoiceDesigner, VoiceLibrary, upload_expires_at,
 };
 pub use error::{ProviderError, ProviderErrorKind};
 pub use http::HttpClient;
@@ -31,9 +32,9 @@ pub use params::{
 pub use providers::{default_registry, default_registry_for, default_registry_with};
 pub use registry::ProviderRegistry;
 pub use types::{
-    GenOutput, GenRequest, ImageRequest, LipSyncRequest, LocalFile, MediaPayload, MusicRequest,
-    PollOutcome, RemoteHandle, SfxRequest, Submission, TextRequest, VideoRequest, VoiceInfo,
-    VoicePage, VoiceQuery, VoiceRequest,
+    DesignPreview, GenOutput, GenRequest, ImageRequest, LipSyncRequest, LocalFile, MediaPayload,
+    MusicRequest, PollOutcome, RemoteHandle, SfxRequest, Submission, TextRequest, VideoRequest,
+    VoiceInfo, VoicePage, VoiceQuery, VoiceRequest,
 };
 
 #[cfg(test)]
