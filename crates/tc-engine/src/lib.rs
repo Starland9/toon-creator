@@ -13,6 +13,8 @@
 //! * [`budget`]: the spending cap of an episode (constitution III).
 //! * [`jobs`]: the persisted generation queue: workers, retries, recovery after a crash
 //!   (constitution III and VI).
+//! * [`providers`]: connecting the AI services with the user's keys, and the models they unlock
+//!   (constitution II).
 
 pub mod budget;
 pub mod cache;
@@ -21,6 +23,7 @@ pub mod error;
 pub mod events;
 pub mod jobs;
 pub mod prompts;
+pub mod providers;
 
 pub use budget::{BudgetError, BudgetExceeded, BudgetGuard, BudgetStatus, BudgetUsage};
 pub use cache::{canonical_request, fingerprint};
@@ -31,6 +34,7 @@ pub use jobs::{
     EnqueueOutcome, JobCompletionHandler, JobContext, JobFailure, JobResult, JobSpec, JobTarget,
     JobTiming, RecoveryReport, ResolveAction, ShotTakeHandler, TargetKind,
 };
+pub use providers::ProviderInfo;
 
 #[cfg(test)]
 mod tests {
