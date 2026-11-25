@@ -1,0 +1,12 @@
+{
+  "detail": [
+    {
+      "loc": ["body", "prompt"],
+      "msg": "The prompt could not be processed because it contains content flagged by a content checker.",
+      "type": "content_policy_violation",
+      "url": "https://docs.fal.ai/errors#content_policy_violation",
+      "ctx": {},
+      "input": "a prompt"
+    }
+  ]
+}

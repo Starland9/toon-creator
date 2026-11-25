@@ -1,0 +1,12 @@
+{
+  "prices": [
+    {
+      "endpoint_id": "fal-ai/nano-banana-pro/edit",
+      "unit_price": 0.15,
+      "unit": "image",
+      "currency": "USD"
+    }
+  ],
+  "next_cursor": null,
+  "has_more": false
+}
