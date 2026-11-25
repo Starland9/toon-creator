@@ -1,0 +1,17 @@
+{
+  "detail": [
+    {
+      "type": "less_than_equal",
+      "loc": ["body", "voice_settings", "speed"],
+      "msg": "Input should be less than or equal to 1.2",
+      "input": 1.5,
+      "ctx": { "le": 1.2 }
+    },
+    {
+      "type": "missing",
+      "loc": ["body", "text"],
+      "msg": "Field required",
+      "input": null
+    }
+  ]
+}

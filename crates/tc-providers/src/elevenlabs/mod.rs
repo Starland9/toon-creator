@@ -1,9 +1,13 @@
 //! ElevenLabs adapter (capabilities `Voice`, `Music`, `Sfx`, plus the voice library)
 //! (contracts/provider-adapter.md section 4).
 
+mod alignment;
 mod error;
+mod tts;
 mod verify;
 mod voices;
+
+use std::time::Duration;
 
 use async_trait::async_trait;
 use reqwest::RequestBuilder;
@@ -16,6 +20,7 @@ use crate::error::{ProviderError, ProviderErrorKind};
 use crate::http::{HttpClient, base_url_override, secret_header_value, trim_base_url};
 use crate::types::{GenRequest, PollOutcome, RemoteHandle, Submission, VoicePage, VoiceQuery};
 
+pub use alignment::words_from_alignment;
 pub use error::{Detail, DetailObject, ValidationIssue, map_error};
 
 /// Identifier of the provider in the catalog and the registry.
@@ -28,6 +33,11 @@ pub const DEFAULT_BASE_URL: &str = "https://api.elevenlabs.io";
 /// Header that carries the key.
 const API_KEY_HEADER: &str = "xi-api-key";
 
+/// Default total time allowed to a speech synthesis request (sending, generating, reading the
+/// answer). Past it the outcome is unknown and the call is `Ambiguous` (the provider may have
+/// billed it).
+pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
+
 const CAPABILITIES: &[Capability] = &[Capability::Voice, Capability::Music, Capability::Sfx];
 
 /// Where the adapter sends its requests.
@@ -35,6 +45,8 @@ const CAPABILITIES: &[Capability] = &[Capability::Voice, Capability::Music, Capa
 pub struct ElevenLabsConfig {
     /// API root, without trailing slash (`https://api.elevenlabs.io`); paths start with `/v1`.
     pub base_url: String,
+    /// Total time allowed to one paid generation request; see [`DEFAULT_REQUEST_TIMEOUT`].
+    pub request_timeout: Duration,
 }
 
 impl ElevenLabsConfig {
@@ -42,7 +54,15 @@ impl ElevenLabsConfig {
     pub fn with_base_url(base_url: impl Into<String>) -> Self {
         Self {
             base_url: trim_base_url(&base_url.into()),
+            request_timeout: DEFAULT_REQUEST_TIMEOUT,
         }
+    }
+
+    /// Replaces the time allowed to one paid generation request (tests use a short one).
+    #[must_use]
+    pub fn with_request_timeout(mut self, request_timeout: Duration) -> Self {
+        self.request_timeout = request_timeout;
+        self
     }
 
     /// The real API unless `lookup` knows [`BASE_URL_ENV`].
@@ -103,6 +123,21 @@ fn not_implemented() -> ProviderError {
     )
 }
 
+/// ElevenLabs answers every generation in the same HTTP exchange: there is no job to follow.
+fn synchronous_only(operation: &str) -> ProviderError {
+    ProviderError::new(
+        ProviderErrorKind::InvalidRequest,
+        format!("ElevenLabs answers synchronously: there is nothing to {operation}"),
+    )
+}
+
+fn unsupported_capability(capability: Capability) -> ProviderError {
+    ProviderError::new(
+        ProviderErrorKind::InvalidRequest,
+        format!("ElevenLabs does not serve the {capability} capability"),
+    )
+}
+
 #[async_trait]
 impl ProviderAdapter for ElevenLabsAdapter {
     fn id(&self) -> ProviderId {
@@ -123,11 +158,15 @@ impl ProviderAdapter for ElevenLabsAdapter {
 
     async fn submit(
         &self,
-        _ctx: &CallCtx<'_>,
-        _model: &ModelSpec,
-        _req: &GenRequest,
+        ctx: &CallCtx<'_>,
+        model: &ModelSpec,
+        req: &GenRequest,
     ) -> Result<Submission, ProviderError> {
-        Err(not_implemented())
+        match req {
+            GenRequest::Voice(voice) => tts::submit(self, ctx, model, voice).await,
+            GenRequest::Music(_) | GenRequest::Sfx(_) => Err(not_implemented()),
+            other => Err(unsupported_capability(other.capability())),
+        }
     }
 
     async fn poll(
@@ -136,7 +175,7 @@ impl ProviderAdapter for ElevenLabsAdapter {
         _model: &ModelSpec,
         _handle: &RemoteHandle,
     ) -> Result<PollOutcome, ProviderError> {
-        Err(not_implemented())
+        Err(synchronous_only("poll"))
     }
 
     async fn cancel(
@@ -144,7 +183,7 @@ impl ProviderAdapter for ElevenLabsAdapter {
         _ctx: &CallCtx<'_>,
         _handle: &RemoteHandle,
     ) -> Result<(), ProviderError> {
-        Err(not_implemented())
+        Err(synchronous_only("cancel"))
     }
 }
 

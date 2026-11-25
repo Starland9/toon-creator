@@ -1,0 +1,9 @@
+{
+  "detail": {
+    "type": "too_many_concurrent_requests",
+    "code": "concurrent_limit_exceeded",
+    "message": "Too many concurrent requests. Your current subscription is limited to 3 concurrent requests.",
+    "status": "concurrent_limit_exceeded",
+    "param": null
+  }
+}

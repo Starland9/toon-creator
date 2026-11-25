@@ -1,0 +1,9 @@
+{
+  "detail": {
+    "type": "payment_required",
+    "code": "insufficient_credits",
+    "message": "This request exceeds your credit balance. You have 12 credits remaining, while 27 credits are required for this request.",
+    "status": "insufficient_credits",
+    "param": null
+  }
+}
