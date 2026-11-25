@@ -55,8 +55,9 @@ impl JobState {
         Self::NeedsAttention,
     ];
 
-    /// The states from `queued` to `downloading`: money is reserved for these jobs
-    /// (`reserved(ep)`, data-model.md §7) and they are the ones to recover after a restart.
+    /// The states from `queued` to `downloading`: the ones to recover after a restart. Money is
+    /// reserved for these jobs and for `needs_attention` ones (`reserved(ep)`, data-model.md §7;
+    /// a `needs_attention` job is not recovered: the user decides).
     pub const ACTIVE: [Self; 5] = [
         Self::Queued,
         Self::Submitting,
@@ -533,15 +534,21 @@ impl Db {
         })
     }
 
-    /// Sum of the estimates of the episode's jobs in `queued … downloading`: the money that is
-    /// committed but not yet in the ledger (`reserved(ep)`, data-model.md §7).
+    /// Sum of the estimates of the episode's jobs in `queued … downloading` **and** in
+    /// `needs_attention`: the money that is committed but not yet in the ledger
+    /// (`reserved(ep)`, data-model.md §7). An ambiguous call may have been billed, so it counts
+    /// until the user resolves it (retry = active again, abandon = released).
     pub fn reserved_for_episode(&self, episode_id: EpisodeId) -> Result<UsdMicros, DbError> {
+        let reserved_states: Vec<JobState> = JobState::ACTIVE
+            .into_iter()
+            .chain([JobState::NeedsAttention])
+            .collect();
         let sql = format!(
             "SELECT COALESCE(SUM(estimated_micros), 0) FROM jobs \
              WHERE episode_id = ?1 AND state IN ({})",
-            placeholders(2, JobState::ACTIVE.len())
+            placeholders(2, reserved_states.len())
         );
-        let params = std::iter::once(text(episode_id)).chain(JobState::ACTIVE.iter().map(text));
+        let params = std::iter::once(text(episode_id)).chain(reserved_states.iter().map(text));
         self.with_conn(|conn| {
             let micros: i64 =
                 conn.query_row(&sql, rusqlite::params_from_iter(params), |row| row.get(0))?;
@@ -1061,10 +1068,11 @@ mod tests {
             job(ep, JobState::Submitted, 4_000_000),
             job(ep, JobState::Running, 8_000_000),
             job(ep, JobState::Downloading, 16_000_000),
-            // Not reserved any more / not active.
+            // Finished: not reserved any more.
             job(ep, JobState::Succeeded, 100_000_000),
             job(ep, JobState::Failed, 200_000_000),
             job(ep, JobState::Cancelled, 400_000_000),
+            // An ambiguous call may have been billed: reserved until the user resolves it.
             job(ep, JobState::NeedsAttention, 800_000_000),
             // Another episode.
             job(other, JobState::Running, 1_600_000_000),
@@ -1072,7 +1080,7 @@ mod tests {
         let db = db_with(&records.iter().collect::<Vec<_>>());
         assert_eq!(
             db.reserved_for_episode(ep).unwrap(),
-            UsdMicros::new(31_000_000)
+            UsdMicros::new(831_000_000)
         );
         assert_eq!(
             db.reserved_for_episode(other).unwrap(),
@@ -1082,6 +1090,34 @@ mod tests {
             db.reserved_for_episode(EpisodeId::new()).unwrap(),
             UsdMicros::ZERO
         );
+    }
+
+    #[test]
+    fn a_needs_attention_job_stays_reserved_until_it_is_resolved() {
+        let ep = EpisodeId::new();
+        let record = job(ep, JobState::Submitting, 5_000_000);
+        let db = db_with(&[&record]);
+        let to = |from: JobState, to: JobState| {
+            assert!(
+                db.update_job_state(record.id, &[from], to, &JobPatch::none())
+                    .unwrap()
+            );
+        };
+        to(JobState::Submitting, JobState::NeedsAttention);
+        assert_eq!(
+            db.reserved_for_episode(ep).unwrap(),
+            UsdMicros::new(5_000_000),
+            "an ambiguous call may have been billed"
+        );
+        // Resolved by the user: retried (active again) or abandoned (released).
+        to(JobState::NeedsAttention, JobState::Queued);
+        assert_eq!(
+            db.reserved_for_episode(ep).unwrap(),
+            UsdMicros::new(5_000_000)
+        );
+        to(JobState::Queued, JobState::NeedsAttention);
+        to(JobState::NeedsAttention, JobState::Cancelled);
+        assert_eq!(db.reserved_for_episode(ep).unwrap(), UsdMicros::ZERO);
     }
 
     #[test]

@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! spent(ep)    = Σ ledger rows of the episode (the actual cost when known, else the estimate)
-//! reserved(ep) = Σ estimates of the episode's jobs in queued … downloading
+//! reserved(ep) = Σ estimates of the episode's jobs in queued … downloading and needs_attention
 //! refused when    spent + reserved + estimate > cap
 //! ```
 //!
@@ -21,8 +21,9 @@
 //!   `reserved` first and `spent` second, so a job finishing in between is counted twice (the
 //!   check is a little too strict for an instant) and never zero times (which would let money
 //!   slip through).
-//! * Jobs in `needs_attention` (an ambiguous call that may have been billed) are not in
-//!   `reserved`, as specified; they are not in the ledger either until the user resolves them.
+//! * Jobs in `needs_attention` (an ambiguous call that may have been billed) **are** in
+//!   `reserved` (decision 2026-11-26): they are not in the ledger until the user resolves them,
+//!   and the money must not be spent twice in the meantime.
 
 use std::fmt;
 

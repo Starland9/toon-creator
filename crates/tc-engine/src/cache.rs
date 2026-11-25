@@ -318,7 +318,7 @@ fn workspace_relative(root: &Path, file: &Path) -> Result<AssetPath, AppError> {
 }
 
 /// `destination` relative to `base`, as an asset path.
-fn relative_asset_path(destination: &Path, base: &Path) -> Result<AssetPath, AppError> {
+pub(crate) fn relative_asset_path(destination: &Path, base: &Path) -> Result<AssetPath, AppError> {
     let invalid = || {
         AppError::new(
             AppErrorKind::Validation,
@@ -343,7 +343,7 @@ fn copy_file(source: &Path, dest_dir: &Path, destination: &Path) -> Result<(), A
 }
 
 /// The `<kind>` part of `takes/<shotId>/<kind>-<takeId>.<ext>` (contracts/project-format.md).
-const fn kind_slug(kind: TakeKind) -> &'static str {
+pub(crate) const fn kind_slug(kind: TakeKind) -> &'static str {
     match kind {
         TakeKind::Voice => "voice",
         TakeKind::Keyframe => "keyframe",

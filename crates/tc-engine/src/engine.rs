@@ -33,6 +33,7 @@ use tokio::sync::OwnedMutexGuard;
 
 use crate::error::{AppError, AppErrorKind};
 use crate::events::{EngineEvent, EventSink, JobDto};
+use crate::jobs::JobRuntime;
 
 /// File name of the catalog override inside the workspace.
 pub const CATALOG_OVERRIDE_FILE: &str = "catalog.override.json";
@@ -65,6 +66,7 @@ pub struct Engine {
     events: Arc<dyn EventSink>,
     ffmpeg: RwLock<FfmpegState>,
     episode_locks: Mutex<HashMap<EpisodeId, Arc<tokio::sync::Mutex<()>>>>,
+    pub(crate) jobs: JobRuntime,
 }
 
 /// The result of the last search for ffmpeg.
@@ -124,6 +126,7 @@ impl Engine {
             events: config.event_sink,
             ffmpeg: RwLock::new(ffmpeg),
             episode_locks: Mutex::new(HashMap::new()),
+            jobs: JobRuntime::new(HttpClient::for_downloads()?),
         }))
     }
 

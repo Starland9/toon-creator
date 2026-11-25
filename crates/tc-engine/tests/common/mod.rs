@@ -3,6 +3,8 @@
 
 #![allow(dead_code)] // each test file uses a different subset
 
+pub mod jobs;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 

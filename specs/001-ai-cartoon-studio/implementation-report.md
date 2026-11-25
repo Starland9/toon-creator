@@ -27,6 +27,8 @@ L'orchestrateur vérifie chaque tâche (tests, clippy) avant de la cocher et de 
 | T020–T022 Moteur, cache, budget | ✅ | 0a28025, 1b46798, 5772f11 | 76 tests (TDD) ; 6 demandes concurrentes contre un plafond qui en permet 2 → exactement 2 admises |
 | T032, T039 Voix + script (fournisseurs) | ✅ | 8262493, a4f8844 | horodatage mot à mot ; JSON strict ; coût réel OpenRouter |
 | T044, T045, T050 fal | ✅ | a710822, b9df28d, 22d8185 (+ audio fal 4fb6c94) | 287 tests fournisseurs ; un job payant n'est jamais abandonné sur une erreur passagère |
+| T024 Shell Tauri | ✅ | b64fb66 | 55 tests ; serveur média local (Range, jeton, refus hors workspace) ; fenêtre testée sous xvfb |
+| T040, T046 Prompts | ✅ | fa58b5b, c688f72 | 52 tests (TDD, snapshots relus) ; prompts dans la langue de la série |
 | T026–T028 Vérification des clés | ✅ | 86d7179, 70c8b30, 3088621 | 157 tests fournisseurs (TDD) ; les clés collées sont nettoyées (retours à la ligne) |
 
 ## Écarts de méthode
@@ -41,4 +43,5 @@ Aucune pour l'instant.
 
 ## Points à vérifier avec toi (vraies clés, choix produit)
 
+- Un dossier vide `~/ToonCreator` (logs/, series/, toon.db) a été créé par erreur par un test de T024 à 23:58 (bug corrigé : les tests utilisent maintenant des dossiers temporaires). L'agent n'a pas pu le supprimer et je ne l'ai pas supprimé à ta place : c'est aussi l'emplacement par défaut du workspace. Supprime-le si tu veux repartir de zéro (`rm -rf ~/ToonCreator`).
 - Renommer les fichiers de `assets/characters/` (ils contiennent un numéro de téléphone) avant tout push.

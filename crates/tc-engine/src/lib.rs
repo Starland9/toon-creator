@@ -11,18 +11,26 @@
 //! * [`cache`]: request fingerprints and the content cache (an identical request is never paid
 //!   twice, constitution III).
 //! * [`budget`]: the spending cap of an episode (constitution III).
+//! * [`jobs`]: the persisted generation queue: workers, retries, recovery after a crash
+//!   (constitution III and VI).
 
 pub mod budget;
 pub mod cache;
 pub mod engine;
 pub mod error;
 pub mod events;
+pub mod jobs;
+pub mod prompts;
 
 pub use budget::{BudgetError, BudgetExceeded, BudgetGuard, BudgetStatus, BudgetUsage};
 pub use cache::{canonical_request, fingerprint};
 pub use engine::{CATALOG_OVERRIDE_FILE, Engine, EngineConfig};
 pub use error::{AppError, AppErrorKind};
 pub use events::{EngineEvent, EventSink, JobDto, NullSink, RecordingSink, RenderId};
+pub use jobs::{
+    EnqueueOutcome, JobCompletionHandler, JobContext, JobFailure, JobResult, JobSpec, JobTarget,
+    JobTiming, RecoveryReport, ResolveAction, ShotTakeHandler, TargetKind,
+};
 
 #[cfg(test)]
 mod tests {

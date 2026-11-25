@@ -146,7 +146,8 @@ async fn usage_adds_the_ledger_with_actual_costs_and_the_active_jobs() {
     .unwrap();
     db.insert_entry(&ledger_row(series.id, episode.id, 1_000_000, None))
         .unwrap();
-    // reserved: every state from queued to downloading counts, the others do not.
+    // reserved: every state from queued to downloading counts, and so does `needs_attention` (an
+    // ambiguous call may have been billed); the finished states do not.
     for (state, estimate) in [
         (JobState::Queued, 100),
         (JobState::Submitting, 200),
@@ -170,7 +171,7 @@ async fn usage_adds_the_ledger_with_actual_costs_and_the_active_jobs() {
 
     let usage = BudgetGuard::usage(db, episode.id).unwrap();
     assert_eq!(usage.spent, usd(3_000_000));
-    assert_eq!(usage.reserved, usd(3_100));
+    assert_eq!(usage.reserved, usd(10_003_100));
 }
 
 #[tokio::test]
