@@ -17,12 +17,16 @@ tc-providers = { workspace = true }
 tc-store = { workspace = true }
 tc-render = { workspace = true }
 async-trait = { workspace = true }
+blake3 = { workspace = true }
+secrecy = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
+uuid = { workspace = true }
 
 [dev-dependencies]
+tc-providers = { workspace = true, features = ["testing"] }
 tc-testkit = { workspace = true }
 tempfile = { workspace = true }

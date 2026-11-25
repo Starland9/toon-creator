@@ -21,6 +21,9 @@ L'orchestrateur vérifie chaque tâche (tests, clippy) avant de la cocher et de 
 | T013 HTTP + erreurs | ✅ | 6b0e22d | 32 tests ; redirections limitées à la même origine (une clé ne part jamais ailleurs) |
 | T014 Interface fournisseurs | ✅ | dff3969 | 82 tests ; correspondance des paramètres testée sur les vraies entrées du catalogue |
 | T054–T055 Timeline + ASS | ✅ | 0974fe5, 9f01599 | 84 tests (TDD) ; logo masqué sur générique/carton de fin |
+| T016 Séries/épisodes sur disque | ✅ | f140860 | 150 tests stockage (TDD) ; import par signature réelle, chemins hors workspace refusés |
+| T019 Kit de test | ✅ | 58fd450 | 65 tests ; faux serveurs stricts (auth exigée, URLs fal non reconstruites) |
+| T056 Rendu ffmpeg | ✅ | bbbc4d0 | 145 tests rendu ; sortie vérifiée : 1080×1920 H.264/AAC, −14,0 LUFS, logo et sous-titres en zone sûre |
 | T026–T028 Vérification des clés | ✅ | 86d7179, 70c8b30, 3088621 | 157 tests fournisseurs (TDD) ; les clés collées sont nettoyées (retours à la ligne) |
 
 ## Écarts de méthode
