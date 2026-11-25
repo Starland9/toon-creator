@@ -11,14 +11,18 @@
 
 use std::time::{Duration, SystemTime};
 
-use reqwest::header::HeaderMap;
+use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use reqwest::{Method, RequestBuilder, Response, redirect};
+use secrecy::{ExposeSecret, SecretString};
+use serde::de::DeserializeOwned;
 
 use crate::error::{ProviderError, ProviderErrorKind};
-use crate::redact::redact;
+use crate::redact::{redact, register_secret};
 
 /// Time allowed to establish a connection.
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+/// Total time allowed to a free call (key verification, voice listing).
+pub const FREE_CALL_TIMEOUT: Duration = Duration::from_secs(30);
 /// `User-Agent` of every request.
 pub const USER_AGENT: &str = concat!("toon-creator/", env!("CARGO_PKG_VERSION"));
 
@@ -157,13 +161,70 @@ fn after_send(kind: CallKind) -> ProviderErrorKind {
 
 /// Passes a 2xx response through; turns anything else into a [`ProviderError`] built with
 /// [`ProviderError::from_http_status`] (generic status table, `Retry-After`, body excerpt).
-/// Adapters refine the kind with provider-specific codes when they need to.
+/// Adapters refine the kind with provider-specific codes when they need to: see
+/// [`ensure_success_with`].
 pub async fn ensure_success(response: Response) -> Result<Response, ProviderError> {
+    ensure_success_with(response, |failure| {
+        ProviderError::from_http_status(failure.status, failure.retry_after_s, &failure.body)
+    })
+    .await
+}
+
+/// A non-success response whose body has been read, handed to a provider's error mapper (see
+/// [`ensure_success_with`]). Mappers are pure functions of this value, so they are unit-tested
+/// without any network.
+#[derive(Debug, Clone)]
+pub struct ErrorResponse {
+    /// HTTP status code.
+    pub status: u16,
+    /// Seconds from the `Retry-After` header, when present and valid.
+    pub retry_after_s: Option<u64>,
+    /// Response headers (provider-specific hints such as fal's `X-Fal-Needs-Retry`).
+    pub headers: HeaderMap,
+    /// Start of the response body (a few KiB), lossily decoded.
+    pub body: String,
+}
+
+impl ErrorResponse {
+    /// A response with this status and body, no header.
+    pub fn new(status: u16, body: impl Into<String>) -> Self {
+        Self {
+            status,
+            retry_after_s: None,
+            headers: HeaderMap::new(),
+            body: body.into(),
+        }
+    }
+
+    /// Sets the parsed `Retry-After` delay.
+    #[must_use]
+    pub fn with_retry_after(mut self, seconds: u64) -> Self {
+        self.retry_after_s = Some(seconds);
+        self
+    }
+
+    /// Adds a header (panics on an invalid name or value: meant for tests and literals).
+    #[must_use]
+    pub fn with_header(mut self, name: &'static str, value: &str) -> Self {
+        self.headers.insert(
+            HeaderName::from_static(name),
+            HeaderValue::from_str(value).expect("a valid header value"),
+        );
+        self
+    }
+}
+
+/// Like [`ensure_success`], with the provider's own error classification.
+pub async fn ensure_success_with(
+    response: Response,
+    map_error: impl FnOnce(&ErrorResponse) -> ProviderError,
+) -> Result<Response, ProviderError> {
     let status = response.status();
     if status.is_success() {
         return Ok(response);
     }
     let retry_after_s = parse_retry_after(response.headers());
+    let headers = response.headers().clone();
     let mut response = response;
     let mut body = Vec::new();
     while body.len() < MAX_ERROR_BODY_BYTES {
@@ -173,11 +234,84 @@ pub async fn ensure_success(response: Response) -> Result<Response, ProviderErro
             Ok(None) | Err(_) => break,
         }
     }
-    Err(ProviderError::from_http_status(
-        status.as_u16(),
+    Err(map_error(&ErrorResponse {
+        status: status.as_u16(),
         retry_after_s,
-        &String::from_utf8_lossy(&body),
-    ))
+        headers,
+        body: String::from_utf8_lossy(&body).into_owned(),
+    }))
+}
+
+/// Reads a success response as JSON. A body that cannot be read is classified like any
+/// transport failure of a `kind` call; one that is not the expected JSON is `Unknown` (the
+/// message names the `provider`, never echoes the body).
+pub async fn read_json<T: DeserializeOwned>(
+    response: Response,
+    provider: &str,
+    kind: CallKind,
+) -> Result<T, ProviderError> {
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|err| classify_transport_error(err, kind))?;
+    serde_json::from_slice(&bytes).map_err(|err| {
+        ProviderError::new(
+            ProviderErrorKind::Unknown,
+            format!("unexpected response from {provider}: {err}"),
+        )
+    })
+}
+
+/// An authorization header value `<prefix><key>` (`Bearer `, `Key `, or empty) marked sensitive.
+/// The key is trimmed (a pasted newline would make the header invalid) and registered with
+/// [`crate::redact::register_secret`] so that any error text echoing it is masked.
+pub fn secret_header_value(prefix: &str, key: &SecretString) -> Result<HeaderValue, ProviderError> {
+    let token = key.expose_secret().trim();
+    if token.is_empty() {
+        return Err(ProviderError::new(
+            ProviderErrorKind::InvalidKey,
+            "the API key is empty",
+        ));
+    }
+    register_secret(token);
+    let mut value = HeaderValue::from_str(&format!("{prefix}{token}")).map_err(|_| {
+        ProviderError::new(
+            ProviderErrorKind::InvalidKey,
+            "the API key contains characters that cannot be sent in an HTTP header",
+        )
+    })?;
+    value.set_sensitive(true);
+    Ok(value)
+}
+
+/// `url` followed by the query `params`, percent-encoded.
+pub fn url_with_query(url: &str, params: &[(&str, &str)]) -> Result<String, ProviderError> {
+    let mut parsed = reqwest::Url::parse(url).map_err(|err| {
+        ProviderError::new(
+            ProviderErrorKind::InvalidRequest,
+            format!("invalid request URL: {err}"),
+        )
+    })?;
+    if !params.is_empty() {
+        let mut pairs = parsed.query_pairs_mut();
+        for (name, value) in params {
+            pairs.append_pair(name, value);
+        }
+    }
+    Ok(parsed.into())
+}
+
+/// A configured base URL without surrounding blanks or trailing slash.
+#[must_use]
+pub fn trim_base_url(raw: &str) -> String {
+    raw.trim().trim_end_matches('/').to_owned()
+}
+
+/// The base URL that `lookup` gives for the environment variable `name`, if set and not blank.
+/// Adapter configurations use it to let tests point a provider at a mock server.
+pub fn base_url_override(lookup: impl Fn(&str) -> Option<String>, name: &str) -> Option<String> {
+    let trimmed = trim_base_url(&lookup(name)?);
+    (!trimmed.is_empty()).then_some(trimmed)
 }
 
 /// Seconds to wait according to the `Retry-After` header, if present and valid.
@@ -580,6 +714,163 @@ mod tests {
             parse_retry_after_value("Sun, 06 Nov 1994 25:49:37 GMT", at(0)),
             None
         );
+    }
+
+    #[tokio::test]
+    async fn ensure_success_with_hands_status_headers_and_body_to_the_mapper() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/ok"))
+            .respond_with(ResponseTemplate::new(200).set_body_string("fine"))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/busy"))
+            .respond_with(
+                ResponseTemplate::new(503)
+                    .insert_header("Retry-After", "4")
+                    .insert_header("X-Hint", "later")
+                    .set_body_string("custom body"),
+            )
+            .mount(&server)
+            .await;
+        let http = HttpClient::new().unwrap();
+
+        let ok = send_classified(
+            http.get(&format!("{}/ok", server.uri()), LONG),
+            CallKind::Free,
+        )
+        .await
+        .unwrap();
+        let ok = ensure_success_with(ok, |_| panic!("not an error"))
+            .await
+            .unwrap();
+        assert_eq!(ok.text().await.unwrap(), "fine");
+
+        let busy = send_classified(
+            http.get(&format!("{}/busy", server.uri()), LONG),
+            CallKind::Free,
+        )
+        .await
+        .unwrap();
+        let err = ensure_success_with(busy, |response| {
+            assert_eq!(response.status, 503);
+            assert_eq!(response.retry_after_s, Some(4));
+            assert_eq!(response.headers.get("x-hint").unwrap(), "later");
+            assert_eq!(response.body, "custom body");
+            ProviderError::new(ProviderErrorKind::ModelUnavailable, "mapped")
+        })
+        .await
+        .unwrap_err();
+        assert_eq!(err.kind, ProviderErrorKind::ModelUnavailable);
+    }
+
+    #[test]
+    fn error_response_builders_set_retry_after_and_headers() {
+        let response = ErrorResponse::new(429, "slow")
+            .with_retry_after(5)
+            .with_header("x-fal-needs-retry", "1");
+        assert_eq!(response.status, 429);
+        assert_eq!(response.body, "slow");
+        assert_eq!(response.retry_after_s, Some(5));
+        assert_eq!(response.headers.get("x-fal-needs-retry").unwrap(), "1");
+        assert!(ErrorResponse::new(500, "").headers.is_empty());
+    }
+
+    #[test]
+    fn secret_header_value_is_sensitive_trimmed_and_registered() {
+        let key = SecretString::from("  header-test-key-5566778899\n");
+        let value = secret_header_value("Bearer ", &key).unwrap();
+        assert_eq!(value.to_str().unwrap(), "Bearer header-test-key-5566778899");
+        assert!(value.is_sensitive());
+        assert!(!format!("{value:?}").contains("5566778899"));
+        // Registered: an error echoing the key is masked, whatever its shape.
+        let err = ProviderError::new(
+            ProviderErrorKind::InvalidKey,
+            "bad header-test-key-5566778899",
+        );
+        assert!(!err.message.contains("5566778899"), "{}", err.message);
+
+        let bare = secret_header_value("", &key).unwrap();
+        assert_eq!(bare.to_str().unwrap(), "header-test-key-5566778899");
+    }
+
+    #[test]
+    fn a_key_that_cannot_be_a_header_is_an_invalid_key_without_echoing_it() {
+        let key = SecretString::from("bad\u{1}key-with-control-77889900");
+        let err = secret_header_value("Key ", &key).unwrap_err();
+        assert_eq!(err.kind, ProviderErrorKind::InvalidKey);
+        assert!(!err.message.contains("77889900"), "{}", err.message);
+        let empty = secret_header_value("Key ", &SecretString::from("  ")).unwrap_err();
+        assert_eq!(empty.kind, ProviderErrorKind::InvalidKey);
+    }
+
+    #[test]
+    fn url_with_query_encodes_values_and_keeps_existing_parts() {
+        let url = url_with_query(
+            "https://api.example.test/v1/models/pricing",
+            &[("endpoint_id", "fal-ai/nano banana/edit"), ("q", "a&b=c")],
+        )
+        .unwrap();
+        assert_eq!(
+            url,
+            "https://api.example.test/v1/models/pricing?endpoint_id=fal-ai%2Fnano+banana%2Fedit&q=a%26b%3Dc"
+        );
+        assert_eq!(
+            url_with_query("http://127.0.0.1:1/x", &[]).unwrap(),
+            "http://127.0.0.1:1/x"
+        );
+        let err = url_with_query("not a url", &[("a", "b")]).unwrap_err();
+        assert_eq!(err.kind, ProviderErrorKind::InvalidRequest);
+    }
+
+    #[tokio::test]
+    async fn read_json_parses_or_reports_an_unknown_error_without_the_body() {
+        #[derive(Debug, serde::Deserialize)]
+        struct Probe {
+            value: u32,
+        }
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/good"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(r#"{"value": 7}"#))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/bad"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_string("<html>sk-or-v1-leakleakleak</html>"),
+            )
+            .mount(&server)
+            .await;
+        let http = HttpClient::new().unwrap();
+
+        let good = send_classified(
+            http.get(&format!("{}/good", server.uri()), LONG),
+            CallKind::Free,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            read_json::<Probe>(good, "Test", CallKind::Free)
+                .await
+                .unwrap()
+                .value,
+            7
+        );
+
+        let bad = send_classified(
+            http.get(&format!("{}/bad", server.uri()), LONG),
+            CallKind::Free,
+        )
+        .await
+        .unwrap();
+        let err = read_json::<Probe>(bad, "Test", CallKind::Free)
+            .await
+            .unwrap_err();
+        assert_eq!(err.kind, ProviderErrorKind::Unknown);
+        assert!(err.message.contains("Test"), "{}", err.message);
+        assert!(!err.message.contains("leakleak"), "{}", err.message);
     }
 
     #[test]

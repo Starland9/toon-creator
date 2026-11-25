@@ -6,11 +6,15 @@
 //! sound effects). The engine only ever sees the traits.
 
 pub mod adapter;
+pub mod elevenlabs;
 pub mod error;
 #[cfg(any(test, feature = "testing"))]
 pub mod fake;
+pub mod fal;
 pub mod http;
+pub mod openrouter;
 pub mod params;
+pub mod providers;
 pub mod redact;
 pub mod registry;
 pub mod types;
@@ -24,6 +28,7 @@ pub use http::HttpClient;
 pub use params::{
     GenericParams, build_body, effective_duration_s, extract_media, extract_media_at,
 };
+pub use providers::default_registry;
 pub use registry::ProviderRegistry;
 pub use types::{
     GenOutput, GenRequest, ImageRequest, LipSyncRequest, LocalFile, MediaPayload, MusicRequest,

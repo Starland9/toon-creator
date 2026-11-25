@@ -146,6 +146,21 @@ impl ProviderError {
         )
         .with_status(status)
     }
+
+    /// Error for a non-success HTTP response that an adapter has classified with its own rules:
+    /// message `HTTP <status>: <detail excerpt>` built like [`ProviderError::from_http_status`]
+    /// (masked, bounded), with the given `kind` and the provider's own `code`.
+    pub fn from_classified_response(
+        kind: ProviderErrorKind,
+        status: u16,
+        detail: &str,
+        provider_code: Option<String>,
+    ) -> Self {
+        let mut error = Self::from_http_status(status, None, detail);
+        error.kind = kind;
+        error.provider_code = provider_code;
+        error
+    }
 }
 
 #[cfg(test)]
@@ -266,6 +281,25 @@ mod tests {
         let empty = ProviderError::from_http_status(503, None, "  ");
         assert_eq!(empty.message, "HTTP 503");
         assert_eq!(empty.kind, ProviderErrorKind::Transient);
+    }
+
+    #[test]
+    fn classified_responses_keep_the_adapter_kind_and_the_standard_message() {
+        let err = ProviderError::from_classified_response(
+            ProviderErrorKind::NoCredit,
+            401,
+            "quota Bearer sk-or-v1-secretsecretsecret",
+            Some("quota_exceeded".to_owned()),
+        );
+        assert_eq!(err.kind, ProviderErrorKind::NoCredit);
+        assert_eq!(err.http_status, Some(401));
+        assert_eq!(err.provider_code.as_deref(), Some("quota_exceeded"));
+        assert!(
+            err.message.starts_with("HTTP 401: quota "),
+            "{}",
+            err.message
+        );
+        assert!(!err.message.contains("secretsecret"));
     }
 
     #[test]

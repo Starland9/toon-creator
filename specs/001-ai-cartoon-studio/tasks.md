@@ -14,7 +14,7 @@ wiremock + fixtures uniquement.
 
 **Règles pour chaque tâche (agents)** :
 - Lire la constitution, plan.md, data-model.md et le contrat cité avant de coder.
-- Avant de rendre la main : `cargo fmt --all`, `cargo clippy -p <crate touché> --all-targets -- -D warnings`,
+- Avant de rendre la main : `cargo fmt -p <crate touché>` (jamais `--all`), `cargo clippy -p <crate touché> --all-targets -- -D warnings`,
   `cargo test -p <crate touché>` (et `pnpm -C app typecheck && pnpm -C app lint && pnpm -C app test`
   si `app/` est touché) DOIVENT passer. Ne pas lancer les commandes sur tout le workspace (plusieurs
   agents partagent `target/` ; l'orchestrateur fait les vérifications globales aux checkpoints).
@@ -80,7 +80,7 @@ wiremock + fixtures uniquement.
 
 **Independent Test**: quickstart.md §3 ligne US1.
 
-- [ ] T026 [P] [US1] Vérification OpenRouter dans `crates/tc-providers/src/openrouter/{mod.rs,verify.rs}` : `GET /key` (contracts/provider-adapter.md §3) ; fixtures `key_ok.json`, `key_401.json` dans `crates/tc-providers/tests/fixtures/openrouter/` ; tests wiremock `crates/tc-providers/tests/openrouter_verify.rs`
+- [X] T026 [P] [US1] Vérification OpenRouter dans `crates/tc-providers/src/openrouter/{mod.rs,verify.rs}` : `GET /key` (contracts/provider-adapter.md §3) ; fixtures `key_ok.json`, `key_401.json` dans `crates/tc-providers/tests/fixtures/openrouter/` ; tests wiremock `crates/tc-providers/tests/openrouter_verify.rs`
 - [ ] T027 [P] [US1] Vérification + liste des voix ElevenLabs dans `crates/tc-providers/src/elevenlabs/{mod.rs,verify.rs,voices.rs,error.rs}` : `GET /v1/user/subscription`, `GET /v2/voices` paginé, désérialisation de `detail` objet/tableau et classification des erreurs (contracts/provider-adapter.md §4) ; fixtures `subscription_ok.json`, `subscription_401.json`, `voices_page1.json`, `voices_page2.json` ; tests `crates/tc-providers/tests/elevenlabs_verify.rs`
 - [ ] T028 [P] [US1] Vérification fal dans `crates/tc-providers/src/fal/{mod.rs,verify.rs,error.rs}` : `GET /v1/models/pricing?endpoint_id=` + classification des erreurs fal (contracts/provider-adapter.md §5) ; fixtures `pricing_ok.json`, `pricing_401.json`, `error_403_locked.json` ; tests `crates/tc-providers/tests/fal_verify.rs`
 - [ ] T029 [US1] Service fournisseurs dans `crates/tc-engine/src/providers.rs` : `set_key`, `verify` (met à jour `AppSettings.providers[*].lastStatus`/`lastVerifiedAt`), `delete_key`, `list_providers`, `catalog_for(capability)` (seulement les fournisseurs connectés, hors `deprecated`), modèles par défaut par capacité ; tests d'intégration `crates/tc-engine/tests/providers_settings.rs` (MemoryStore + wiremock), y compris `secrets_audit` du workspace (SC-006)
