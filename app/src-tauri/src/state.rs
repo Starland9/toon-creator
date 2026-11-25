@@ -13,8 +13,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use tauri::{Manager, Runtime};
-use tc_engine::{AppError, Engine, EngineConfig, EventSink};
-use tc_providers::{HttpClient, default_registry};
+use tc_catalog::Catalog;
+use tc_engine::{AppError, CATALOG_OVERRIDE_FILE, Engine, EngineConfig, EventSink};
+use tc_providers::default_registry_for;
 use tc_secrets::SecretStore;
 use tc_store::settings::{SETTINGS_FILE, load_settings};
 use tc_store::workspace::workspace_dir_from_settings;
@@ -180,7 +181,11 @@ async fn open(
     secret_store: Arc<dyn SecretStore>,
     event_sink: Arc<dyn EventSink>,
 ) -> Result<AppState, AppError> {
-    let registry = default_registry(HttpClient::new()?);
+    // fal checks a key with the pricing of a model of the catalog (the default image model), so
+    // that no model name is written in the code (constitution I). The engine loads the same
+    // catalog (and reports its warnings); a missing override file is normal.
+    let (catalog, _) = Catalog::load_embedded(Some(&workspace_dir.join(CATALOG_OVERRIDE_FILE)));
+    let registry = default_registry_for(&catalog);
     let engine = Engine::open(EngineConfig {
         workspace_dir: workspace_dir.to_owned(),
         secret_store,

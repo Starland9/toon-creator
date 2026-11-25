@@ -41,6 +41,8 @@ tc-secrets = { workspace = true }
 tc-store = { workspace = true }
 
 axum = { workspace = true }
+# `SecretString`: a key is wrapped as soon as it crosses the IPC boundary.
+secrecy = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 # `net` and `io-util`: the media server listener and its raw-socket tests.
@@ -53,9 +55,9 @@ uuid = { workspace = true, features = ["v4"] }
 
 [dev-dependencies]
 async-trait = { workspace = true }
-secrecy = { workspace = true }
 tc-testkit = { workspace = true }
 reqwest = { workspace = true }
 tempfile = { workspace = true }
+wiremock = { workspace = true }
 # `test`: the mock runtime, to check the event bridge without opening a window.
 tauri = { workspace = true, features = ["test"] }

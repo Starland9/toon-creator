@@ -11,14 +11,19 @@
 //! exhaustive `match` over the engine's events: adding an event to the engine does not compile
 //! until its payload is mirrored here.
 //!
+//! [`ProviderInfoDto`] mirrors the engine's `ProviderInfo` (the services of the settings screen)
+//! the same way, under the name of the contract (`ProviderInfo`).
+//!
 //! Amounts are [`UsdMicros`], exported as `number`; dates are ISO-8601 strings.
 
 use serde::Serialize;
 use specta::Type;
 use tc_domain::{
-    Capability, EpisodeId, JobId, ProviderId, SeriesId, ShotId, TakeId, Timestamp, UsdMicros,
+    Capability, ConnectionStatus, EpisodeId, JobId, ProviderId, SeriesId, ShotId, TakeId,
+    Timestamp, UsdMicros,
 };
 use tc_engine::EngineEvent;
+use tc_providers::AccountStatus;
 
 use crate::error::CommandError;
 
@@ -194,6 +199,66 @@ pub struct RenderFailed {
     pub render_id: RenderId,
     /// Why.
     pub error: CommandError,
+}
+
+/// What a key check says about the account behind it (shown once, right after the check).
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderAccount {
+    /// Name or label of the key / account.
+    pub label: Option<String>,
+    /// Remaining credit, when the provider says it.
+    pub credit_usd: Option<UsdMicros>,
+    /// Any other useful detail (plan, quota used...).
+    pub detail: Option<String>,
+}
+
+impl From<AccountStatus> for ProviderAccount {
+    fn from(account: AccountStatus) -> Self {
+        Self {
+            label: account.label,
+            credit_usd: account.credit_usd,
+            detail: account.detail,
+        }
+    }
+}
+
+/// A service as the settings screen shows it (`providers_list`, `provider_set_key`,
+/// `provider_verify`, `provider_delete_key`). In TypeScript it is `ProviderInfo`, the name of
+/// the contract. It never carries the key (constitution II): the engine's type has no such field.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename = "ProviderInfo", rename_all = "camelCase")]
+pub struct ProviderInfoDto {
+    /// The service (`"fal"`).
+    pub id: ProviderId,
+    /// Its name (`"fal.ai"`).
+    pub display_name: String,
+    /// The steps it can serve.
+    pub capabilities: Vec<Capability>,
+    /// A key is stored in the keychain.
+    pub has_key: bool,
+    /// Outcome of the last check of that key (`Unknown` without a key).
+    pub status: ConnectionStatus,
+    /// When the key was last found valid.
+    pub last_verified_at: Option<Timestamp>,
+    /// What the check that has just been run says about the account; only present in the answer
+    /// of a check that accepted the key.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account: Option<ProviderAccount>,
+}
+
+impl From<tc_engine::ProviderInfo> for ProviderInfoDto {
+    fn from(info: tc_engine::ProviderInfo) -> Self {
+        Self {
+            id: info.id,
+            display_name: info.display_name,
+            capabilities: info.capabilities,
+            has_key: info.has_key,
+            status: info.status,
+            last_verified_at: info.last_verified_at,
+            account: info.account.map(ProviderAccount::from),
+        }
+    }
 }
 
 /// The payload of any engine event, as the UI receives it (no `type` tag: the channel says what
@@ -389,5 +454,53 @@ mod tests {
         let id = EngineRenderId::new();
 
         assert_eq!(wire(&RenderId::from(id)), json!(id.to_string()));
+    }
+
+    // ----------------------------------------------------------------------------------- providers
+
+    fn engine_provider(account: Option<tc_providers::AccountStatus>) -> tc_engine::ProviderInfo {
+        tc_engine::ProviderInfo {
+            id: ProviderId::new("fal").expect("provider id"),
+            display_name: "fal.ai".to_owned(),
+            capabilities: vec![Capability::Image, Capability::Video],
+            has_key: true,
+            status: tc_domain::ConnectionStatus::Connected,
+            last_verified_at: Some(tc_domain::now()),
+            account,
+        }
+    }
+
+    #[test]
+    fn provider_dto_is_the_engine_provider_info_on_the_wire() {
+        let account = tc_providers::AccountStatus {
+            label: Some("my key".to_owned()),
+            credit_usd: Some(UsdMicros::new(12_500_000)),
+            detail: Some("plan: pro".to_owned()),
+        };
+        for account in [
+            None,
+            Some(account),
+            Some(tc_providers::AccountStatus::default()),
+        ] {
+            let engine = engine_provider(account);
+
+            let mirrored = ProviderInfoDto::from(engine.clone());
+
+            assert_eq!(wire(&mirrored), wire(&engine));
+        }
+    }
+
+    #[test]
+    fn provider_dto_without_a_key_has_no_account_and_no_date() {
+        let mut engine = engine_provider(None);
+        engine.has_key = false;
+        engine.status = tc_domain::ConnectionStatus::Unknown;
+        engine.last_verified_at = None;
+
+        let json = wire(&ProviderInfoDto::from(engine.clone()));
+
+        assert_eq!(json, wire(&engine));
+        assert_eq!(json["lastVerifiedAt"], Value::Null);
+        assert!(json.get("account").is_none(), "{json}");
     }
 }

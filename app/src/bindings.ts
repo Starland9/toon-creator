@@ -22,6 +22,53 @@ export const commands = {
 	 *  or `null` when it started. The UI shows it instead of its normal screens.
 	 */
 	startupError: (options?: InvokeOptions) => __TAURI_INVOKE<AppError | null>("startup_error", undefined, options),
+	/**  The current settings. They never contain a key. */
+	settingsGet: (options?: InvokeOptions) => __TAURI_INVOKE<AppSettings>("settings_get", undefined, options),
+	/**
+	 *  Changes the settings named by `patch` and returns the new settings. A patch that breaks a rule
+	 *  (a negative cap, no job at a time) is refused as a whole with a `Validation` error. After
+	 *  `ffmpegPath` changed, ffmpeg is looked for again (see `doctor`).
+	 */
+	settingsUpdate: (patch: SettingsPatch, options?: InvokeOptions) => __TAURI_INVOKE<AppSettings>("settings_update", { patch }, options),
+	/**
+	 *  Every service the application knows, with its state (name, steps, key stored or not, result of
+	 *  the last check). Calls no service.
+	 */
+	providersList: (options?: InvokeOptions) => __TAURI_INVOKE<ProviderInfo[]>("providers_list", undefined, options),
+	/**
+	 *  Stores the key of a service in the system keychain and checks it at once with a free call.
+	 *  The answer tells the outcome (`status`: connected, refused key, no credit, unreachable); the
+	 *  key itself is never returned.
+	 */
+	providerSetKey: (providerId: string, key: string, options?: InvokeOptions) => __TAURI_INVOKE<ProviderInfo>("provider_set_key", { providerId, key }, options),
+	/**  Checks the stored key of a service again (free call). */
+	providerVerify: (providerId: string, options?: InvokeOptions) => __TAURI_INVOKE<ProviderInfo>("provider_verify", { providerId }, options),
+	/**
+	 *  Removes the key of a service from the keychain. The models of the service are no longer
+	 *  offered.
+	 */
+	providerDeleteKey: (providerId: string, options?: InvokeOptions) => __TAURI_INVOKE<ProviderInfo>("provider_delete_key", { providerId }, options),
+	/**
+	 *  The models the connected services offer for `capability`, or for every step when it is absent
+	 *  (in the order of the steps). Withdrawn (`deprecated`) models are left out, and so are the
+	 *  models of a service that is not connected.
+	 */
+	catalogList: (capability: Capability | null, options?: InvokeOptions) => __TAURI_INVOKE<ModelSpec[]>("catalog_list", { capability }, options),
+	/**
+	 *  What was wrong with the model catalog when it was loaded: one readable line per ignored entry
+	 *  (the rest of the catalog is used). Empty when all is well.
+	 */
+	catalogWarnings: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("catalog_warnings", undefined, options),
+	/**
+	 *  The model used for a step when nothing says otherwise: the user's choice, else the catalog's.
+	 *  `null` when the catalog has no model for that step. Its service may not be connected.
+	 */
+	defaultModelGet: (capability: Capability, options?: InvokeOptions) => __TAURI_INVOKE<ModelRef | null>("default_model_get", { capability }, options),
+	/**
+	 *  Chooses the default model of a step and returns the new settings. A model that is not in the
+	 *  catalog, belongs to another step or is withdrawn is refused with a `Validation` error.
+	 */
+	defaultModelSet: (capability: Capability, model: ModelRef, options?: InvokeOptions) => __TAURI_INVOKE<AppSettings>("default_model_set", { capability, model }, options),
 };
 
 /* Types */
@@ -690,6 +737,41 @@ includedSeconds?: number | null;
 /**  Price of each second beyond the included ones. */
 usdMicrosPerExtraSecond?: UsdMicros | null };
 
+/**  What a key check says about the account behind it (shown once, right after the check). */
+export type ProviderAccount = {
+	/**  Name or label of the key / account. */
+	label: string | null,
+	/**  Remaining credit, when the provider says it. */
+	creditUsd: UsdMicros | null,
+	/**  Any other useful detail (plan, quota used...). */
+	detail: string | null,
+};
+
+/**
+ *  A service as the settings screen shows it (`providers_list`, `provider_set_key`,
+ *  `provider_verify`, `provider_delete_key`). In TypeScript it is `ProviderInfo`, the name of
+ *  the contract. It never carries the key (constitution II): the engine's type has no such field.
+ */
+export type ProviderInfo = {
+	/**  The service (`"fal"`). */
+	id: string,
+	/**  Its name (`"fal.ai"`). */
+	displayName: string,
+	/**  The steps it can serve. */
+	capabilities: Capability[],
+	/**  A key is stored in the keychain. */
+	hasKey: boolean,
+	/**  Outcome of the last check of that key (`Unknown` without a key). */
+	status: ConnectionStatus,
+	/**  When the key was last found valid. */
+	lastVerifiedAt: string | null,
+	/**
+	 *  What the check that has just been run says about the account; only present in the answer
+	 *  of a check that accepted the key.
+	 */
+	account?: ProviderAccount | null,
+};
+
 /**  Per-provider settings (never the key). */
 export type ProviderSettings = {
 	/**  Whether the provider is offered in the model pickers. */
@@ -805,6 +887,18 @@ export type SetLocation = {
 	description?: string,
 	/**  1–6 reference images (`sets/<id>/ref-NN.<ext>`). */
 	referenceImages?: string[],
+};
+
+/**  The changes `settings_update` applies: only the fields that are present are changed. */
+export type SettingsPatch = {
+	/**  Language of the interface. */
+	uiLanguage?: UiLanguage | null,
+	/**  Default spending cap of a new episode (never negative). */
+	defaultBudgetCap?: UsdMicros | null,
+	/**  Where `ffmpeg` is. A blank path means "look it up in the `PATH`" again. */
+	ffmpegPath?: string | null,
+	/**  How many jobs may run at the same time for one service (at least 1). */
+	maxConcurrentJobsPerProvider?: number | null,
 };
 
 /**  A sound effect placed on a shot. */

@@ -25,7 +25,7 @@ use tauri_specta::{Builder, collect_commands};
 use tc_engine::AppError;
 use tracing_subscriber::EnvFilter;
 
-use crate::commands::system;
+use crate::commands::{settings, system};
 use crate::events::TauriEventSink;
 use crate::state::{Shell, ShellConfig};
 
@@ -45,6 +45,16 @@ fn specta_builder() -> Builder<tauri::Wry> {
             system::doctor,
             system::media_base_url,
             system::startup_error,
+            settings::settings_get,
+            settings::settings_update,
+            settings::providers_list,
+            settings::provider_set_key,
+            settings::provider_verify,
+            settings::provider_delete_key,
+            settings::catalog_list,
+            settings::catalog_warnings,
+            settings::default_model_get,
+            settings::default_model_set,
         ])
         // The payloads of the engine's events (`job://updated`...): events are not commands, so
         // they are registered by hand to reach `bindings.ts`.
@@ -141,6 +151,20 @@ mod tests {
             "doctor",
             "mediaBaseUrl",
             "startupError",
+            // The settings and services commands (US1).
+            "settingsGet",
+            "settingsUpdate",
+            "providersList",
+            "providerSetKey",
+            "providerVerify",
+            "providerDeleteKey",
+            "catalogList",
+            "catalogWarnings",
+            "defaultModelGet",
+            "defaultModelSet",
+            "export type SettingsPatch",
+            "export type ProviderInfo",
+            "export type ProviderAccount",
             "export type AppError",
             "i18nKey",
             "DoctorReport",
