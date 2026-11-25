@@ -36,10 +36,15 @@ macro_rules! define_id {
                 &self.0
             }
 
-            /// The first 8 hex characters, used in folder names (`<slug>-<id8>`).
+            /// The last 8 hex characters, used in folder names (`<slug>-<id8>`).
+            ///
+            /// The *last* ones: a UUID v7 starts with a millisecond timestamp, so its first 8
+            /// characters only change every ~65 s and two items created close together would
+            /// get the same folder. The tail is random.
             #[must_use]
             pub fn short(&self) -> String {
-                self.0.simple().to_string()[..8].to_owned()
+                let simple = self.0.simple().to_string();
+                simple[simple.len() - 8..].to_owned()
             }
         }
 
@@ -139,9 +144,17 @@ mod tests {
     }
 
     #[test]
-    fn short_is_the_first_eight_characters() {
+    fn short_is_the_last_eight_characters() {
         let id: SeriesId = "0193b2c4-7d1e-7c3a-9f00-1a2b3c4d5e6f".parse().unwrap();
-        assert_eq!(id.short(), "0193b2c4");
+        assert_eq!(id.short(), "3c4d5e6f");
+    }
+
+    #[test]
+    fn ids_created_in_the_same_millisecond_window_have_different_short_forms() {
+        let shorts: std::collections::BTreeSet<String> =
+            (0..1000).map(|_| EpisodeId::new().short()).collect();
+        // The random tail makes collisions among 1000 ids practically impossible.
+        assert!(shorts.len() >= 999, "only {} distinct short ids", shorts.len());
     }
 
     #[test]

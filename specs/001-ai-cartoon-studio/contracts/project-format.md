@@ -17,7 +17,7 @@ lecture/écriture que `tc-store` DOIT respecter.
 5. **Médias importés** : copiés (jamais référencés hors du workspace), renommés
    `ref-NN.<ext>` / `<kind>-<takeId>.<ext>` ; extension conservée en minuscules ; contrôle du
    type réel par signature (magic bytes), pas seulement l'extension.
-6. **Noms de dossiers** : `<slug>-<8 premiers caractères de l'id>` ; slug ASCII minuscule,
+6. **Noms de dossiers** : `<slug>-<8 derniers caractères de l'id (partie aléatoire de l'UUID v7)>` ; slug ASCII minuscule,
    `[a-z0-9-]`, ≤ 40 caractères. Le renommage d'une série ne renomme pas son dossier.
 7. **Secrets** : aucune propriété nommée `key`, `apiKey`, `token`, `secret`, `authorization`
    n'est jamais écrite ; un test d'audit parcourt tout le workspace après les tests de bout en bout

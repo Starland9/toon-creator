@@ -108,7 +108,7 @@ fn creating_a_series_builds_the_folder_layout_of_the_data_model() {
     let handle = repo.create(&series).unwrap();
 
     assert_eq!(handle.id, series.id);
-    assert_eq!(handle.folder, "mr-lonely-comedy-0193b2c4");
+    assert_eq!(handle.folder, "mr-lonely-comedy-00000001");
     assert_eq!(handle.folder, folder_name(&series.name, &series.id.short()));
     assert_eq!(handle.dir, env.ws.series_dir(&handle.folder).unwrap());
     assert!(handle.document_path().is_file());
@@ -522,7 +522,7 @@ fn creating_an_episode_builds_its_folders() {
     let episode = episode_fixture();
     let handle = episodes.create(&series, &episode).unwrap();
 
-    assert_eq!(handle.folder, "le-telephone-rose-0193b2c4");
+    assert_eq!(handle.folder, "le-telephone-rose-3c4d5e6f");
     assert_eq!(
         handle.folder,
         folder_name(&episode.title, &episode.id.short())
