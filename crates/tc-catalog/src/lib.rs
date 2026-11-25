@@ -4,10 +4,13 @@
 //! workspace override, ignoring invalid entries with a warning, resolves the default model per
 //! capability, and turns a model's `Pricing` into an estimated cost in `UsdMicros`.
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn crate_builds_and_tests_run() {
-        assert_eq!(env!("CARGO_PKG_NAME"), "tc-catalog");
-    }
-}
+pub mod estimate;
+pub mod load;
+pub mod model;
+
+pub use estimate::{EstimateInput, estimate};
+pub use load::{Catalog, CatalogSource, CatalogWarning};
+pub use model::{
+    DEFAULT_ESTIMATED_OUTPUT_TOKENS, DEFAULT_MAX_WAIT_S, ModelLimits, ModelSpec, ModelSpecError,
+    Pricing,
+};
