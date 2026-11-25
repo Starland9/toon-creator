@@ -12,8 +12,13 @@ workspace = true
 [dependencies]
 tc-domain = { workspace = true }
 tc-providers = { workspace = true }
+tc-secrets = { workspace = true }
 tc-store = { workspace = true }
 serde_json = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true }
 wiremock = { workspace = true }
+
+[dev-dependencies]
+reqwest = { workspace = true }
+secrecy = { workspace = true }
