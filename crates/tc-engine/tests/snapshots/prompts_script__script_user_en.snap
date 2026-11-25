@@ -1,0 +1,18 @@
+---
+source: crates/tc-engine/tests/prompts_script.rs
+expression: request.user
+---
+Episode idea: Mr Lonely finds out his pink phone is the talk of the neighbourhood.
+
+Tone: deadpan
+
+Target duration: 30 to 45 seconds, about 8 shots.
+
+Characters of the episode (use exactly these ids):
+- Mr Lonely (id: 0193b2c4-7a10-7000-8000-000000000001): Fifty-something in a blue dressing gown, droopy moustache, tired eyes.
+- Bleu (id: 0193b2c4-7a10-7000-8000-000000000002): Sarcastic blue budgie perched on the back of the orange armchair.
+
+Sets of the series (use exactly these ids, or null for a shot without a specific set):
+- Living room with the yellow curtain (id: 0193b2c4-7a10-7000-8000-000000000010): 70s living room, mustard-yellow curtain, orange armchair, pink phone on the side table.
+
+Write the script of the episode.

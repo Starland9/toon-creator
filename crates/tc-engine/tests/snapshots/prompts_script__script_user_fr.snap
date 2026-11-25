@@ -1,0 +1,18 @@
+---
+source: crates/tc-engine/tests/prompts_script.rs
+expression: request.user
+---
+Idée de l'épisode : Mr Lonely découvre que son téléphone rose attire tous les regards au quartier.
+
+Ton : comique blasé
+
+Durée cible : 60 à 90 secondes, soit environ 17 plans.
+
+Personnages de l'épisode (utilise exactement ces identifiants) :
+- Mr Lonely (id : 0193b2c4-7a10-7000-8000-000000000001) : Quinquagénaire en peignoir bleu, moustache tombante, regard fatigué.
+- Bleu (id : 0193b2c4-7a10-7000-8000-000000000002) : Perruche bleue sarcastique, perchée sur le dossier du fauteuil orange.
+
+Décors de la série (utilise exactement ces identifiants, ou null pour un plan sans décor précis) :
+- Salon au rideau jaune (id : 0193b2c4-7a10-7000-8000-000000000010) : Salon années 70, rideau jaune moutarde, fauteuil orange, téléphone rose sur le guéridon.
+
+Écris le script de l'épisode.

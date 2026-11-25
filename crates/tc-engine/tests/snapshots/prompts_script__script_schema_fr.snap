@@ -1,0 +1,156 @@
+---
+source: crates/tc-engine/tests/prompts_script.rs
+expression: request.json_schema
+---
+{
+  "$id": "toon-creator/script-output/v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Sortie structurée attendue du modèle de texte (FR-009/FR-010). Envoyée en mode strict (response_format json_schema, strict=true). Les enums marqués {{...}} sont remplis à l'exécution avec les identifiants réels du cast et des décors de la série, ce qui empêche le modèle d'inventer des personnages. Toutes les propriétés sont requises ; l'absence s'exprime par null (exigence du mode strict).",
+  "properties": {
+    "logline": {
+      "description": "Résumé en une phrase",
+      "type": "string"
+    },
+    "publication": {
+      "additionalProperties": false,
+      "properties": {
+        "caption": {
+          "description": "Légende TikTok accrocheuse (≤ 300 car. conseillé).",
+          "type": "string"
+        },
+        "hashtags": {
+          "items": {
+            "description": "Commence par #, lettres/chiffres/_ uniquement. Validé côté Rust (pas de `pattern` : non supporté par tous les modèles en mode strict).",
+            "type": "string"
+          },
+          "maxItems": 10,
+          "type": "array"
+        }
+      },
+      "required": [
+        "caption",
+        "hashtags"
+      ],
+      "type": "object"
+    },
+    "shots": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "cameraMotion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "charactersPresent": {
+            "items": {
+              "enum": [
+                "0193b2c4-7a10-7000-8000-000000000001",
+                "0193b2c4-7a10-7000-8000-000000000002"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "framing": {
+            "enum": [
+              "Wide",
+              "Medium",
+              "CloseUp",
+              "OverShoulder",
+              "Insert"
+            ],
+            "type": "string"
+          },
+          "line": {
+            "additionalProperties": false,
+            "properties": {
+              "emotion": {
+                "description": "ex. blasé, moqueur, choqué",
+                "type": "string"
+              },
+              "offScreen": {
+                "type": "boolean"
+              },
+              "speakerId": {
+                "enum": [
+                  "0193b2c4-7a10-7000-8000-000000000001",
+                  "0193b2c4-7a10-7000-8000-000000000002"
+                ],
+                "type": "string"
+              },
+              "text": {
+                "description": "Réplique, dans la langue de la série, ≤ 400 caractères, prononçable (pas d'emoji, pas de didascalie).",
+                "type": "string"
+              }
+            },
+            "required": [
+              "speakerId",
+              "text",
+              "emotion",
+              "offScreen"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "setId": {
+            "description": "Identifiant d'un décor de la série, ou null.",
+            "enum": [
+              "0193b2c4-7a10-7000-8000-000000000010",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "silentDurationS": {
+            "description": "Durée en secondes pour un plan SANS réplique (2 à 6) ; null si le plan a une réplique.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "visualDescription": {
+            "description": "Ce qu'on voit : action, poses, expressions, en une ou deux phrases, sans dialogue.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "visualDescription",
+          "framing",
+          "cameraMotion",
+          "setId",
+          "charactersPresent",
+          "line",
+          "silentDurationS"
+        ],
+        "type": "object"
+      },
+      "maxItems": 40,
+      "minItems": 3,
+      "type": "array"
+    },
+    "summary": {
+      "description": "Résumé d'une phrase (≤ 300 car.) mémorisé pour les prochains épisodes de la série (mémoire légère).",
+      "type": "string"
+    },
+    "title": {
+      "description": "Titre court de l'épisode (≤ 100 car.)",
+      "type": "string"
+    }
+  },
+  "required": [
+    "title",
+    "logline",
+    "summary",
+    "shots",
+    "publication"
+  ],
+  "title": "ScriptOutput",
+  "type": "object"
+}
