@@ -34,6 +34,7 @@ use tokio::sync::OwnedMutexGuard;
 use crate::error::{AppError, AppErrorKind};
 use crate::events::{EngineEvent, EventSink, JobDto};
 use crate::jobs::JobRuntime;
+use crate::series::SeriesLocks;
 
 /// File name of the catalog override inside the workspace.
 pub const CATALOG_OVERRIDE_FILE: &str = "catalog.override.json";
@@ -66,6 +67,8 @@ pub struct Engine {
     events: Arc<dyn EventSink>,
     ffmpeg: RwLock<FfmpegState>,
     episode_locks: Mutex<HashMap<EpisodeId, Arc<tokio::sync::Mutex<()>>>>,
+    /// The per-series locks that serialize every write of `series.json` (see `crate::series`).
+    pub(crate) series_locks: SeriesLocks,
     pub(crate) jobs: JobRuntime,
 }
 
@@ -126,6 +129,7 @@ impl Engine {
             events: config.event_sink,
             ffmpeg: RwLock::new(ffmpeg),
             episode_locks: Mutex::new(HashMap::new()),
+            series_locks: SeriesLocks::default(),
             jobs: JobRuntime::new(HttpClient::for_downloads()?),
         }))
     }

@@ -15,6 +15,8 @@
 //!   (constitution III and VI).
 //! * [`providers`]: connecting the AI services with the user's keys, and the models they unlock
 //!   (constitution II).
+//! * [`series`]: series, characters, sets, branding and voice previews (US2); every write of
+//!   `series.json` goes through [`Engine::with_series`] (the per-series lock).
 
 pub mod budget;
 pub mod cache;
@@ -24,6 +26,7 @@ pub mod events;
 pub mod jobs;
 pub mod prompts;
 pub mod providers;
+pub mod series;
 
 pub use budget::{BudgetError, BudgetExceeded, BudgetGuard, BudgetStatus, BudgetUsage};
 pub use cache::{canonical_request, fingerprint};
@@ -35,6 +38,7 @@ pub use jobs::{
     JobTiming, RecoveryReport, ResolveAction, ShotTakeHandler, TargetKind,
 };
 pub use providers::ProviderInfo;
+pub use series::{NewSeries, SeriesPatch, SeriesSummary, VoicePreview};
 
 #[cfg(test)]
 mod tests {

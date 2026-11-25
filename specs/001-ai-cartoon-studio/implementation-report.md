@@ -27,8 +27,14 @@ L'orchestrateur vérifie chaque tâche (tests, clippy) avant de la cocher et de 
 | T020–T022 Moteur, cache, budget | ✅ | 0a28025, 1b46798, 5772f11 | 76 tests (TDD) ; 6 demandes concurrentes contre un plafond qui en permet 2 → exactement 2 admises |
 | T032, T039 Voix + script (fournisseurs) | ✅ | 8262493, a4f8844 | horodatage mot à mot ; JSON strict ; coût réel OpenRouter |
 | T044, T045, T050 fal | ✅ | a710822, b9df28d, 22d8185 (+ audio fal 4fb6c94) | 287 tests fournisseurs ; un job payant n'est jamais abandonné sur une erreur passagère |
+| T023 File des travaux | ✅ | 8047388 | 64 tests de scénarios (TDD) : reprise après redémarrage sans nouvel envoi, ambigu → à vérifier, budget, cache, concurrence ; moteur : 202 tests |
 | T024 Shell Tauri | ✅ | b64fb66 | 55 tests ; serveur média local (Range, jeton, refus hors workspace) ; fenêtre testée sous xvfb |
 | T040, T046 Prompts | ✅ | fa58b5b, c688f72 | 52 tests (TDD, snapshots relus) ; prompts dans la langue de la série |
+| (étape ajoutée) Types TS | ✅ | 89854d4 | feature `specta` sur domaine/catalogue, DTO d'événements côté shell |
+| T025 Coquille de l'interface | ✅ | d52b473 | 86 tests Vitest ; navigation, i18n FR/EN, événements, tiroir des travaux |
+| T029 Service des fournisseurs | ✅ | 8ce8f1c | 36 tests ; audit des secrets du workspace : 0 clé trouvée (SC-006) |
+| T057 Publication + couverture | ✅ | 892347b | couverture 1080×1920 vérifiée sur ffmpeg réel, titre dans la zone sûre |
+| T058 Musique + bruitages | ✅ | 4fb6c94 + 7c2e001 | fal + ElevenLabs |
 | T026–T028 Vérification des clés | ✅ | 86d7179, 70c8b30, 3088621 | 157 tests fournisseurs (TDD) ; les clés collées sont nettoyées (retours à la ligne) |
 
 ## Écarts de méthode
