@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "id": "0193b2c4-7d1e-7c3a-9f00-1a2b3c4d5e6f",
+  "seriesId": "0193b2c4-0000-7000-8000-000000000001",
+  "title": "Le téléphone rose",
+  "idea": "Mr Lonely découvre que son téléphone rose attire tous les regards au quartier.",
+  "tone": "comique blasé",
+  "targetDuration": { "minS": 60, "maxS": 90 },
+  "cast": ["0193b2c4-0000-7000-8000-0000000000c1"],
+  "stage": "ScriptDraft",
+  "budgetCap": 25000000,
+  "stageModels": {},
+  "script": {
+    "shots": [
+      {
+        "id": "0193b2c4-0000-7000-8000-0000000000a1",
+        "visualDescription": "Mr Lonely debout devant le rideau jaune, téléphone rose à la main, regard en coin.",
+        "framing": "Medium",
+        "cameraMotion": null,
+        "setId": "0193b2c4-0000-7000-8000-0000000000d1",
+        "charactersPresent": ["0193b2c4-0000-7000-8000-0000000000c1"],
+        "line": {
+          "speaker": "0193b2c4-0000-7000-8000-0000000000c1",
+          "text": "Quoi ? Vous n'avez jamais vu un homme assumer le rose ?",
+          "emotion": "blasé",
+          "offScreen": false
+        },
+        "plannedDurationS": 4.2,
+        "takes": { "voice": [], "keyframe": [], "video": [], "lipsync": [] },
+        "active": { "voice": null, "keyframe": null, "video": null, "lipsync": null },
+        "stale": { "voice": false, "keyframe": false, "video": false, "lipsync": false },
+        "trim": { "inS": 0, "outS": null },
+        "sfx": []
+      }
+    ]
+  },
+  "publication": {
+    "caption": "Le rose, c'est une attitude 😎",
+    "hashtags": ["#humour", "#cartoon"],
+    "aiLabelReminder": true
+  },
+  "edit": {
+    "music": null,
+    "voiceVolumeDb": 0,
+    "sfxVolumeDb": -6,
+    "subtitles": { "enabled": true, "preset": "TikTokBold", "maxWordsPerChunk": 3, "overrides": {} },
+    "loudnessTargetLufs": -14,
+    "brandingEnabled": { "logo": true, "intro": true, "endCard": true }
+  },
+  "createdAt": "2026-11-25T22:00:00Z",
+  "updatedAt": "2026-11-25T22:00:00Z"
+}

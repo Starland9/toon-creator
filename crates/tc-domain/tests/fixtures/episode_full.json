@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "id": "0193b2c4-7d1e-7c3a-9f00-1a2b3c4d5e6f",
+  "seriesId": "0193b2c4-0000-7000-8000-000000000001",
+  "title": "Le téléphone rose",
+  "idea": "Mr Lonely découvre que son téléphone rose attire tous les regards au quartier.",
+  "tone": "comique blasé",
+  "summary": "Mr Lonely assume son téléphone rose face à tout le quartier.",
+  "targetDuration": { "minS": 45, "maxS": 75 },
+  "cast": [
+    "0193b2c4-0000-7000-8000-0000000000c1",
+    "0193b2c4-0000-7000-8000-0000000000c2"
+  ],
+  "stage": "StoryboardValidated",
+  "budgetCap": 12500000,
+  "stageModels": {
+    "Video": { "provider": "fal", "model": "some/video-model" },
+    "Voice": { "provider": "elevenlabs", "model": "some-voice-model" }
+  },
+  "script": {
+    "shots": [
+      {
+        "id": "0193b2c4-0000-7000-8000-0000000000a1",
+        "visualDescription": "Mr Lonely devant le rideau jaune, téléphone rose à la main.",
+        "framing": "CloseUp",
+        "cameraMotion": "léger travelling avant",
+        "setId": "0193b2c4-0000-7000-8000-0000000000d1",
+        "charactersPresent": ["0193b2c4-0000-7000-8000-0000000000c1"],
+        "line": {
+          "speaker": "0193b2c4-0000-7000-8000-0000000000c1",
+          "text": "Quoi ? Vous n'avez jamais vu un homme assumer le rose ?",
+          "emotion": "blasé",
+          "offScreen": false
+        },
+        "plannedDurationS": 5.5,
+        "takes": {
+          "voice": [
+            {
+              "id": "0193b2c4-0000-7000-8000-0000000001a1",
+              "kind": "Voice",
+              "file": "takes/0193b2c4-0000-7000-8000-0000000000a1/voice-0193b2c4-0000-7000-8000-0000000001a1.mp3",
+              "origin": { "kind": "Generated", "jobId": "0193b2c4-0000-7000-8000-0000000002a1" },
+              "model": { "provider": "elevenlabs", "model": "some-voice-model" },
+              "promptOverride": "plus lentement",
+              "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "cost": { "estimated": 12000, "actual": 11500 },
+              "media": {
+                "durationS": 4.5,
+                "wordTimings": [
+                  { "word": "Quoi", "startS": 0.25, "endS": 0.5 },
+                  { "word": "?", "startS": 0.5, "endS": 0.75 }
+                ]
+              },
+              "createdAt": "2026-11-25T22:05:00Z"
+            }
+          ],
+          "keyframe": [
+            {
+              "id": "0193b2c4-0000-7000-8000-0000000001a2",
+              "kind": "Keyframe",
+              "file": "takes/0193b2c4-0000-7000-8000-0000000000a1/keyframe-0193b2c4-0000-7000-8000-0000000001a2.png",
+              "origin": {
+                "kind": "CacheHit",
+                "fromFingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              },
+              "model": null,
+              "promptOverride": null,
+              "fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "cost": { "estimated": 0, "actual": null },
+              "media": { "width": 1080, "height": 1920 },
+              "createdAt": "2026-11-25T22:06:00Z"
+            },
+            {
+              "id": "0193b2c4-0000-7000-8000-0000000001a3",
+              "kind": "Keyframe",
+              "file": "takes/0193b2c4-0000-7000-8000-0000000000a1/keyframe-0193b2c4-0000-7000-8000-0000000001a3.png",
+              "origin": { "kind": "Imported" },
+              "model": null,
+              "promptOverride": null,
+              "fingerprint": null,
+              "cost": { "estimated": 0, "actual": null },
+              "media": {},
+              "createdAt": "2026-11-25T22:07:00Z"
+            }
+          ],
+          "video": [],
+          "lipsync": []
+        },
+        "active": {
+          "voice": "0193b2c4-0000-7000-8000-0000000001a1",
+          "keyframe": "0193b2c4-0000-7000-8000-0000000001a3",
+          "video": null,
+          "lipsync": null
+        },
+        "stale": { "voice": false, "keyframe": true, "video": false, "lipsync": false },
+        "trim": { "inS": 0.5, "outS": 4.5 },
+        "sfx": [
+          {
+            "id": "0193b2c4-0000-7000-8000-0000000003a1",
+            "asset": { "kind": "Asset", "path": "media/sfx-01.mp3" },
+            "atS": 1.5,
+            "volumeDb": -3
+          }
+        ]
+      },
+      {
+        "id": "0193b2c4-0000-7000-8000-0000000000a2",
+        "visualDescription": "Plan large sur la rue du quartier, passants qui se retournent.",
+        "framing": "Wide",
+        "cameraMotion": null,
+        "setId": null,
+        "charactersPresent": [],
+        "line": {
+          "speaker": "0193b2c4-0000-7000-8000-0000000000c2",
+          "text": "Il est rose !",
+          "emotion": "choqué",
+          "offScreen": true
+        },
+        "plannedDurationS": 3,
+        "takes": { "voice": [], "keyframe": [], "video": [], "lipsync": [] },
+        "active": { "voice": null, "keyframe": null, "video": null, "lipsync": null },
+        "stale": { "voice": false, "keyframe": false, "video": false, "lipsync": false },
+        "trim": { "inS": 0, "outS": null },
+        "sfx": []
+      }
+    ]
+  },
+  "publication": {
+    "caption": "Le rose, c'est une attitude 😎",
+    "hashtags": ["#humour", "#cartoon"],
+    "aiLabelReminder": true
+  },
+  "edit": {
+    "music": {
+      "media": { "kind": "Asset", "path": "media/music-01.mp3" },
+      "volumeDb": -16,
+      "ducking": true,
+      "startOffsetS": 2
+    },
+    "voiceVolumeDb": 1.5,
+    "sfxVolumeDb": -6,
+    "subtitles": {
+      "enabled": true,
+      "preset": "TikTokBold",
+      "maxWordsPerChunk": 4,
+      "overrides": { "0193b2c4-0000-7000-8000-0000000000a1": "Quoi ?!" }
+    },
+    "loudnessTargetLufs": -14,
+    "brandingEnabled": { "logo": true, "intro": false, "endCard": true },
+    "cover": { "shotId": "0193b2c4-0000-7000-8000-0000000000a1", "title": "Le rose assumé" }
+  },
+  "createdAt": "2026-11-25T22:00:00Z",
+  "updatedAt": "2026-11-25T22:10:00Z"
+}
