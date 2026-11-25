@@ -24,11 +24,15 @@ L'orchestrateur vérifie chaque tâche (tests, clippy) avant de la cocher et de 
 | T016 Séries/épisodes sur disque | ✅ | f140860 | 150 tests stockage (TDD) ; import par signature réelle, chemins hors workspace refusés |
 | T019 Kit de test | ✅ | 58fd450 | 65 tests ; faux serveurs stricts (auth exigée, URLs fal non reconstruites) |
 | T056 Rendu ffmpeg | ✅ | bbbc4d0 | 145 tests rendu ; sortie vérifiée : 1080×1920 H.264/AAC, −14,0 LUFS, logo et sous-titres en zone sûre |
+| T020–T022 Moteur, cache, budget | ✅ | 0a28025, 1b46798, 5772f11 | 76 tests (TDD) ; 6 demandes concurrentes contre un plafond qui en permet 2 → exactement 2 admises |
+| T032, T039 Voix + script (fournisseurs) | ✅ | 8262493, a4f8844 | horodatage mot à mot ; JSON strict ; coût réel OpenRouter |
+| T044, T045, T050 fal | ✅ | a710822, b9df28d, 22d8185 (+ audio fal 4fb6c94) | 287 tests fournisseurs ; un job payant n'est jamais abandonné sur une erreur passagère |
 | T026–T028 Vérification des clés | ✅ | 86d7179, 70c8b30, 3088621 | 157 tests fournisseurs (TDD) ; les clés collées sont nettoyées (retours à la ligne) |
 
 ## Écarts de méthode
 
 - Quelques agents ont écrit tests et code ensemble au lieu du TDD strict (tests d'abord) : T015, T017, T018. Les tests existent et passent ; le TDD strict est rappelé explicitement aux tâches suivantes.
+- Décision : un job « à vérifier » (appel ambigu) compte dans le budget réservé tant qu'il n'est pas résolu (data-model.md §7).
 - Décision : musiques et bruitages générés = fichiers dans `media/`/`music/` référencés par chemin (data-model.md mis à jour).
 
 ## Escalades vers Opus

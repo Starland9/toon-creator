@@ -27,5 +27,33 @@ tauri = { workspace = true }
 tauri-plugin-dialog = { workspace = true }
 tauri-plugin-opener = { workspace = true }
 tauri-specta = { workspace = true }
-specta = { workspace = true }
+# `serde_json` lets `AppError.params` (free-form JSON) appear in the generated bindings.
+specta = { workspace = true, features = ["serde_json"] }
 specta-typescript = { workspace = true }
+
+# The core: the shell only validates input, calls the engine and forwards its events.
+tc-engine = { workspace = true }
+tc-providers = { workspace = true }
+tc-secrets = { workspace = true }
+tc-store = { workspace = true }
+
+axum = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# `net` and `io-util`: the media server listener and its raw-socket tests.
+tokio = { workspace = true, features = ["net", "io-util"] }
+tower-http = { workspace = true, features = ["cors"] }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+# `v4`: the media server token is 122 bits from the OS random number generator.
+uuid = { workspace = true, features = ["v4"] }
+
+[dev-dependencies]
+async-trait = { workspace = true }
+secrecy = { workspace = true }
+tc-domain = { workspace = true }
+tc-testkit = { workspace = true }
+reqwest = { workspace = true }
+tempfile = { workspace = true }
+# `test`: the mock runtime, to check the event bridge without opening a window.
+tauri = { workspace = true, features = ["test"] }

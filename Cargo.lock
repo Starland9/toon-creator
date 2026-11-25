@@ -2320,6 +2320,7 @@ checksum = "b67d3d2e287e4b86c10b3f3b641033d1f89b74bdb39d05f34952e2b9a6fe21cd"
 dependencies = [
  "console",
  "once_cell",
+ "serde",
  "similar",
  "tempfile",
 ]
@@ -5193,6 +5194,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "blake3",
+ "insta",
  "secrecy",
  "serde",
  "serde_json",
@@ -5569,6 +5571,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 name = "toon-creator-app"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum",
  "reqwest",
  "secrecy",
@@ -5581,6 +5584,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
  "tauri-specta",
+ "tc-domain",
  "tc-engine",
  "tc-providers",
  "tc-secrets",

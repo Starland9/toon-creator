@@ -7,4 +7,115 @@ import type { InvokeOptions } from "@tauri-apps/api/core";
 export const commands = {
 	/**  Version of the application, shown in the settings screen. */
 	appVersion: (options?: InvokeOptions) => __TAURI_INVOKE<string>("app_version", undefined, options),
+	/**
+	 *  What works on this machine: ffmpeg, the keychain, the workspace, the catalog. Works even when
+	 *  the engine could not start (then `startupError` says why).
+	 */
+	doctor: (options?: InvokeOptions) => __TAURI_INVOKE<DoctorReport>("doctor", undefined, options),
+	/**
+	 *  Prefix of the URLs of the workspace files: `http://127.0.0.1:<port>/<token>/`. Append a path
+	 *  relative to the workspace (research.md R8).
+	 */
+	mediaBaseUrl: (options?: InvokeOptions) => __TAURI_INVOKE<string>("media_base_url", undefined, options),
+	/**
+	 *  Why the application could not start (the workspace is in use, the home folder is unknown…),
+	 *  or `null` when it started. The UI shows it instead of its normal screens.
+	 */
+	startupError: (options?: InvokeOptions) => __TAURI_INVOKE<AppError | null>("startup_error", undefined, options),
 };
+
+/* Types */
+/**
+ *  The error returned by every command: `{ kind, message, i18nKey, params }`. In TypeScript it is
+ *  `AppError`.
+ */
+export type AppError = {
+	/**  What sort of failure. */
+	kind: ErrorKind,
+	/**  Technical message (English, secrets masked): for the logs, never shown as is. */
+	message: string,
+	/**  Translation key of the message shown to the user (`errors.budgetExceeded`). */
+	i18nKey: string,
+	/**  Values to interpolate in the translation (`violations` is a list). */
+	params: { [key in string]: ParamValue },
+};
+
+/**  Result of `doctor`: what works on this machine, and what to fix. */
+export type DoctorReport = {
+	/**  ffmpeg and ffprobe, needed to render. */
+	ffmpeg: FfmpegReport,
+	/**  The system keychain, where the API keys are kept. */
+	keychain: KeychainReport,
+	/**  The workspace folder (empty when it could not even be determined). */
+	workspacePath: string,
+	/**  How many entries of the model catalog were ignored. */
+	catalogWarnings: number,
+	/**  Why the application did not start fully, if it did not. */
+	startupError: AppError | null,
+};
+
+/**  What sort of failure it is (`AppError.kind`). */
+export type ErrorKind = 
+/**  The input breaks a rule (the details are in `params.violations`). */
+"Validation" | 
+/**  The series, episode, job, file... does not exist. */
+"NotFound" | 
+/**  The request conflicts with the current state (already exists, still in use, locked). */
+"Conflict" | 
+/**  The episode is not at a stage where this action is allowed. */
+"StageLocked" | 
+/**  The generation would exceed the spending cap of the episode. */
+"BudgetExceeded" | 
+/**  There is no API key for the provider. */
+"ProviderNotConnected" | 
+/**  The provider refused or failed (the precise reason is in the `i18nKey`). */
+"Provider" | 
+/**  ffmpeg / ffprobe is missing or unusable. */
+"FfmpegMissing" | 
+/**  A file, the database or the keychain could not be used. */
+"Io" | 
+/**  A bug or an impossible situation. */
+"Internal";
+
+/**  ffmpeg as found at startup. */
+export type FfmpegReport = {
+	/**  ffmpeg and ffprobe were found and are recent enough. */
+	found: boolean,
+	/**  The version of ffmpeg, when found. */
+	version: string | null,
+	/**  ffmpeg can burn subtitles in (libass); without it a render has no subtitles. */
+	hasLibass: boolean,
+	/**  Where the `ffmpeg` binary is, when found. */
+	path: string | null,
+	/**  Why it is not usable. */
+	error: AppError | null,
+};
+
+/**  The system keychain. */
+export type KeychainReport = {
+	/**  The keychain answered. */
+	available: boolean,
+	/**  Why it did not. */
+	error: AppError | null,
+};
+
+/**
+ *  The TypeScript type of a value of `AppError.params`.
+ * 
+ *  Only the bindings use it (`#[specta(type = ...)]` on [`CommandError::params`]): the values
+ *  sent are `serde_json::Value`, whose number type specta refuses to export because it contains
+ *  an `i64`. Every JSON number is a `number` in TypeScript.
+ */
+export type ParamValue = 
+/**  A string. */
+string | 
+/**  A number. */
+number | 
+/**  A boolean. */
+boolean | 
+/**  `null`. */
+null | 
+/**  A list (`violations`). */
+ParamValue[] | 
+/**  An object. */
+{ [key in string]: ParamValue };
