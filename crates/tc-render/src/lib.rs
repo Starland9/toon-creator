@@ -5,6 +5,8 @@
 //! `publication.txt` output. Works offline and never calls a paid service.
 
 pub mod probe;
+pub mod subtitles;
+pub mod timeline;
 
 #[cfg(test)]
 mod tests {
