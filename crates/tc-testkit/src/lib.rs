@@ -4,6 +4,8 @@
 //! `lavfi`, sample series and episodes, and the secrets audit used to prove that no key leaks
 //! into the workspace, the logs or the exports.
 
+pub mod media;
+
 #[cfg(test)]
 mod tests {
     #[test]
