@@ -1,0 +1,90 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/*",
+    # "app/src-tauri",  (added by T003)
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.93"
+publish = false
+
+# Every external dependency used by any crate is declared here, once, with its version
+# (specs/001-ai-cartoon-studio/research.md section R1). Crates opt in with `dep = { workspace = true }`
+# (and may add `features = [...]` on top of what is listed here).
+[workspace.dependencies]
+# Internal crates (acyclic, see plan.md "Structure Decision")
+tc-domain = { path = "crates/tc-domain" }
+tc-catalog = { path = "crates/tc-catalog" }
+tc-secrets = { path = "crates/tc-secrets" }
+tc-providers = { path = "crates/tc-providers" }
+tc-store = { path = "crates/tc-store" }
+tc-engine = { path = "crates/tc-engine" }
+tc-render = { path = "crates/tc-render" }
+tc-testkit = { path = "crates/tc-testkit" }
+
+# Desktop shell (Tauri 2) and TypeScript bindings. tauri-specta / specta / specta-typescript are
+# release candidates: pinned with `=` on purpose.
+tauri = { version = "2.12.7", features = ["protocol-asset"] }
+tauri-build = "2.7.6"
+tauri-plugin-dialog = "2.8.4"
+tauri-plugin-opener = "2.7.3"
+tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
+specta = { version = "=2.0.0-rc.28", features = ["derive"] }
+specta-typescript = "=0.0.15"
+
+# Async runtime, HTTP, local media server
+tokio = { version = "1.54.1", features = [
+    "rt-multi-thread",
+    "macros",
+    "process",
+    "fs",
+    "time",
+    "sync",
+] }
+reqwest = { version = "0.13.5", default-features = false, features = [
+    "rustls",
+    "json",
+    "multipart",
+    "stream",
+    "http2",
+] }
+axum = "0.8.9"
+tower-http = { version = "0.7.1", features = ["fs"] }
+async-trait = "0.1"
+
+# Serialization and schemas
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+schemars = "1.2.3"
+
+# Errors and logging
+thiserror = "2.0.21"
+anyhow = "1.0.105"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
+
+# Identifiers, hashing, secrets, storage, OS directories
+uuid = { version = "1.29.3", features = ["v7", "serde"] }
+blake3 = "1.8.7"
+secrecy = "0.10"
+keyring = "4.2"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+directories = "6"
+
+# CLI
+clap = { version = "4.6.10", features = ["derive"] }
+
+# Tests
+wiremock = "0.6.5"
+assert_cmd = "2.2.2"
+insta = "1.49.0"
+tempfile = "3.27.0"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
