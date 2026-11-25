@@ -1,0 +1,8 @@
+---
+source: crates/tc-engine/tests/prompts_keyframe.rs
+expression: render_refs(&request.references)
+---
+Character(CharacterId(0193b2c4-7a10-7000-8000-000000000001)) characters/0193b2c4-7a10-7000-8000-000000000001/ref-01.png -> /ws/series/characters/0193b2c4-7a10-7000-8000-000000000001/ref-01.png
+Character(CharacterId(0193b2c4-7a10-7000-8000-000000000002)) characters/0193b2c4-7a10-7000-8000-000000000002/ref-01.png -> /ws/series/characters/0193b2c4-7a10-7000-8000-000000000002/ref-01.png
+Set(SetId(0193b2c4-7a10-7000-8000-000000000010)) sets/0193b2c4-7a10-7000-8000-000000000010/ref-01.png -> /ws/series/sets/0193b2c4-7a10-7000-8000-000000000010/ref-01.png
+Style style/style-01.png -> /ws/series/style/style-01.png

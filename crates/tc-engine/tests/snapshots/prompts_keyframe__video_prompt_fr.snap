@@ -1,0 +1,5 @@
+---
+source: crates/tc-engine/tests/prompts_keyframe.rs
+expression: "build_video_prompt(&series, &shot)"
+---
+Mr Lonely, en peignoir bleu, fixe son téléphone rose qui sonne sur le guéridon ; Bleu, perchée sur le fauteuil orange, le regarde de travers. Mouvement de caméra : léger travelling avant. Animation cartoon 2D fluide, pas de texte à l'écran.

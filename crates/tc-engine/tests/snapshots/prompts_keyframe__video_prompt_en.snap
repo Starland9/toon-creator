@@ -1,0 +1,5 @@
+---
+source: crates/tc-engine/tests/prompts_keyframe.rs
+expression: "build_video_prompt(&english, &english_shot)"
+---
+Mr Lonely stares at the pink phone ringing on the side table. Camera movement: slight push-in. Smooth 2D cartoon animation, no on-screen text.

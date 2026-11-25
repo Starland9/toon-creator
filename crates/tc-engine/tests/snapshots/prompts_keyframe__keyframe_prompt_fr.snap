@@ -1,0 +1,11 @@
+---
+source: crates/tc-engine/tests/prompts_keyframe.rs
+expression: request.image.prompt
+---
+Style : Dessin animé 2D, gros contours noirs, aplats de couleurs vives, décors années 70, expressions exagérées.
+Scène : Mr Lonely, en peignoir bleu, fixe son téléphone rose qui sonne sur le guéridon ; Bleu, perchée sur le fauteuil orange, le regarde de travers.
+Cadrage : plan moyen.
+Mouvement de caméra prévu : léger travelling avant.
+Personnages présents : Mr Lonely (Quinquagénaire en peignoir bleu, moustache tombante, regard fatigué), Bleu (Perruche bleue sarcastique, perchée sur le dossier du fauteuil orange).
+Décor : Salon au rideau jaune (Salon années 70, rideau jaune moutarde, fauteuil orange, téléphone rose sur le guéridon).
+Image verticale 9:16, même style graphique que les images de référence, sans texte, sans bulle ni sous-titre dans l'image.

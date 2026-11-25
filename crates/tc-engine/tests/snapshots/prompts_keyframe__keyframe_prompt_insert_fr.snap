@@ -1,0 +1,8 @@
+---
+source: crates/tc-engine/tests/prompts_keyframe.rs
+expression: request.image.prompt
+---
+Style : Dessin animé 2D, gros contours noirs, aplats de couleurs vives, décors années 70, expressions exagérées.
+Scène : Le téléphone rose vibre seul sur le guéridon.
+Cadrage : plan d'insert sur un détail.
+Image verticale 9:16, même style graphique que les images de référence, sans texte, sans bulle ni sous-titre dans l'image.

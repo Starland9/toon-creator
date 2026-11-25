@@ -1,0 +1,10 @@
+---
+source: crates/tc-engine/tests/prompts_keyframe.rs
+expression: request.image.prompt
+---
+Style: 2D cartoon, thick black outlines, flat vivid colours.
+Scene: Mr Lonely stares at the pink phone ringing on the side table.
+Framing: over-the-shoulder shot.
+Characters present: Mr Lonely (Fifty-something in a blue dressing gown, droopy moustache), Bleu (Sarcastic blue budgie).
+Set: Living room with the yellow curtain (70s living room, mustard curtain).
+Vertical 9:16 image, same graphic style as the reference images, with no text, speech bubble or caption in the image.
