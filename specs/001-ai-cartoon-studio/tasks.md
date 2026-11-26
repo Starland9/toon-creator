@@ -179,7 +179,7 @@ wiremock + fixtures uniquement.
 
 ## Phase 9: User Story 7 — Suivre ses dépenses (Priority: P2)
 
-- [ ] T063 [US7] Résumé des dépenses dans `crates/tc-engine/src/ledger.rs` : `ledger_episode` (total, par capacité, par fournisseur, lignes, écart estimé/réel) + commande Tauri `app/src-tauri/src/commands/ledger.rs` ; tests `crates/tc-engine/tests/ledger.rs`
+- [X] T063 [US7] Résumé des dépenses dans `crates/tc-engine/src/ledger.rs` : `ledger_episode` (total, par capacité, par fournisseur, lignes, écart estimé/réel) + commande Tauri `app/src-tauri/src/commands/ledger.rs` ; tests `crates/tc-engine/tests/ledger.rs`
 - [ ] T064 [US7] Écran Dépenses dans `app/src/features/spending/{SpendingPage.tsx,EpisodeSpending.tsx}` (tableau par étape/fournisseur, écart estimé/réel, plafond par défaut modifiable) ; tests Vitest `app/tests/spending.test.tsx`
 
 ---
