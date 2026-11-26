@@ -1212,6 +1212,78 @@ async fn generating_media_needs_a_valid_request_and_a_stage_that_allows_it() {
 }
 
 #[tokio::test]
+async fn the_cost_of_generated_media_is_shown_before_anything_is_queued() {
+    require_ffmpeg!();
+    let env = Env::plain().await;
+    let (series, episode) = (env.series_id(), env.episode_id());
+
+    let music = env
+        .engine
+        .media_estimate(series, episode, TakeKind::Music, 20.0)
+        .await
+        .unwrap();
+    let sfx = env
+        .engine
+        .media_estimate(series, episode, TakeKind::Sfx, 2.0)
+        .await
+        .unwrap();
+    assert!(music > UsdMicros::ZERO && sfx > UsdMicros::ZERO);
+    // Asking is free: nothing is queued, held or paid.
+    assert!(
+        env.engine
+            .db()
+            .list_jobs(&tc_store::db::JobFilter::episode(episode))
+            .unwrap()
+            .is_empty()
+    );
+    env.assert_nothing_paid();
+
+    // It is exactly what the generation then holds against the cap.
+    let generation = env
+        .engine
+        .music_generate(series, episode, "un thème", 20.0)
+        .await
+        .unwrap();
+    assert_eq!(generation.estimate, music);
+    let generation = env
+        .engine
+        .sfx_generate(series, episode, env.shot(0), "boum", 2.0, 0.0)
+        .await
+        .unwrap();
+    assert_eq!(generation.estimate, sfx);
+
+    // What cannot be generated cannot be estimated either.
+    let error = env
+        .engine
+        .media_estimate(series, episode, TakeKind::Video, 2.0)
+        .await
+        .unwrap_err();
+    assert_eq!(error.i18n_key, "errors.media.kindNotSupported");
+    for bad in [0.0, f32::NAN, 100_000.0] {
+        let error = env
+            .engine
+            .media_estimate(series, episode, TakeKind::Music, bad)
+            .await
+            .unwrap_err();
+        assert!(
+            violations(&error)
+                .iter()
+                .any(|(path, _)| path == "durationS"),
+            "{bad}: {:?}",
+            violations(&error)
+        );
+    }
+    env.tweak(|episode| episode.stage = EpisodeStage::ScriptDraft)
+        .await;
+    let error = env
+        .engine
+        .media_estimate(series, episode, TakeKind::Music, 20.0)
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind, AppErrorKind::StageLocked);
+}
+
+#[tokio::test]
 async fn asking_again_for_the_same_music_is_free_and_calls_no_provider() {
     require_ffmpeg!();
     let env = Env::plain().await;

@@ -9,6 +9,11 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# Derives `specta::Type` on the timeline, so the desktop shell can export its TypeScript bindings
+# (the editing screen draws it). Off by default: the renderer does not depend on specta.
+specta = ["dep:specta", "dep:specta-typescript", "tc-domain/specta"]
+
 [dependencies]
 tc-domain = { workspace = true }
 blake3 = { workspace = true }
@@ -17,6 +22,11 @@ serde_json = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["io-util"] }
 tracing = { workspace = true }
+
+# `specta-typescript` provides `Number`: the seconds (`f64`) are exported as a plain `number`
+# (by default specta writes `number | null` for floats).
+specta = { workspace = true, optional = true }
+specta-typescript = { workspace = true, optional = true }
 
 [dev-dependencies]
 insta = { workspace = true }

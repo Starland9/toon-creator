@@ -31,6 +31,7 @@ use tc_domain::{
 
 /// Everything the renderer and the editing UI need to know about the final video.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct Timeline {
     /// Video segments, back to back, in playback order.
@@ -48,16 +49,20 @@ pub struct Timeline {
     /// The logo watermark, if the series has one and the episode enables it.
     pub logo: Option<LogoOverlay>,
     /// Length of the final video: the sum of the segment durations.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub total_duration_s: f64,
 }
 
 /// One video segment of the timeline.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct Segment {
     /// Start in the final video.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub start_s: f64,
     /// Duration in the final video (a shot extended with `needs_extend_s` included).
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub duration_s: f64,
     /// What the segment shows.
     pub kind: SegmentKind,
@@ -73,6 +78,7 @@ impl Segment {
 
 /// What a [`Segment`] shows.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "kind", rename_all_fields = "camelCase")]
 pub enum SegmentKind {
     /// A shot of the script.
@@ -82,10 +88,13 @@ pub enum SegmentKind {
         /// Its final video (episode folder): the active lip-sync clip, else the active video.
         video: PathBuf,
         /// Where the used part of the video starts (the trim `inS`).
+        #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
         source_in_s: f64,
         /// Length of the used part of the video (trimmed), before any extension.
+        #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
         source_duration_s: f64,
         /// Seconds the last frame must be held to reach the segment duration (0 = none).
+        #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
         needs_extend_s: f64,
         /// The sound of the video is dropped: the voice comes from the voice take.
         strip_audio: bool,
@@ -116,20 +125,25 @@ impl SegmentKind {
 
 /// An excerpt of a branding audio file (series folder).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct AudioClipRef {
     /// The audio file.
     pub file: PathBuf,
     /// Start of the excerpt in the file.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub in_s: f64,
     /// End of the excerpt in the file.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub out_s: f64,
     /// Fade-out length.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub fade_out_s: f64,
 }
 
 /// A voice line placed on the timeline.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct VoiceEvent {
     /// The shot the line belongs to.
@@ -137,15 +151,19 @@ pub struct VoiceEvent {
     /// The voice audio (episode folder).
     pub file: PathBuf,
     /// Position in the final video.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub at_s: f64,
     /// Length of the voice.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub duration_s: f64,
     /// Gain in dB (`voiceVolumeDb`).
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub gain_db: f64,
 }
 
 /// A sound effect placed on the timeline.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct SfxEvent {
     /// The shot the cue belongs to.
@@ -155,53 +173,70 @@ pub struct SfxEvent {
     /// The sound (episode folder).
     pub file: PathBuf,
     /// Position in the final video (shot start + cue position).
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub at_s: f64,
     /// Gain in dB: the cue's own gain plus `sfxVolumeDb`.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub gain_db: f64,
 }
 
 /// The audio of the intro or the end card placed on the timeline.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct BrandingAudioEvent {
     /// The audio file (series folder).
     pub file: PathBuf,
     /// Position in the final video (start of the intro / end card segment).
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub at_s: f64,
     /// Start of the excerpt in the file.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub in_s: f64,
     /// Length played: the excerpt, cut to the segment if the segment is shorter.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub duration_s: f64,
     /// Fade-out length.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub fade_out_s: f64,
 }
 
 /// The background music.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct MusicBed {
     /// The music file (episode folder).
     pub file: PathBuf,
     /// Gain in dB.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub gain_db: f64,
     /// Lower the music under the voices.
     pub ducking: bool,
     /// Where in the file the music starts.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub start_offset_s: f64,
     /// `(start, end)` ranges of the final video where the music is silent: the branding segments
     /// (touching ranges are merged).
+    #[cfg_attr(
+        feature = "specta",
+        specta(type = Vec<(specta_typescript::Number, specta_typescript::Number)>)
+    )]
     pub mute_ranges: Vec<(f64, f64)>,
 }
 
 /// A group of subtitle words shown together.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct SubtitleChunk {
     /// The shot of the line.
     pub shot_id: ShotId,
     /// Start in the final video (start of the first word).
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub start_s: f64,
     /// End in the final video (end of the last word).
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub end_s: f64,
     /// The words with their own timing (final video clock).
     pub words: Vec<SubtitleWord>,
@@ -209,18 +244,22 @@ pub struct SubtitleChunk {
 
 /// One word of a [`SubtitleChunk`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct SubtitleWord {
     /// The word, as displayed.
     pub text: String,
     /// Start in the final video.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub start_s: f64,
     /// End in the final video.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub end_s: f64,
 }
 
 /// The logo watermark.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct LogoOverlay {
     /// The logo image (series folder).
@@ -228,11 +267,17 @@ pub struct LogoOverlay {
     /// Corner of the frame.
     pub position: LogoPosition,
     /// Opacity, `0..=1`.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub opacity: f64,
     /// Width as a percentage of the frame width.
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
     pub width_pct: f64,
     /// `(start, end)` ranges of the final video where the logo shows: the shot segments (the
     /// full-frame intro and end card are left clean).
+    #[cfg_attr(
+        feature = "specta",
+        specta(type = Vec<(specta_typescript::Number, specta_typescript::Number)>)
+    )]
     pub visible_ranges: Vec<(f64, f64)>,
 }
 

@@ -760,14 +760,7 @@ impl Engine {
         let prefix = match kind {
             TakeKind::Music => "music",
             TakeKind::Sfx => "sfx",
-            other => {
-                return Err(AppError::new(
-                    AppErrorKind::Validation,
-                    format!("a {other:?} cannot be imported here: only music or a sound effect"),
-                    "errors.media.kindNotSupported",
-                )
-                .with_param("kind", format!("{other:?}")));
-            }
+            other => return Err(kind_not_supported(other)),
         };
         if !rights_confirmed {
             return Err(ValidationError::new("rightsConfirmed", "rights.required").into());
@@ -865,13 +858,8 @@ impl Engine {
         if !episode.allows(Capability::Music) {
             return Err(stage_locked(episode.stage, "music_generate"));
         }
-        let model = model_spec(self, &episode, Capability::Music).ok_or_else(|| {
-            AppError::new(
-                AppErrorKind::Validation,
-                "the catalog has no music model",
-                "errors.noMusicModel",
-            )
-        })?;
+        let model = model_spec(self, &episode, Capability::Music)
+            .ok_or_else(|| no_media_model(Capability::Music))?;
         let mut violations = Vec::new();
         check_length(&mut violations, "prompt", prompt, 1, MUSIC_PROMPT_MAX_CHARS);
         violations.extend(check_duration(&model, duration_s).err());
@@ -928,13 +916,8 @@ impl Engine {
         if episode.shot(shot_id).is_none() {
             return Err(AppError::not_found(format!("shot {shot_id}")));
         }
-        let model = model_spec(self, &episode, Capability::Sfx).ok_or_else(|| {
-            AppError::new(
-                AppErrorKind::Validation,
-                "the catalog has no sound effect model",
-                "errors.noSfxModel",
-            )
-        })?;
+        let model = model_spec(self, &episode, Capability::Sfx)
+            .ok_or_else(|| no_media_model(Capability::Sfx))?;
         let mut violations = Vec::new();
         check_length(&mut violations, "prompt", prompt, 1, MUSIC_PROMPT_MAX_CHARS);
         violations.extend(check_duration(&model, duration_s).err());
@@ -967,6 +950,66 @@ impl Engine {
             estimate: outcome.estimate,
         })
     }
+}
+
+impl Engine {
+    /// What [`music_generate`](Self::music_generate) (`kind` = `Music`) or
+    /// [`sfx_generate`](Self::sfx_generate) (`Sfx`) of `duration_s` seconds will cost, from the
+    /// catalog price of the model the episode uses (`media_estimate`). Free: nothing is queued,
+    /// held or paid. It is the amount the generation then returns as its estimate, so the UI
+    /// shows it **before** the user launches the generation (constitution III).
+    ///
+    /// # Errors
+    ///
+    /// `Validation` (`errors.media.kindNotSupported` for another kind, `durationS.*` for the
+    /// limits of the model, `errors.noMusicModel`, `errors.noSfxModel`); `StageLocked` before
+    /// the script is validated; `NotFound`.
+    pub async fn media_estimate(
+        &self,
+        series_id: SeriesId,
+        episode_id: EpisodeId,
+        kind: TakeKind,
+        duration_s: f32,
+    ) -> Result<UsdMicros, AppError> {
+        let capability = match kind {
+            TakeKind::Music => Capability::Music,
+            TakeKind::Sfx => Capability::Sfx,
+            other => return Err(kind_not_supported(other)),
+        };
+        let episode = self.load_episode(series_id, episode_id)?;
+        if !episode.allows(capability) {
+            return Err(stage_locked(episode.stage, "media_estimate"));
+        }
+        let model =
+            model_spec(self, &episode, capability).ok_or_else(|| no_media_model(capability))?;
+        check_duration(&model, duration_s).map_err(AppError::from)?;
+        Ok(tc_catalog::estimate(
+            &model,
+            &EstimateInput::for_seconds(f64::from(duration_s)),
+        ))
+    }
+}
+
+/// The error of a kind of take that is neither music nor a sound effect.
+fn kind_not_supported(kind: TakeKind) -> AppError {
+    AppError::new(
+        AppErrorKind::Validation,
+        format!(
+            "a {kind:?} is not music or a sound effect: it cannot be imported or generated here"
+        ),
+        "errors.media.kindNotSupported",
+    )
+    .with_param("kind", format!("{kind:?}"))
+}
+
+/// The error of a catalog without a model for music or sound effects.
+fn no_media_model(capability: Capability) -> AppError {
+    let (message, key) = if capability == Capability::Music {
+        ("the catalog has no music model", "errors.noMusicModel")
+    } else {
+        ("the catalog has no sound effect model", "errors.noSfxModel")
+    };
+    AppError::new(AppErrorKind::Validation, message, key)
 }
 
 // ---------------------------------------------------------------------------------------------
