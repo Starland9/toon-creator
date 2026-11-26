@@ -57,11 +57,14 @@ Aucun message d'erreur ne contient de secret (constitution II).
 | `series_remove_style_image` | `{ seriesId, image }` | `Series` — ajouté en implémentation |
 | `set_remove_image` | `{ seriesId, setId, image }` | `Series` — ajouté en implémentation |
 | `branding_audio_duration` | `{ seriesId, file }` | `number` (secondes) — ajouté en implémentation |
-| `voice_design_previews` | `{ providerId, description, sampleText }` | `{ previews: { generatedVoiceId, audioPath }[], cost }` (payant, estimation affichée avant) |
+| `voice_design_estimate` | `{ providerId, sampleText? }` | `UsdMicros` (gratuit, à afficher avant `voice_design_previews`) — ajouté en implémentation |
+| `voice_design_previews` | `{ providerId, description, sampleText }` | `{ previews: { generatedVoiceId, audioPath, durationS? }[], costEstimate }` (payant, appel direct sans file de travaux, estimation affichée avant ; erreur du service avec `params.providerCode`, ex. `plan_insufficient`) |
+| `audio_files_durations` | `{ paths }` | `(number \| null)[]` (durée de chaque fichier audio choisi, sans l'importer) — ajouté en implémentation |
 | `voice_design_save` | `{ seriesId, characterId, providerId, generatedVoiceId, voiceName, description }` | `Series` (voix `Designed` attribuée) |
 | `voice_clone` | `{ seriesId, characterId, providerId, voiceName, samplePaths, consent: { personName, confirmed: true } }` | `Series` (refus `Validation` sans consentement ; échantillons copiés) |
 | `series_music_import` | `{ seriesId, path, title, rightsConfirmed: true }` | `Series` (≤ 5 musiques) |
-| `series_music_generate` | `{ seriesId, prompt, durationS, title }` | `{ jobId, estimate }` |
+| `series_music_estimate` | `{ durationS }` | `UsdMicros` (gratuit, à afficher avant `series_music_generate`) — ajouté en implémentation |
+| `series_music_generate` | `{ seriesId, prompt, durationS, title }` | `{ series, cost }` (payant, appel direct sans file de travaux : une musique de série n'appartient à aucun épisode ; estimation affichée avant) — écart : pas de `{ jobId, estimate }` |
 | `series_music_remove` | `{ seriesId, index }` | `Series` |
 
 ## Épisodes et pipeline (US3–US5)
