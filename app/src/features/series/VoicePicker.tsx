@@ -3,7 +3,14 @@ import { Loader2, Play, Search, Volume2 } from "lucide-react";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { type AppError, commands, type VoiceInfo, type VoicePage } from "@/bindings";
+import {
+  type AppError,
+  commands,
+  type ProviderInfo,
+  type VoiceInfo,
+  type VoicePage,
+} from "@/bindings";
+import { NonCommercialBadge } from "@/components/NonCommercialBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +31,9 @@ import {
 import { useMediaUrl } from "@/lib/media";
 import { useFormatUsd } from "@/lib/money";
 import { ErrorNotice } from "./ErrorNotice";
+import { VoiceServiceChoice } from "./VoiceServiceChoice";
+import { voiceNonCommercialLicense } from "./voiceLicense";
+import { voiceProviders } from "./voiceProviders";
 import type { FullVoiceSettings } from "./voiceSettings";
 
 interface VoicePickerProps {
@@ -40,9 +50,11 @@ interface VoicePickerProps {
 }
 
 /**
- * « Choisir une voix » (FR-008, US2 scenario 2): browses the voice library of the voice service,
- * plays its free sample, speaks a sentence with the voice (paid: the cost is shown first), and
- * assigns the voice to the character.
+ * « Choisir une voix » (FR-008, US2 scenario 2): browses the voice library of the voice service
+ * (ElevenLabs, and the local service `voix` when it runs: the user chooses), plays its free
+ * sample, speaks a sentence with the voice (paid by ElevenLabs, free locally: the cost is shown
+ * first), and assigns the voice to the character. A voice of a model whose licence forbids
+ * commercial use (Voxtral) says so (FR-041).
  */
 export function VoicePicker({ open, onOpenChange, ...body }: VoicePickerProps) {
   const { t } = useTranslation();
@@ -62,6 +74,7 @@ export function VoicePicker({ open, onOpenChange, ...body }: VoicePickerProps) {
 function VoicePickerBody(props: Omit<VoicePickerProps, "open" | "onOpenChange">) {
   const { t } = useTranslation();
   const providers = useCommandQuery(queryKeys.providers(), () => commands.providersList());
+  const [chosen, setChosen] = useState<string | null>(null);
 
   if (providers.isPending) {
     return (
@@ -78,9 +91,8 @@ function VoicePickerBody(props: Omit<VoicePickerProps, "open" | "onOpenChange">)
       </p>
     );
   }
-  const provider = providers.data.find(
-    (info) => info.hasKey && info.capabilities.includes("Voice"),
-  );
+  const usable = voiceProviders(providers.data);
+  const provider = usable.find((info) => info.id === chosen) ?? usable[0];
   if (!provider) {
     return (
       <div className="flex flex-col items-start gap-3 text-sm">
@@ -91,19 +103,26 @@ function VoicePickerBody(props: Omit<VoicePickerProps, "open" | "onOpenChange">)
       </div>
     );
   }
-  return <VoiceLibrary provider={provider.id} {...props} />;
+  return (
+    <div className="flex min-h-0 flex-col gap-3">
+      <VoiceServiceChoice providers={usable} value={provider.id} onChange={setChosen} />
+      {/* Another service has other voices: the library starts again. */}
+      <VoiceLibrary key={provider.id} service={provider} {...props} />
+    </div>
+  );
 }
 
 function VoiceLibrary({
-  provider,
+  service,
   language,
   settings,
   onAssign,
   assigning,
   assignError,
-}: Omit<VoicePickerProps, "open" | "onOpenChange"> & { provider: string }) {
+}: Omit<VoicePickerProps, "open" | "onOpenChange"> & { service: ProviderInfo }) {
   const { t } = useTranslation();
   const searchId = useId();
+  const provider = service.id;
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
 
@@ -133,9 +152,14 @@ function VoiceLibrary({
   }
 
   const list = voices.data?.pages.flatMap((page) => page.voices) ?? [];
+  // The licence of the models that say the voices: which of them forbid commercial use.
+  const models = useCommandQuery(queryKeys.catalog("Voice"), () => commands.catalogList("Voice"));
 
   return (
     <div className="flex min-h-0 flex-col gap-3">
+      {service.needsKey ? null : (
+        <p className="text-sm text-muted-foreground">{t("series.voice.picker.descriptionLocal")}</p>
+      )}
       <search>
         <form onSubmit={submit} className="flex items-end gap-2">
           <div className="flex flex-1 flex-col gap-1.5">
@@ -177,6 +201,7 @@ function VoiceLibrary({
                 key={voice.voiceId}
                 voice={voice}
                 provider={provider}
+                license={voiceNonCommercialLicense(models.data ?? [], provider, voice)}
                 language={language}
                 settings={settings}
                 assigning={assigning}
@@ -222,6 +247,7 @@ const ESTIMATE_DELAY_MS = 300;
 function VoiceRow({
   voice,
   provider,
+  license,
   language,
   settings,
   assigning,
@@ -229,6 +255,8 @@ function VoiceRow({
 }: {
   voice: VoiceInfo;
   provider: string;
+  /** The licence of the model of the voice when it forbids commercial use (`null` otherwise). */
+  license: string | null;
   language: string;
   settings: FullVoiceSettings;
   assigning: boolean;
@@ -268,6 +296,7 @@ function VoiceRow({
             {label}
           </Badge>
         ))}
+        {license ? <NonCommercialBadge license={license} /> : null}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {voice.previewUrl ? (
             <Button type="button" size="sm" variant="ghost" onClick={() => setShowSample(true)}>

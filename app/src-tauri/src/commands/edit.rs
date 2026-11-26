@@ -14,7 +14,10 @@
 //!
 //! **Renders.** [`preview_render`] and [`export_render`] return at once with the id of the render;
 //! `render://progress`, `render://done` and `render://failed` tell how it goes
-//! ([`crate::dto`]). [`render_cancel`] stops one.
+//! ([`crate::dto`]). [`render_cancel`] stops one. An export of an episode that uses a model with
+//! a non-commercial licence is refused until the user confirmed
+//! ([`episode_noncommercial_models`] says what to show; `export_render` takes
+//! `acknowledge_noncommercial`).
 //!
 //! **What differs from the table of the contract.**
 //!
@@ -49,11 +52,11 @@ use tc_domain::{
     AssetPath, BrandingEnabled, Episode, EpisodeId, JobId, MusicTrack, SeriesId, SfxCue, ShotId,
     SubtitlePreset, TakeKind, Trim, UsdMicros, ValidationError,
 };
-use tc_engine::{AppError, Engine};
+use tc_engine::{AppError, Engine, ExportOptions};
 use tc_render::timeline::Timeline;
 
 use crate::commands::series::Seconds;
-use crate::dto::RenderId;
+use crate::dto::{NonCommercialUseDto, RenderId};
 use crate::error::CommandError;
 use crate::state::Shell;
 
@@ -355,15 +358,35 @@ pub async fn preview_render(
 /// Starts the export in the background and returns the id of the render: the final 1080x1920
 /// video, the cover and the publication text, in a new folder `exports/<date>-<time>/`. Free:
 /// exporting again after an edit costs nothing.
+///
+/// An episode that uses the output of a model whose licence forbids commercial use is **refused**
+/// (`Validation`, `errors.noncommercialExport`) unless `acknowledge_noncommercial` is `true`: the
+/// screen asks [`episode_noncommercial_models`], shows what it answers, and only sends `true`
+/// once the user confirmed (FR-041).
 #[tauri::command]
 #[specta::specta]
 pub async fn export_render(
     shell: State<'_, Shell>,
     series_id: SeriesId,
     episode_id: EpisodeId,
+    acknowledge_noncommercial: bool,
 ) -> Result<RenderId, CommandError> {
     let engine = shell.engine()?;
-    Ok(start_export(&engine, series_id, episode_id).await?)
+    Ok(start_export(&engine, series_id, episode_id, acknowledge_noncommercial).await?)
+}
+
+/// The models with a non-commercial licence whose output the active takes of the episode use,
+/// with the shots that use them: what the screen shows before the user confirms an export
+/// (FR-041). Empty when there is none. Free; works at every stage.
+#[tauri::command]
+#[specta::specta]
+pub fn episode_noncommercial_models(
+    shell: State<'_, Shell>,
+    series_id: SeriesId,
+    episode_id: EpisodeId,
+) -> Result<Vec<NonCommercialUseDto>, CommandError> {
+    let engine = shell.engine()?;
+    Ok(noncommercial_models(&engine, series_id, episode_id)?)
 }
 
 /// Draws the cover as it would be exported, for the chosen shot (default: the cover shot of the
@@ -526,16 +549,38 @@ pub async fn start_preview(
 ///
 /// # Errors
 ///
-/// See [`Engine::export_render`].
+/// See [`Engine::export_render_with`].
 pub async fn start_export(
     engine: &Arc<Engine>,
     series_id: SeriesId,
     episode_id: EpisodeId,
+    acknowledge_noncommercial: bool,
 ) -> Result<RenderId, AppError> {
     engine
-        .export_render(series_id, episode_id)
+        .export_render_with(
+            series_id,
+            episode_id,
+            ExportOptions {
+                acknowledge_noncommercial,
+            },
+        )
         .await
         .map(Into::into)
+}
+
+/// The logic of [`episode_noncommercial_models`].
+///
+/// # Errors
+///
+/// See [`Engine::episode_noncommercial_models`].
+pub fn noncommercial_models(
+    engine: &Engine,
+    series_id: SeriesId,
+    episode_id: EpisodeId,
+) -> Result<Vec<NonCommercialUseDto>, AppError> {
+    engine
+        .episode_noncommercial_models(series_id, episode_id)
+        .map(|uses| uses.into_iter().map(Into::into).collect())
 }
 
 /// The logic of [`cover_preview`].
@@ -575,8 +620,8 @@ mod tests {
 
     use serde_json::json;
     use tc_domain::{
-        BrandingEnabled, Capability, Episode, EpisodeStage, MediaRef, ShotId, TakeKind, Trim,
-        UsdMicros,
+        BrandingEnabled, Capability, Episode, EpisodeId, EpisodeStage, MediaRef, ModelRef,
+        ProviderId, ShotId, TakeKind, Trim, UsdMicros,
     };
     use tc_engine::{AppErrorKind, EngineEvent};
     use tc_render::probe::probe;
@@ -1031,7 +1076,7 @@ mod tests {
         assert_eq!((info.meta.width, info.meta.height), (Some(540), Some(960)));
         assert_eq!(bench.load(episode.id).stage, EpisodeStage::Assembly);
 
-        let export_id = start_export(&bench.engine, bench.series.id, episode.id)
+        let export_id = start_export(&bench.engine, bench.series.id, episode.id, false)
             .await
             .expect("export");
         assert_ne!(export_id, preview_id);
@@ -1088,7 +1133,7 @@ mod tests {
         let bench = Bench::new().await;
         let episode = bench.store_storyboard(2);
 
-        let error = start_export(&bench.engine, bench.series.id, episode.id)
+        let error = start_export(&bench.engine, bench.series.id, episode.id, false)
             .await
             .expect_err("no videos");
 
@@ -1101,6 +1146,153 @@ mod tests {
         );
         assert_eq!(provider_requests(&bench).await, 0);
         tokio::time::sleep(Duration::from_millis(10)).await;
+        bench.stop().await;
+    }
+
+    // ------------------------------------------------------- non-commercial models (T081, FR-041)
+
+    /// Points the active voice take of the shots `at` to the model `provider/model`, as the
+    /// voice step records the model that spoke.
+    async fn spoken_by(
+        bench: &Bench,
+        episode: &Episode,
+        at: &[usize],
+        provider: &str,
+        model: &str,
+    ) {
+        let shots: Vec<ShotId> = at.iter().map(|&index| shot(episode, index)).collect();
+        let model = ModelRef::new(ProviderId::new(provider).expect("provider id"), model);
+        bench
+            .engine
+            .with_episode(bench.series.id, episode.id, |_, stored| {
+                for id in shots {
+                    let shot = stored.shot_mut(id).expect("shot");
+                    let active = shot.active.get(TakeKind::Voice).expect("a voice");
+                    shot.takes
+                        .list_mut(TakeKind::Voice)
+                        .expect("voice takes")
+                        .iter_mut()
+                        .find(|take| take.id == active)
+                        .expect("the active take")
+                        .model = Some(model.clone());
+                }
+                Ok(())
+            })
+            .await
+            .expect("episode saved");
+    }
+
+    /// How many `exports/<stamp>` folders the episode has.
+    fn exports_made(bench: &Bench, episode: &Episode) -> usize {
+        let series = SeriesRepo::new(bench.engine.workspace())
+            .find(bench.series.id)
+            .expect("series");
+        let handle = EpisodeRepo::new(bench.engine.workspace())
+            .find(&series, episode.id)
+            .expect("episode");
+        std::fs::read_dir(handle.exports_dir()).map_or(0, Iterator::count)
+    }
+
+    #[tokio::test]
+    async fn the_models_with_a_non_commercial_licence_are_listed_for_the_confirmation() {
+        require_ffmpeg!();
+        let bench = Bench::new().await;
+        let episode = assembled(&bench, 3, false);
+
+        // Nothing to say about an episode without such a model.
+        let none = noncommercial_models(&bench.engine, bench.series.id, episode.id).expect("list");
+        assert!(none.is_empty(), "{none:?}");
+
+        // Voxtral says the first shot, Ming the second (the third is silent): only Voxtral counts.
+        spoken_by(&bench, &episode, &[0], "voix", "voxtral").await;
+        spoken_by(&bench, &episode, &[1], "voix", "ming").await;
+        let listed =
+            noncommercial_models(&bench.engine, bench.series.id, episode.id).expect("list");
+
+        assert_eq!(listed.len(), 1, "{listed:?}");
+        let voxtral = &listed[0];
+        assert_eq!(voxtral.model, "voix/voxtral");
+        assert_eq!(voxtral.license, "CC BY-NC 4.0");
+        assert_eq!(voxtral.capability, Capability::Voice);
+        assert!(!voxtral.display_name.is_empty());
+        assert_eq!(
+            voxtral
+                .shots
+                .iter()
+                .map(|used| used.index)
+                .collect::<Vec<_>>(),
+            [0]
+        );
+        assert_eq!(voxtral.shots[0].shot_id, shot(&episode, 0));
+        // The UI gets camelCase fields it can use as is.
+        let json = serde_json::to_value(&listed).expect("json");
+        assert_eq!(json[0]["displayName"], voxtral.display_name.as_str());
+        assert_eq!(json[0]["shots"][0]["index"], 0);
+        // Asking is free and changes nothing.
+        assert_eq!(provider_requests(&bench).await, 0);
+        assert_eq!(bench.load(episode.id).stage, EpisodeStage::Assembly);
+
+        let unknown = noncommercial_models(&bench.engine, bench.series.id, EpisodeId::new())
+            .expect_err("no such episode");
+        assert_eq!(unknown.kind, AppErrorKind::NotFound);
+        bench.stop().await;
+    }
+
+    #[tokio::test]
+    async fn an_export_with_a_non_commercial_voice_waits_for_the_confirmation_and_costs_nothing() {
+        require_ffmpeg!();
+        let bench = Bench::new().await;
+        let episode = assembled(&bench, 2, false);
+        spoken_by(&bench, &episode, &[0, 1], "voix", "voxtral").await;
+
+        // Without the confirmation: refused before anything is made, with what to tell the user.
+        let refused = start_export(&bench.engine, bench.series.id, episode.id, false)
+            .await
+            .expect_err("not confirmed");
+        assert_eq!(refused.kind, AppErrorKind::Validation);
+        assert_eq!(refused.i18n_key, "errors.noncommercialExport");
+        assert_eq!(refused.params["uses"][0]["model"], "voix/voxtral");
+        assert_eq!(refused.params["uses"][0]["license"], "CC BY-NC 4.0");
+        assert_eq!(
+            refused.params["uses"][0]["shots"].as_array().map(Vec::len),
+            Some(2)
+        );
+        assert_eq!(exports_made(&bench, &episode), 0, "nothing was written");
+        assert_eq!(bench.load(episode.id).stage, EpisodeStage::Assembly);
+        assert_eq!(provider_requests(&bench).await, 0);
+
+        // Confirmed: the export goes through, for free.
+        let id = start_export(&bench.engine, bench.series.id, episode.id, true)
+            .await
+            .expect("confirmed export");
+        let (video, _) = finished(&bench, &id).await.expect("export done");
+        assert!(bench.engine.workspace_root().join(&video).is_file());
+        assert_eq!(exports_made(&bench, &episode), 1);
+        assert_eq!(bench.load(episode.id).stage, EpisodeStage::Exported);
+        assert_eq!(provider_requests(&bench).await, 0);
+        assert!(
+            bench
+                .engine
+                .db()
+                .entries_for_episode(episode.id)
+                .expect("ledger")
+                .is_empty()
+        );
+        bench.stop().await;
+    }
+
+    #[tokio::test]
+    async fn an_export_without_a_non_commercial_model_needs_no_confirmation() {
+        require_ffmpeg!();
+        let bench = Bench::new().await;
+        let episode = assembled(&bench, 2, false);
+        spoken_by(&bench, &episode, &[0, 1], "voix", "ming").await;
+
+        let id = start_export(&bench.engine, bench.series.id, episode.id, false)
+            .await
+            .expect("export");
+
+        finished(&bench, &id).await.expect("export done");
         bench.stop().await;
     }
 }

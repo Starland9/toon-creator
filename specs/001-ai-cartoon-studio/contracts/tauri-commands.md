@@ -104,7 +104,8 @@ Aucun message d'erreur ne contient de secret (constitution II).
 | `music_generate` | `{ seriesId, episodeId, prompt, durationS }` | `{ jobId, estimate }` |
 | `sfx_generate` | `{ seriesId, episodeId, shotId, prompt, durationS, atS }` | `{ jobId, estimate }` |
 | `preview_render` | `{ seriesId, episodeId }` | `RenderId` (540×960 rapide) |
-| `export_render` | `{ seriesId, episodeId }` | `RenderId` (1080×1920 final + `cover.png` + `publication.txt`) |
+| `export_render` | `{ seriesId, episodeId, acknowledgeNoncommercial }` | `RenderId` (1080×1920 final + `cover.png` + `publication.txt`). Refusé (`Validation`, `errors.noncommercialExport`, params `models` et `uses`) si une prise active vient d'un modèle à usage non commercial (Voxtral) et que `acknowledgeNoncommercial` est faux : l'écran affiche la liste (`episode_noncommercial_models`), puis renvoie `true` après confirmation (FR-041). Gratuit dans tous les cas |
+| `episode_noncommercial_models` | `{ seriesId, episodeId }` | `NonCommercialUse[]` `{ model: "provider/modelId", displayName, license, capability, shots: { shotId, index }[] }` — les modèles à usage non commercial dont les prises actives servent l'épisode (un par modèle), `index` compté depuis 0 ; vide si aucun. Gratuit, à tout stade |
 | `cover_preview` | `{ seriesId, episodeId, shotId?, title? }` | `{ imagePath }` (gratuit) |
 | `render_cancel` | `{ renderId }` | — |
 

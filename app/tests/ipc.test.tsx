@@ -190,6 +190,55 @@ describe("errorMessage", () => {
     expect(message).not.toContain("[object Object]");
   });
 
+  it("says which model a voice is bound to when the error tells it, and still reads well when not", () => {
+    const bound = makeError({
+      kind: "Validation",
+      i18nKey: "errors.voiceModelMismatch",
+      params: { model: "voix/ming", provider: "voix", voiceModel: "voxtral" },
+    });
+    const free = makeError({
+      kind: "Validation",
+      i18nKey: "errors.voiceModelMismatch",
+      params: { model: "fal/some-tts", provider: "elevenlabs" },
+    });
+
+    for (const language of ["fr", "en"]) {
+      const t = i18n.getFixedT(language);
+      const withModel = errorMessage(t, bound);
+      for (const detail of ["voix/ming", "voix", "voxtral"]) expect(withModel).toContain(detail);
+      const without = errorMessage(t, free);
+      expect(without).toContain("fal/some-tts");
+      expect(without).toContain("elevenlabs");
+      expect(without).not.toContain("{{");
+      expect(without).not.toContain("voxtral");
+    }
+  });
+
+  it("names the service and the model a voice cannot be said by (no voice model)", () => {
+    const missing = makeError({
+      kind: "Validation",
+      i18nKey: "errors.noVoiceModel",
+      params: { provider: "elevenlabs" },
+    });
+    const bound = makeError({
+      kind: "Validation",
+      i18nKey: "errors.noVoiceModel",
+      params: { provider: "voix", model: "voxtral" },
+    });
+
+    for (const language of ["fr", "en"]) {
+      const t = i18n.getFixedT(language);
+      expect(errorMessage(t, missing)).toContain("elevenlabs");
+      expect(errorMessage(t, missing)).not.toContain("{{");
+      const withModel = errorMessage(t, bound);
+      expect(withModel).toContain("voxtral");
+      expect(withModel).toContain("voix");
+      // An old error without any param still gives a sentence.
+      const bare = errorMessage(t, makeError({ i18nKey: "errors.noVoiceModel", params: {} }));
+      expect(bare.length).toBeGreaterThan(10);
+    }
+  });
+
   it("falls back to the generic message for a key it does not know", () => {
     const error = makeError({ i18nKey: "errors.somethingNew" });
 

@@ -3,6 +3,7 @@ import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { commands, type ModelRef, type ModelSpec, type Shot } from "@/bindings";
 import { CostBadge } from "@/components/CostBadge";
+import { NonCommercialBadge } from "@/components/NonCommercialBadge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,6 +17,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/features/series/parts";
 import { errorMessage, queryKeys, useCommandMutation, useCommandQuery } from "@/lib/ipc";
+import { nonCommercialLicense } from "@/lib/license";
 import { useFormatUsd } from "@/lib/money";
 import { StoryboardError } from "./StoryboardError";
 import { capabilityOf, type ElementKind, type VideoElementKind } from "./storyboard";
@@ -54,6 +56,11 @@ interface RegenerateDialogProps {
   kind: ElementKind | VideoElementKind;
   /** For a voice: the service the voice of the speaker belongs to (a model must be one of it). */
   voiceProvider?: string | null;
+  /**
+   * For a voice: the model of that service the voice is bound to (the engines of the local voice
+   * service are not interchangeable), when it is. Only that model can say it.
+   */
+  voiceModel?: string | null;
 }
 
 /**
@@ -71,6 +78,7 @@ export function RegenerateDialog({
   number,
   kind,
   voiceProvider,
+  voiceModel,
 }: RegenerateDialogProps) {
   const { t } = useTranslation();
   const formatUsd = useFormatUsd();
@@ -86,9 +94,17 @@ export function RegenerateDialog({
     { enabled: open },
   );
   const offered = (models.data ?? []).filter(
-    (spec) => kind !== "Voice" || !voiceProvider || spec.provider === voiceProvider,
+    (spec) =>
+      kind !== "Voice" ||
+      ((!voiceProvider || spec.provider === voiceProvider) &&
+        (!voiceModel || spec.modelId === voiceModel)),
   );
   const chosen = offered.find((spec) => modelKey(spec) === chosenModel);
+  // What will make the take: the model chosen, else the one the voice is bound to. Its licence
+  // is said before the user confirms (FR-041).
+  const license = nonCommercialLicense(
+    chosen ?? (voiceModel && kind === "Voice" ? offered[0] : null),
+  );
   const modelOverride: ModelRef | null = chosen
     ? { provider: chosen.provider, model: chosen.modelId }
     : null;
@@ -189,10 +205,13 @@ export function RegenerateDialog({
                 <option value="">{t("episode.storyboard.regenerate.defaultModel")}</option>
                 {offered.map((spec) => (
                   <option key={modelKey(spec)} value={modelKey(spec)}>
-                    {spec.displayName}
+                    {nonCommercialLicense(spec)
+                      ? `${spec.displayName} · ${t("license.nonCommercial")}`
+                      : spec.displayName}
                   </option>
                 ))}
               </NativeSelect>
+              {license ? <NonCommercialBadge license={license} className="self-start" /> : null}
             </Field>
 
             <div className="flex flex-wrap items-center gap-2 text-sm">

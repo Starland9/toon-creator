@@ -37,11 +37,12 @@ export interface FormattedPricing {
 /**
  * The indicative price of a model (FR-003), in the units it is billed in:
  * `$0.15/image`, `$0.157/s (720p)`, `$0.08 / 1000 car.`, `$2 / $10 par M tokens`, `$0.15/min`,
- * `$0.20/req`. A model billed per second by resolution shows its cheapest resolution; the
- * tooltip lists them all. Nothing here computes a cost: the engine estimates what a generation
+ * `$0.20/req`, or « gratuit » when it costs nothing. A model billed per second by resolution shows
+ * its cheapest resolution; the tooltip lists them all. Nothing here computes a cost: the engine estimates what a generation
  * costs (constitution III and V).
  */
 export function formatPricing(pricing: Pricing, t: TFunction): FormattedPricing {
+  if (isFree(pricing)) return { label: t("settings.pricing.free") };
   switch (pricing.kind) {
     case "PerSecond":
       return perSecond(pricing, t);
@@ -66,6 +67,30 @@ export function formatPricing(pricing: Pricing, t: TFunction): FormattedPricing 
       };
     case "PerRequest":
       return { label: t("settings.pricing.perRequest", { price: price(pricing.usdMicros) }) };
+  }
+}
+
+/**
+ * A model that costs nothing (the local voice models): « gratuit » says more than `$0/1000 car.`.
+ * A price that is missing is not a free price: it stays `—`.
+ */
+function isFree(pricing: Pricing): boolean {
+  switch (pricing.kind) {
+    case "PerSecond": {
+      const rates = [pricing.usdMicrosPerSecond, ...Object.values(pricing.byResolution ?? {})];
+      const known = rates.filter((rate): rate is number => rate != null);
+      return known.length > 0 && known.every((rate) => rate === 0);
+    }
+    case "PerMinute":
+      return pricing.usdMicrosPerMinute === 0;
+    case "PerImage":
+      return pricing.usdMicrosPerImage === 0;
+    case "PerThousandChars":
+      return pricing.usdMicrosPer1kChars === 0;
+    case "PerMillionTokens":
+      return pricing.inputUsdMicrosPerMTok === 0 && pricing.outputUsdMicrosPerMTok === 0;
+    case "PerRequest":
+      return pricing.usdMicros === 0;
   }
 }
 

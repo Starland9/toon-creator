@@ -2,6 +2,7 @@ import { Loader2, PlugZap, RefreshCw, TriangleAlert } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { type Capability, commands, type ModelRef, type ModelSpec } from "@/bindings";
+import { NonCommercialBadge } from "@/components/NonCommercialBadge";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -11,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { errorMessage, queryKeys, useCommandMutation, useCommandQuery } from "@/lib/ipc";
+import { nonCommercialLicense } from "@/lib/license";
 import { formatPricing } from "./pricing";
 
 /** The steps of the pipeline, in the order they run. */
@@ -202,9 +204,11 @@ function ModelStep({ capability }: { capability: Capability }) {
 function ModelOption({ model }: { model: ModelSpec }) {
   const { t } = useTranslation();
   const price = formatPricing(model.pricing, t);
+  const license = nonCommercialLicense(model);
   return (
     <SelectItem value={modelKey(model)} title={price.title}>
       <span className="truncate">{model.displayName}</span>
+      {license ? <NonCommercialBadge license={license} /> : null}
       <span className="ml-auto pl-3 font-mono text-xs text-muted-foreground">{price.label}</span>
     </SelectItem>
   );

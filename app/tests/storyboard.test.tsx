@@ -88,7 +88,7 @@ const BLEU: Character = {
   },
 };
 
-function makeSeries(): Series {
+function makeSeries(characters: Character[] = [HERO, BLEU]): Series {
   return {
     schemaVersion: 1,
     id: "s1",
@@ -97,7 +97,7 @@ function makeSeries(): Series {
     style: { prompt: "Dessin animé 2D.", images: [] },
     bible: "",
     defaultBudgetCap: null,
-    characters: [HERO, BLEU],
+    characters,
     sets: [],
     branding: null,
     backgroundMusic: [],
@@ -270,6 +270,15 @@ const IMAGE_A = model("fal", "fal-ai/model-a", "Image", "Modèle A");
 const IMAGE_B = model("fal", "fal-ai/model-b", "Image", "Modèle B");
 const VOICE_A = model("elevenlabs", "eleven-a", "Voice", "Voix A");
 const VOICE_OTHER = model("other", "other-voice", "Voice", "Voix d'ailleurs");
+/** The local voice models: Voxtral forbids commercial use, Ming does not. */
+const VOICE_VOXTRAL = {
+  ...model("voix", "voxtral", "Voice", "Voxtral local"),
+  license: { name: "CC BY-NC 4.0", commercialUse: false },
+} as ModelSpec;
+const VOICE_MING = {
+  ...model("voix", "ming", "Voice", "Ming local"),
+  license: { name: "MIT", commercialUse: true },
+} as ModelSpec;
 
 function error(
   i18nKey: string,
@@ -283,7 +292,7 @@ function error(
 
 function renderView(
   episode: Episode,
-  options: { onValidated?: (validation: unknown) => void } = {},
+  options: { onValidated?: (validation: unknown) => void; characters?: Character[] } = {},
 ) {
   const client = createTestQueryClient();
   const view = render(
@@ -291,7 +300,7 @@ function renderView(
       <TooltipProvider>
         <MemoryRouter>
           <StoryboardView
-            series={makeSeries()}
+            series={makeSeries(options.characters)}
             episode={episode}
             onValidated={options.onValidated}
           />
@@ -720,6 +729,62 @@ describe("RegenerateDialog", () => {
         null,
       ),
     );
+  });
+
+  describe("with the voice of the local service", () => {
+    /** Mr Lonely speaks with a voice bound to `modelId` of the local service. */
+    function localHero(modelId: string): Character {
+      return {
+        ...HERO,
+        voice: {
+          provider: "voix",
+          voiceId: `${modelId}:voice`,
+          voiceName: "Voix locale",
+          origin: { kind: "Library" },
+          model: modelId,
+        },
+      };
+    }
+
+    async function openVoiceDialog(modelId: string) {
+      const user = userEvent.setup();
+      commands.catalogList.mockResolvedValue([VOICE_VOXTRAL, VOICE_MING, VOICE_A]);
+      commands.elementEstimate.mockResolvedValue(0);
+      renderView(makeEpisode(), { characters: [localHero(modelId), BLEU] });
+      const card = await shotCard(1);
+      await user.click(within(region(card, "Voix")).getByRole("button", { name: "Régénérer" }));
+      const dialog = await screen.findByRole("dialog", { name: "Régénérer la voix" });
+      await estimateBadge(dialog);
+      return { user, dialog };
+    }
+
+    it("offers only the model the voice is bound to, flagged when it forbids commercial use", async () => {
+      const { dialog } = await openVoiceDialog("voxtral");
+
+      const select = within(dialog).getByLabelText("Modèle");
+      await waitFor(() =>
+        expect(
+          within(select).getByRole("option", { name: "Voxtral local · Usage non commercial" }),
+        ).toBeInTheDocument(),
+      );
+      // Ming and another service cannot say this voice: the engine would refuse them.
+      expect(within(select).queryByRole("option", { name: /Ming local/ })).not.toBeInTheDocument();
+      expect(within(select).queryByRole("option", { name: "Voix A" })).not.toBeInTheDocument();
+      // The badge is there even before the user touches the choice: the default is that model.
+      const badge = within(dialog).getByText("Usage non commercial", { selector: "span" });
+      expect(badge).toHaveAttribute("title", expect.stringContaining("CC BY-NC 4.0"));
+    });
+
+    it("shows no badge for a model that may be used commercially", async () => {
+      const { dialog } = await openVoiceDialog("ming");
+
+      const select = within(dialog).getByLabelText("Modèle");
+      await waitFor(() =>
+        expect(within(select).getByRole("option", { name: "Ming local" })).toBeInTheDocument(),
+      );
+      expect(within(select).queryByRole("option", { name: /Voxtral/ })).not.toBeInTheDocument();
+      expect(within(dialog).queryByText("Usage non commercial")).not.toBeInTheDocument();
+    });
   });
 
   it("shows what the engine refuses", async () => {

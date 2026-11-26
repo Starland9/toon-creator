@@ -87,6 +87,35 @@ const ELEVENLABS: ProviderInfo = {
   lastVerifiedAt: "2026-11-26T10:00:00Z",
 };
 
+/** The local voice service: no key, free, its status comes from its own check. */
+const VOIX: ProviderInfo = {
+  id: "voix",
+  displayName: "voix (local)",
+  capabilities: ["Voice"],
+  needsKey: false,
+  hasKey: false,
+  status: "Connected",
+  lastVerifiedAt: "2026-11-26T10:00:00Z",
+  defaultBaseUrl: "http://127.0.0.1:8767",
+};
+
+/** Ming listens to a described voice once: the service proposes the one voice, free. */
+const MING_PREVIEWS: VoiceDesignPreviews = {
+  previews: [
+    { generatedVoiceId: "ming:description", audioPath: "previews/design-ming.wav", durationS: 2.5 },
+  ],
+  costEstimate: 0,
+};
+
+const MING_VOICE: VoiceAssignment = {
+  provider: "voix",
+  voiceId: "ming:description",
+  voiceName: "Mr Lonely Ming",
+  origin: { kind: "Designed", description: DESCRIPTION },
+  settings: {},
+  model: "ming",
+};
+
 const PREVIEWS: VoiceDesignPreviews = {
   previews: [
     { generatedVoiceId: "gen-1", audioPath: "previews/design-gen-1.mp3", durationS: 3.5 },
@@ -368,6 +397,116 @@ describe("VoiceDesignDialog", () => {
       "href",
       "/settings",
     );
+  });
+});
+
+describe("VoiceDesignDialog with the local voice service", () => {
+  it("describes a voice for free, listens to it, and keeps it bound to Ming", async () => {
+    commands.providersList.mockResolvedValue([{ ...ELEVENLABS, hasKey: false }, VOIX]);
+    commands.voiceDesignEstimate.mockResolvedValue(0);
+    commands.voiceDesignPreviews.mockResolvedValue(MING_PREVIEWS);
+    commands.voiceDesignSave.mockResolvedValue(
+      makeSeries({ characters: [{ ...HERO, voice: MING_VOICE }] }),
+    );
+    const { user, dialog } = await openDesignDialog();
+    await user.click(await within(dialog).findByLabelText("Description de la voix"));
+    await user.paste(DESCRIPTION);
+
+    // Free, and said so: no amount, nothing billed.
+    expect(await within(dialog).findByText("Coût estimé : gratuit")).toBeInTheDocument();
+    expect(within(dialog).getByText(/rien n'est facturé/)).toBeInTheDocument();
+    expect(commands.voiceDesignEstimate).toHaveBeenCalledWith("voix", null);
+    // A single service is not a choice.
+    expect(
+      within(dialog).queryByRole("group", { name: "Service de voix" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Générer des échantillons" }));
+
+    await waitFor(() =>
+      expect(commands.voiceDesignPreviews).toHaveBeenCalledWith("voix", DESCRIPTION, null),
+    );
+    expect(
+      await within(dialog).findByText("Échantillons générés gratuitement sur ce PC."),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Coût de la génération/)).not.toBeInTheDocument();
+    // The only sample is the one that is kept: no voice slot is taken at a service.
+    expect(await within(dialog).findAllByRole("radio")).toHaveLength(1);
+    expect(dialog.querySelector("audio")).toHaveAttribute("src", `${BASE}previews/design-ming.wav`);
+    expect(within(dialog).getByText(/Aucune place de voix n'est prise/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("radio", { name: /Échantillon 1/ }));
+    const name = within(dialog).getByLabelText("Nom de la voix");
+    await user.clear(name);
+    await user.type(name, "Mr Lonely Ming");
+    await user.click(within(dialog).getByRole("button", { name: "Garder cette voix" }));
+
+    await waitFor(() =>
+      expect(commands.voiceDesignSave).toHaveBeenCalledWith(
+        "s1",
+        "c1",
+        "voix",
+        "ming:description",
+        "Mr Lonely Ming",
+        DESCRIPTION,
+      ),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await screen.findByText("Mr Lonely Ming")).toBeInTheDocument();
+    expect(screen.getByText("Créée")).toBeInTheDocument();
+  });
+
+  it("lets the user choose between ElevenLabs and the local service, ElevenLabs first", async () => {
+    commands.providersList.mockResolvedValue([ELEVENLABS, VOIX]);
+    commands.voiceDesignEstimate.mockImplementation(async (provider: string) =>
+      provider === "voix" ? 0 : 300_000,
+    );
+    const { user, dialog } = await openDesignDialog();
+    await user.click(await within(dialog).findByLabelText("Description de la voix"));
+    await user.paste(DESCRIPTION);
+
+    // Nothing changes for the user who only has ElevenLabs: it is the default.
+    const services = within(dialog).getByRole("group", { name: "Service de voix" });
+    expect(within(services).getByRole("button", { name: "ElevenLabs" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await waitFor(() =>
+      expect(plainSpaces(within(dialog).getByText(/Coût estimé/).textContent ?? "")).toContain(
+        "0,30 $",
+      ),
+    );
+    expect(commands.voiceDesignEstimate).toHaveBeenCalledWith("elevenlabs", null);
+
+    await user.click(within(services).getByRole("button", { name: "voix (local)" }));
+
+    expect(await within(dialog).findByText("Coût estimé : gratuit")).toBeInTheDocument();
+    expect(commands.voiceDesignEstimate).toHaveBeenLastCalledWith("voix", null);
+    expect(commands.voiceDesignPreviews).not.toHaveBeenCalled();
+  });
+
+  it("does not offer the local service while it does not answer", async () => {
+    commands.providersList.mockResolvedValue([
+      { ...ELEVENLABS, hasKey: false },
+      { ...VOIX, status: "Unreachable" },
+    ]);
+    const { dialog } = await openDesignDialog();
+
+    expect(await within(dialog).findByText(/Connectez un service de voix/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "Ouvrir les Réglages" })).toHaveAttribute(
+      "href",
+      "/settings",
+    );
+    expect(commands.voiceDesignEstimate).not.toHaveBeenCalled();
+  });
+
+  it("cannot clone with the local service: cloning needs a service with a key", async () => {
+    commands.providersList.mockResolvedValue([{ ...ELEVENLABS, hasKey: false }, VOIX]);
+    const { dialog } = await openCloneDialog();
+
+    expect(await within(dialog).findByText(/Connectez un service de voix/)).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole("group", { name: "Service de voix" }),
+    ).not.toBeInTheDocument();
   });
 });
 

@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider, useParams } from "react-router";
 import type {
   Branding,
   Character,
+  ModelSpec,
   ProviderInfo,
   Series,
   SeriesSummary,
@@ -14,6 +15,8 @@ import type {
 } from "@/bindings";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { isVideoPath } from "@/features/series/files";
+import { voiceModelOf, voiceNonCommercialLicense } from "@/features/series/voiceLicense";
+import { voiceProviders } from "@/features/series/voiceProviders";
 import { createTestQueryClient, makeError, plainSpaces } from "./helpers";
 
 type DragHandler = (event: { payload: unknown }) => void;
@@ -44,6 +47,7 @@ const mocks = vi.hoisted(() => ({
     brandingUpdate: vi.fn(),
     brandingAudioDuration: vi.fn(),
     voicesList: vi.fn(),
+    catalogList: vi.fn(),
     estimateVoicePreview: vi.fn(),
     voicePreview: vi.fn(),
   },
@@ -155,6 +159,48 @@ const BELLA: VoiceInfo = {
   previewUrl: null,
   languages: [],
 };
+/** The local voice service: no key, free, running (its last check found it). */
+const VOIX: ProviderInfo = {
+  id: "voix",
+  displayName: "voix (local)",
+  capabilities: ["Voice"],
+  needsKey: false,
+  hasKey: false,
+  status: "Connected",
+  lastVerifiedAt: "2026-11-26T10:00:00Z",
+  defaultBaseUrl: "http://127.0.0.1:8767",
+};
+const VOXTRAL_FR: VoiceInfo = {
+  voiceId: "voxtral:fr_female",
+  name: "Voxtral · FR female",
+  labels: { engine: "voxtral", gender: "female" },
+  previewUrl: null,
+  languages: ["fr"],
+};
+const MING_CONTEUSE: VoiceInfo = {
+  voiceId: "ming:style:conteuse",
+  name: "Ming · conteuse",
+  labels: { engine: "ming", style: "conteuse" },
+  previewUrl: null,
+  languages: ["fr", "en"],
+};
+const VOXTRAL_MODEL: ModelSpec = {
+  provider: "voix",
+  modelId: "voxtral",
+  capability: "Voice",
+  displayName: "Voxtral local (gratuit, usage non commercial)",
+  pricing: { kind: "PerThousandChars", usdMicrosPer1kChars: 0 },
+  license: { name: "CC BY-NC 4.0", commercialUse: false },
+};
+const MING_MODEL: ModelSpec = {
+  provider: "voix",
+  modelId: "ming",
+  capability: "Voice",
+  displayName: "Ming local (gratuit, voix décrite)",
+  pricing: { kind: "PerThousandChars", usdMicrosPer1kChars: 0 },
+  license: { name: "MIT", commercialUse: true },
+};
+const LOCAL_VOICES: VoicePage = { voices: [VOXTRAL_FR, MING_CONTEUSE], nextCursor: null };
 const PAGE_1: VoicePage = { voices: [RACHEL, ADAM], nextCursor: "page-2" };
 const PAGE_2: VoicePage = { voices: [BELLA], nextCursor: null };
 
@@ -235,9 +281,10 @@ beforeEach(() => {
   commands.seriesList.mockResolvedValue([]);
   commands.settingsGet.mockResolvedValue({ defaultBudgetCap: 25_000_000 });
   commands.providersList.mockResolvedValue([FAL, ELEVENLABS]);
+  commands.catalogList.mockResolvedValue([VOXTRAL_MODEL, MING_MODEL]);
   commands.voicesList.mockImplementation(
-    async (_provider: string, _search: string | null, cursor: string | null) =>
-      cursor === "page-2" ? PAGE_2 : PAGE_1,
+    async (provider: string, _search: string | null, cursor: string | null) =>
+      provider === "voix" ? LOCAL_VOICES : cursor === "page-2" ? PAGE_2 : PAGE_1,
   );
   commands.brandingAudioDuration.mockResolvedValue(44.4);
 });
@@ -908,6 +955,201 @@ describe("SeriesPage: the voice of a character", () => {
       delete extraCommands.voiceDesignPreviews;
       delete extraCommands.voiceClone;
     }
+  });
+});
+
+describe("the voices of the local voice service", () => {
+  async function openPicker(series: Series = makeSeries({ characters: [HERO] })) {
+    const user = userEvent.setup();
+    await renderSeries(series, "Personnages");
+    await user.click(await screen.findByRole("button", { name: /Mr Lonely/ }));
+    await user.click(await screen.findByRole("button", { name: "Choisir une voix" }));
+    const dialog = await screen.findByRole("dialog", { name: "Choisir une voix" });
+    return { user, dialog };
+  }
+
+  it("offers them next to ElevenLabs, and marks Voxtral as non-commercial", async () => {
+    commands.providersList.mockResolvedValue([FAL, ELEVENLABS, VOIX]);
+    commands.characterUpdate.mockResolvedValue(makeSeries({ characters: [HERO] }));
+    const { user, dialog } = await openPicker();
+
+    // ElevenLabs stays the default: nothing changes for the user who has only its key.
+    expect(await within(dialog).findByRole("listitem", { name: "Rachel" })).toBeInTheDocument();
+    const services = within(dialog).getByRole("group", { name: "Service de voix" });
+    expect(within(services).getByRole("button", { name: "ElevenLabs" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(commands.voicesList).not.toHaveBeenCalledWith("voix", null, null);
+
+    await user.click(within(services).getByRole("button", { name: "voix (local)" }));
+
+    const voxtral = within(
+      await within(dialog).findByRole("listitem", { name: "Voxtral · FR female" }),
+    );
+    expect(commands.voicesList).toHaveBeenCalledWith("voix", null, null);
+    const badge = voxtral.getByText("Usage non commercial");
+    expect(badge).toHaveAttribute("title", expect.stringContaining("CC BY-NC 4.0"));
+    const ming = within(within(dialog).getByRole("listitem", { name: "Ming · conteuse" }));
+    expect(ming.queryByText("Usage non commercial")).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("listitem", { name: "Rachel" })).toBeNull();
+    expect(
+      within(dialog).getByText(/Voxtral sont réservées à un usage non commercial/),
+    ).toBeInTheDocument();
+
+    // The voice is assigned as any other: the engine binds it to its model.
+    await user.click(voxtral.getByRole("button", { name: "Attribuer" }));
+    await waitFor(() =>
+      expect(commands.characterUpdate).toHaveBeenCalledWith("s1", "c1", {
+        voice: {
+          provider: "voix",
+          voiceId: "voxtral:fr_female",
+          voiceName: "Voxtral · FR female",
+          origin: { kind: "Library" },
+          settings: { stability: 0.5, similarity: 0.75, style: 0, speed: 1 },
+        },
+      }),
+    );
+  });
+
+  it("is the library when it is the only service that can speak", async () => {
+    commands.providersList.mockResolvedValue([FAL, { ...ELEVENLABS, hasKey: false }, VOIX]);
+    const { dialog } = await openPicker();
+
+    expect(
+      await within(dialog).findByRole("listitem", { name: "Ming · conteuse" }),
+    ).toBeInTheDocument();
+    expect(commands.voicesList).toHaveBeenCalledWith("voix", null, null);
+    expect(
+      within(dialog).queryByRole("group", { name: "Service de voix" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("prices a test sentence at nothing, in words", async () => {
+    commands.providersList.mockResolvedValue([FAL, { ...ELEVENLABS, hasKey: false }, VOIX]);
+    commands.estimateVoicePreview.mockResolvedValue(0);
+    const { user, dialog } = await openPicker();
+    const ming = within(await within(dialog).findByRole("listitem", { name: "Ming · conteuse" }));
+
+    await user.click(ming.getByRole("button", { name: "Écouter sur une phrase" }));
+
+    expect(await ming.findByText("Coût estimé : gratuit")).toBeInTheDocument();
+    expect(commands.estimateVoicePreview).toHaveBeenCalledWith("voix", expect.any(String));
+  });
+
+  it("does not offer a service that does not answer", async () => {
+    commands.providersList.mockResolvedValue([
+      FAL,
+      { ...ELEVENLABS, hasKey: false },
+      { ...VOIX, status: "Unreachable" },
+    ]);
+    const { dialog } = await openPicker();
+
+    expect(await within(dialog).findByText(/Connectez un service de voix/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "Ouvrir les Réglages" })).toHaveAttribute(
+      "href",
+      "/settings",
+    );
+    expect(commands.voicesList).not.toHaveBeenCalled();
+  });
+
+  it("marks the voice of a character that comes from a non-commercial model", async () => {
+    const voxtral: NonNullable<Character["voice"]> = {
+      provider: "voix",
+      voiceId: "voxtral:fr_female",
+      voiceName: "Voxtral · FR female",
+      origin: { kind: "Library" },
+      settings: {},
+      model: "voxtral",
+    };
+    commands.providersList.mockResolvedValue([FAL, ELEVENLABS, VOIX]);
+    const user = userEvent.setup();
+    await renderSeries(makeSeries({ characters: [{ ...HERO, voice: voxtral }] }), "Personnages");
+    await user.click(await screen.findByRole("button", { name: /Mr Lonely/ }));
+
+    const section = within(await screen.findByRole("region", { name: "Voix" }));
+
+    expect(await section.findByText("Usage non commercial")).toBeInTheDocument();
+    expect(commands.catalogList).toHaveBeenCalledWith("Voice");
+  });
+
+  it("marks nothing for a voice of a model that may be used commercially", async () => {
+    const ming: NonNullable<Character["voice"]> = {
+      provider: "voix",
+      voiceId: "ming:style:conteuse",
+      voiceName: "Ming · conteuse",
+      origin: { kind: "Library" },
+      settings: {},
+      model: "ming",
+    };
+    const user = userEvent.setup();
+    await renderSeries(makeSeries({ characters: [{ ...HERO, voice: ming }] }), "Personnages");
+    await user.click(await screen.findByRole("button", { name: /Mr Lonely/ }));
+
+    const section = within(await screen.findByRole("region", { name: "Voix" }));
+
+    expect(await section.findByText("Ming · conteuse")).toBeInTheDocument();
+    await waitFor(() => expect(commands.catalogList).toHaveBeenCalled());
+    expect(section.queryByText("Usage non commercial")).not.toBeInTheDocument();
+  });
+
+  it("does not ask the catalog for a character without a voice", async () => {
+    const user = userEvent.setup();
+    await renderSeries(makeSeries({ characters: [HERO] }), "Personnages");
+    await user.click(await screen.findByRole("button", { name: /Mr Lonely/ }));
+
+    await screen.findByRole("region", { name: "Voix" });
+
+    expect(commands.catalogList).not.toHaveBeenCalled();
+  });
+});
+
+describe("the helpers of the voices", () => {
+  const MODELS = [VOXTRAL_MODEL, MING_MODEL];
+
+  it("finds the model that says a voice: the one it is bound to, its engine, then its id", () => {
+    const find = (voice: Parameters<typeof voiceModelOf>[2]) =>
+      voiceModelOf(MODELS, "voix", voice)?.modelId;
+
+    expect(find({ voiceId: "voxtral:fr_female", labels: { engine: "voxtral" } })).toBe("voxtral");
+    expect(find({ voiceId: "ming:style:conteuse", labels: { engine: "ming" } })).toBe("ming");
+    // The binding of an assigned voice comes first.
+    expect(find({ voiceId: "ming:description", model: "ming" })).toBe("ming");
+    expect(find({ voiceId: "x", model: "voxtral", labels: { engine: "ming" } })).toBe("voxtral");
+    // Without label nor binding, the id says it.
+    expect(find({ voiceId: "voxtral:neutral_male" })).toBe("voxtral");
+    // A voice of another service, or of a model the catalog does not offer, is not guessed.
+    expect(voiceModelOf(MODELS, "elevenlabs", { voiceId: "21m00Tcm4TlvDq8ikWAM" })).toBeUndefined();
+    expect(voiceModelOf(MODELS, "elevenlabs", { voiceId: "voxtral:fr_female" })).toBeUndefined();
+    expect(find({ voiceId: "other:thing" })).toBeUndefined();
+    expect(voiceModelOf([], "voix", { voiceId: "voxtral:fr_female" })).toBeUndefined();
+  });
+
+  it("gives the licence only for a model that forbids commercial use", () => {
+    const license = (voiceId: string) =>
+      voiceNonCommercialLicense(MODELS, "voix", { voiceId, labels: {} });
+
+    expect(license("voxtral:fr_female")).toBe("CC BY-NC 4.0");
+    expect(license("ming:style:conteuse")).toBeNull();
+    expect(license("unknown")).toBeNull();
+    // A model with no licence declared is not flagged.
+    const bare: ModelSpec = { ...MING_MODEL, license: null };
+    expect(voiceNonCommercialLicense([bare], "voix", { voiceId: "ming:x" })).toBeNull();
+  });
+
+  it("keeps the services that can speak: a key for the cloud, a running local service", () => {
+    const stopped = { ...VOIX, status: "Unreachable" } as const;
+    const unchecked = { ...VOIX, status: "Unknown" } as const;
+    const noKey = { ...ELEVENLABS, hasKey: false };
+    const ids = (providers: ProviderInfo[], keyedOnly = false) =>
+      voiceProviders(providers, { keyedOnly }).map((provider) => provider.id);
+
+    expect(ids([FAL, ELEVENLABS, VOIX])).toEqual(["elevenlabs", "voix"]);
+    expect(ids([FAL, noKey, VOIX])).toEqual(["voix"]);
+    expect(ids([FAL, ELEVENLABS, stopped, unchecked])).toEqual(["elevenlabs"]);
+    expect(ids([FAL, ELEVENLABS, VOIX], true)).toEqual(["elevenlabs"]);
+    // fal.ai speaks nothing.
+    expect(ids([FAL])).toEqual([]);
   });
 });
 

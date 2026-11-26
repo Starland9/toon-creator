@@ -68,10 +68,13 @@ export function VoiceDesignDialog({
           <DialogTitle>{t("series.voiceDesign.title")}</DialogTitle>
           <DialogDescription>{t("series.voiceDesign.description")}</DialogDescription>
         </DialogHeader>
-        <VoiceServiceGate>
+        <VoiceServiceGate local>
           {(provider) => (
             <DesignFlow
+              // Another service starts the form again: its price, its samples, its rules.
+              key={provider.id}
               provider={provider.id}
+              local={!provider.needsKey}
               series={series}
               character={character}
               onDone={() => onOpenChange(false)}
@@ -91,11 +94,14 @@ interface Proposal {
 
 function DesignFlow({
   provider,
+  local,
   series,
   character,
   onDone,
 }: {
   provider: string;
+  /** The service runs on this machine: nothing is billed and no voice slot is taken. */
+  local: boolean;
   series: Series;
   character: Character;
   onDone: () => void;
@@ -195,10 +201,14 @@ function DesignFlow({
             <div className="flex flex-col gap-0.5">
               <p className="text-sm font-medium">
                 {costKnown
-                  ? t("series.voiceDesign.cost", { cost: formatUsd(estimate.data ?? 0) })
+                  ? estimate.data === 0
+                    ? t("series.voiceDesign.costFree")
+                    : t("series.voiceDesign.cost", { cost: formatUsd(estimate.data ?? 0) })
                   : t("series.voiceDesign.costPending")}
               </p>
-              <p className="text-xs text-muted-foreground">{t("series.voiceDesign.costNote")}</p>
+              <p className="text-xs text-muted-foreground">
+                {t(local ? "series.voiceDesign.costNoteLocal" : "series.voiceDesign.costNote")}
+              </p>
             </div>
           ) : null}
           <Button
@@ -222,6 +232,7 @@ function DesignFlow({
           // New samples start the choice again.
           key={proposal.previews.previews.map((preview) => preview.generatedVoiceId).join(",")}
           provider={provider}
+          local={local}
           series={series}
           character={character}
           proposal={proposal}
@@ -237,6 +248,7 @@ function DesignFlow({
 /** The samples to listen to, the choice of one, its name and « Garder cette voix ». */
 function Samples({
   provider,
+  local,
   series,
   character,
   proposal,
@@ -245,6 +257,7 @@ function Samples({
   maxName,
 }: {
   provider: string;
+  local: boolean;
   series: Series;
   character: Character;
   proposal: Proposal;
@@ -255,7 +268,12 @@ function Samples({
   const { t } = useTranslation();
   const formatUsd = useFormatUsd();
   const groupName = useId();
-  const [chosen, setChosen] = useState<string | null>(null);
+  // A single proposal (the local service describes one voice) is the one to keep.
+  const [chosen, setChosen] = useState<string | null>(
+    proposal.previews.previews.length === 1
+      ? (proposal.previews.previews[0]?.generatedVoiceId ?? null)
+      : null,
+  );
   const [voiceName, setVoiceName] = useState(character.name);
 
   const save = useSeriesMutation((input: { generatedVoiceId: string; name: string }) =>
@@ -282,9 +300,13 @@ function Samples({
         <h3 className="text-base font-semibold tracking-tight">
           {t("series.voiceDesign.resultsTitle")}
         </h3>
-        <p className="text-sm text-muted-foreground">{t("series.voiceDesign.resultsHint")}</p>
+        <p className="text-sm text-muted-foreground">
+          {t(local ? "series.voiceDesign.resultsHintLocal" : "series.voiceDesign.resultsHint")}
+        </p>
         <p className="text-xs text-muted-foreground">
-          {t("series.voiceDesign.paid", { cost: formatUsd(proposal.previews.costEstimate) })}
+          {proposal.previews.costEstimate === 0
+            ? t("series.voiceDesign.paidFree")
+            : t("series.voiceDesign.paid", { cost: formatUsd(proposal.previews.costEstimate) })}
         </p>
       </div>
 
@@ -305,7 +327,9 @@ function Samples({
       <Field
         label={t("series.voiceDesign.voiceName")}
         htmlFor={nameId}
-        hint={t("series.voiceDesign.voiceNameHint")}
+        hint={t(
+          local ? "series.voiceDesign.voiceNameHintLocal" : "series.voiceDesign.voiceNameHint",
+        )}
       >
         <Input
           id={nameId}
@@ -318,7 +342,9 @@ function Samples({
       </Field>
       <ErrorNotice error={save.error} />
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-xs text-muted-foreground">{t("series.voiceDesign.keepNote")}</p>
+        <p className="text-xs text-muted-foreground">
+          {t(local ? "series.voiceDesign.keepNoteLocal" : "series.voiceDesign.keepNote")}
+        </p>
         <Button type="submit" className="ml-auto" disabled={!canKeep}>
           {save.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
           {t("series.voiceDesign.keep")}

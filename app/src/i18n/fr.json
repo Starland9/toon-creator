@@ -49,6 +49,10 @@
     "estimated": "Coût estimé",
     "actual": "Coût réel"
   },
+  "license": {
+    "nonCommercial": "Usage non commercial",
+    "nonCommercialTitle": "Licence {{license}} : l'usage commercial est interdit (une chaîne monétisée compte comme un usage commercial)."
+  },
   "budget": {
     "meterLabel": "Dépenses et plafond de l'épisode",
     "spent": "Dépensé",
@@ -213,6 +217,18 @@
         "title": "Supprimer la clé de {{provider}} ?",
         "body": "La clé sera effacée du trousseau du système. Les modèles de ce service ne seront plus proposés tant que vous ne l'aurez pas reconnecté.",
         "confirm": "Supprimer la clé"
+      },
+      "local": {
+        "free": "Gratuit, sur ce PC : aucune clé, rien n'est envoyé dans le nuage.",
+        "addressLabel": "Adresse du service",
+        "addressHint": "Par défaut : {{address}}. Changez-la si le service tourne sur une autre machine.",
+        "saveAddress": "Enregistrer l'adresse",
+        "resetAddress": "Adresse par défaut",
+        "message": {
+          "Unknown": "Pas encore vérifié : cliquez sur Vérifier.",
+          "Unreachable": "Le service ne répond pas. Lancez « voix api on » dans un terminal, puis cliquez sur Vérifier."
+        },
+        "lastError": "Détail : {{error}}"
       }
     },
     "models": {
@@ -277,7 +293,8 @@
       "perImage": "{{price}}/image",
       "perThousandChars": "{{price}} / 1000 car.",
       "perMillionTokens": "{{input}} / {{output}} par M tokens",
-      "perRequest": "{{price}}/req"
+      "perRequest": "{{price}}/req",
+      "free": "gratuit"
     }
   },
   "series": {
@@ -404,6 +421,8 @@
     },
     "voiceService": {
       "none": "Connectez un service de voix (ElevenLabs) dans les Réglages pour créer ou cloner une voix.",
+      "noneLocal": "Connectez un service de voix (ElevenLabs, ou le service local « voix ») dans les Réglages pour créer une voix.",
+      "choose": "Service de voix",
       "openSettings": "Ouvrir les Réglages"
     },
     "voiceDesign": {
@@ -417,20 +436,26 @@
       "sampleHint": "De {{min}} à {{max}} caractères, ou laissez vide pour laisser le service écrire le texte.",
       "sampleInvalid": "Le texte doit faire entre {{min}} et {{max}} caractères, ou rester vide.",
       "cost": "Coût estimé : ≈ {{cost}}",
+      "costFree": "Coût estimé : gratuit",
       "costNote": "Facturé par le service à chaque génération d'échantillons.",
+      "costNoteLocal": "Calculé sur ce PC par le modèle Ming : rien n'est facturé.",
       "costPending": "Calcul du coût…",
       "generate": "Générer des échantillons",
       "generateAgain": "Générer d'autres échantillons",
       "resultsTitle": "Échantillons à écouter",
       "resultsHint": "Écoutez les échantillons, choisissez-en un et donnez un nom à la voix.",
+      "resultsHintLocal": "Écoutez l'échantillon : la même description peut sonner un peu différemment d'une réplique à l'autre. Donnez un nom à la voix pour la garder.",
       "sample": "Échantillon {{n}}",
       "playSample": "Écouter l'échantillon {{n}}",
       "duration": "{{duration}} s",
       "paid": "Coût de la génération : ≈ {{cost}}",
+      "paidFree": "Échantillons générés gratuitement sur ce PC.",
       "voiceName": "Nom de la voix",
       "voiceNameHint": "Le nom sous lequel la voix est gardée chez le service.",
+      "voiceNameHintLocal": "Le nom sous lequel la voix apparaît dans l'application.",
       "keep": "Garder cette voix",
-      "keepNote": "Garder une voix prend une place de voix sur votre compte du service."
+      "keepNote": "Garder une voix prend une place de voix sur votre compte du service.",
+      "keepNoteLocal": "Aucune place de voix n'est prise : la voix est décrite par ce texte, et le modèle Ming la dit à chaque réplique."
     },
     "voiceClone": {
       "title": "Cloner une voix",
@@ -520,7 +545,9 @@
       "picker": {
         "title": "Choisir une voix",
         "description": "Les voix du service de voix. L'échantillon du service est gratuit ; une phrase d'essai est facturée par le service, son coût est affiché avant.",
-        "noService": "Connectez un service de voix (ElevenLabs) dans les Réglages pour parcourir les voix.",
+        "descriptionLocal": "Les voix du service local « voix » : gratuites, sur ce PC. Les voix Voxtral sont réservées à un usage non commercial.",
+        "service": "Service de voix",
+        "noService": "Connectez un service de voix (ElevenLabs, ou le service local « voix ») dans les Réglages pour parcourir les voix.",
         "openSettings": "Ouvrir les Réglages",
         "search": "Rechercher une voix",
         "searchPlaceholder": "Nom, accent, style…",
@@ -1094,7 +1121,17 @@
         "copied": "Légende et hashtags copiés.",
         "openFailed": "Impossible d'ouvrir le dossier avec le gestionnaire de fichiers.",
         "alreadyExported": "Cet épisode a déjà été exporté. Vous pouvez l'exporter à nouveau après l'avoir modifié.",
-        "aiLabel": "Active l'étiquette « Contenu généré par IA » dans TikTok."
+        "aiLabel": "Active l'étiquette « Contenu généré par IA » dans TikTok.",
+        "noncommercial": {
+          "title": "Voix sous licence non commerciale",
+          "intro": "Cet épisode utilise des voix produites par un modèle dont la licence interdit l'usage commercial :",
+          "license": "Licence : {{license}}",
+          "shots": "Utilisé dans : {{shots}}",
+          "shot": "plan {{number}}",
+          "warning": "Une chaîne TikTok monétisée compte comme un usage commercial : ne publiez pas cette vidéo avec ces voix.",
+          "replace": "Pour exporter sans cette restriction, remplacez ces voix (par exemple par une voix Ming ou ElevenLabs), puis exportez à nouveau.",
+          "confirm": "Exporter quand même"
+        }
       },
       "violations": {
         "inS": {
@@ -1425,7 +1462,8 @@
     "setInUse": "Le décor « {{name}} » est utilisé par des épisodes qui ne sont pas encore exportés : choisissez-en un autre pour leurs plans d'abord.",
     "brandingAudioInUse": "Ce fichier est utilisé par le générique ou le carton de fin : détachez-le d'abord de leur extrait.",
     "noVoiceLibrary": "Ce service n'a pas de bibliothèque de voix.",
-    "noVoiceModel": "Le catalogue n'a aucun modèle de voix pour ce service.",
+    "noVoiceModel": "Le catalogue n'a aucun modèle de voix pour le service {{provider}}.",
+    "noVoiceModel_bound": "Le catalogue n'a plus le modèle de voix {{model}} du service {{provider}}, auquel la voix de ce personnage est liée : choisissez une autre voix.",
     "providerUnknown": "Ce service n'est pas pris en charge.",
     "storyboard": {
       "voiceMissing": "Aucune voix n'est choisie pour : {{characters}}. Choisissez-en une dans la série avant de générer les voix.",
@@ -1459,7 +1497,8 @@
     },
     "modelUnknown": "Ce modèle n'est pas dans le catalogue ({{provider}} / {{model}}).",
     "noModel": "Le catalogue n'a aucun modèle pour cette étape ({{capability}}).",
-    "voiceModelMismatch": "Le modèle de voix {{model}} ne peut pas parler avec une voix de {{provider}}.",
+    "voiceModelMismatch": "Le modèle de voix {{model}} ne peut pas dire une voix de {{provider}}.",
+    "voiceModelMismatch_bound": "Le modèle de voix {{model}} ne peut pas dire cette voix de {{provider}} : elle est liée au modèle {{voiceModel}}. Gardez ce modèle, ou choisissez une autre voix.",
     "capabilityMismatch": "Ce modèle ne sait pas faire cette étape.",
     "referenceImageUnreadable": "Une image de référence est illisible ({{reason}}). Importez-la de nouveau dans la série.",
     "noVoiceDesigner": "Ce service ne sait pas créer de voix à partir d'une description.",

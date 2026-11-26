@@ -9,8 +9,10 @@ import {
   type VoiceAssignment,
   type VoiceInfo,
 } from "@/bindings";
+import { NonCommercialBadge } from "@/components/NonCommercialBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { queryKeys, useCommandQuery } from "@/lib/ipc";
 import { ErrorNotice } from "./ErrorNotice";
 import { useSeriesMutation } from "./hooks";
 import { ImageGrid } from "./ImageGrid";
@@ -19,6 +21,7 @@ import { VoiceCloneDialog } from "./VoiceCloneDialog";
 import { VoiceCreationSlot } from "./VoiceCreationSlot";
 import { VoiceDesignDialog } from "./VoiceDesignDialog";
 import { VoicePicker } from "./VoicePicker";
+import { voiceNonCommercialLicense } from "./voiceLicense";
 import { type FullVoiceSettings, fullVoiceSettings, VOICE_SETTING_BOUNDS } from "./voiceSettings";
 
 /** The limits of the engine (data-model.md `Character`): counters and the import button follow them. */
@@ -134,6 +137,13 @@ function VoiceSection({ series, character }: { series: Series; character: Charac
   const update = useSeriesMutation((patch: CharacterPatch) =>
     commands.characterUpdate(series.id, character.id, patch),
   );
+  // The licence of the model that says the voice (FR-041): only asked when there is a voice.
+  const models = useCommandQuery(queryKeys.catalog("Voice"), () => commands.catalogList("Voice"), {
+    enabled: voice !== null,
+  });
+  const license = voice
+    ? voiceNonCommercialLicense(models.data ?? [], voice.provider, voice)
+    : null;
 
   function assign(chosen: VoiceInfo, provider: string) {
     const assignment: VoiceAssignment = {
@@ -154,6 +164,7 @@ function VoiceSection({ series, character }: { series: Series; character: Charac
           <div className="flex items-center gap-2">
             <span className="font-medium">{voice.voiceName}</span>
             <Badge variant="outline">{t(`series.voice.origin.${voice.origin.kind}`)}</Badge>
+            {license ? <NonCommercialBadge license={license} /> : null}
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">{t("series.voice.noneYet")}</p>

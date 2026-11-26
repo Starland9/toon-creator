@@ -61,6 +61,23 @@ const MONEY_ERRORS: ReadonlySet<string> = new Set([
   "errors.storyboard.costNotConfirmed",
 ]);
 
+/**
+ * The errors whose message has a variant for when the error carries one more detail: i18next
+ * context, so that `<key>_bound` is used when the param is there and `<key>` when it is not
+ * (a voice bound to a model: `errors.voiceModelMismatch` says which one).
+ */
+const MESSAGE_VARIANTS: Readonly<Record<string, { param: string; context: string }>> = {
+  "errors.voiceModelMismatch": { param: "voiceModel", context: "bound" },
+  "errors.noVoiceModel": { param: "model", context: "bound" },
+};
+
+/** The context of the message of `error` (`{}` when it has no variant to use). */
+function variantOf(error: AppError): { context?: string } {
+  const variant = MESSAGE_VARIANTS[error.i18nKey];
+  const detail = variant ? error.params[variant.param] : undefined;
+  return variant && typeof detail === "string" && detail !== "" ? { context: variant.context } : {};
+}
+
 /** A list of names or numbers (`characters`): a message can show it, joined. */
 function isScalarList(value: unknown): value is Array<string | number> {
   return (
@@ -104,6 +121,7 @@ export function errorMessage(t: TFunction, error: unknown): string {
   const appError = toAppError(error);
   const options = {
     ...interpolationParams(appError),
+    ...variantOf(appError),
     interpolation: { escapeValue: false, missingInterpolationHandler: () => "" },
   };
   const message = t(appError.i18nKey, { ...options, defaultValue: t(INTERNAL_ERROR_KEY) });

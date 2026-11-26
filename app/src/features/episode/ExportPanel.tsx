@@ -2,7 +2,7 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { Check, Clipboard, FolderOpen, Loader2, PackageCheck, TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { commands, type Episode } from "@/bindings";
+import { commands, type Episode, type NonCommercialUse } from "@/bindings";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Field, Section } from "@/features/series/parts";
@@ -14,6 +14,7 @@ import { EditError } from "./EditError";
 import { keyframeOf, shotNumber, shotsOf } from "./edit";
 import { useEditUpdate, useWorkspacePath } from "./editHooks";
 import { useEditStore } from "./editStore";
+import { NoncommercialExportDialog, noncommercialUsesOf } from "./NoncommercialExportDialog";
 import { RenderFailure, RenderProgress } from "./RenderStatus";
 
 /** The longest cover title the engine accepts, in characters (it checks it too). */
@@ -29,6 +30,10 @@ interface ExportPanelProps {
  * title, drawn for free so that it can be judged before exporting), then the export itself, which
  * makes the 1080 x 1920 video, the cover and the text of the publication in a new folder. It costs
  * nothing, so an edited episode is exported again as often as needed.
+ *
+ * An episode that uses the output of a model whose licence forbids commercial use (Voxtral) is not
+ * exported before the user confirmed (FR-041): the engine says which models and which shots, the
+ * dialog asks, and only a confirmation sends the export with `acknowledgeNoncommercial`.
  */
 export function ExportPanel({ seriesId, episode }: ExportPanelProps) {
   const { t } = useTranslation();
@@ -38,6 +43,8 @@ export function ExportPanel({ seriesId, episode }: ExportPanelProps) {
   const [title, setTitle] = useState(saved.title ?? "");
   const [copied, setCopied] = useState(false);
   const [openFailed, setOpenFailed] = useState(false);
+  /** The models the user is asked to confirm, `null` while nothing is asked. */
+  const [asking, setAsking] = useState<NonCommercialUse[] | null>(null);
   const workspace = useWorkspacePath();
 
   const shots = shotsOf(episode).filter((shot) => keyframeOf(shot));
@@ -58,9 +65,24 @@ export function ExportPanel({ seriesId, episode }: ExportPanelProps) {
   const started = useEditStore((state) => state.exports[episode.id]);
   const remember = useEditStore((state) => state.rememberExport);
   const render = useRenderStore((state) => (started ? state.renders[started.renderId] : undefined));
-  const start = useCommandMutation(() => commands.exportRender(seriesId, episode.id), {
-    onSuccess: (renderId) => remember(episode.id, renderId),
-  });
+  // What the engine says about the licences of the models the episode uses, asked before every
+  // export: free, and read from the takes as they are now.
+  const licenses = useCommandMutation(() =>
+    commands.episodeNoncommercialModels(seriesId, episode.id),
+  );
+  const start = useCommandMutation(
+    (acknowledgeNoncommercial: boolean) =>
+      commands.exportRender(seriesId, episode.id, acknowledgeNoncommercial),
+    {
+      onSuccess: (renderId) => remember(episode.id, renderId),
+      // The list was empty a moment ago but the engine knows better (a voice changed since): the
+      // refusal is the same question, not an error.
+      onError: (error) => {
+        const uses = noncommercialUsesOf(error);
+        if (uses.length > 0) setAsking(uses);
+      },
+    },
+  );
   const cancel = useCommandMutation((renderId: string) => commands.renderCancel(renderId));
 
   // Between the answer of `export_render` and its first `render://progress` there is no state
@@ -81,9 +103,23 @@ export function ExportPanel({ seriesId, episode }: ExportPanelProps) {
         return; // the error is shown under the button
       }
     }
-    start.mutate();
+    let uses: NonCommercialUse[];
+    try {
+      uses = await licenses.mutateAsync();
+    } catch {
+      return; // the error is shown under the button
+    }
+    if (uses.length > 0) setAsking(uses);
+    else start.mutate(false);
   }
 
+  function confirmNoncommercial() {
+    setAsking(null);
+    start.mutate(true);
+  }
+
+  // A refusal that lists the models is the question of the dialog, not an error.
+  const startError = noncommercialUsesOf(start.error).length > 0 ? null : start.error;
   const caption = captionOf(episode);
   async function copyCaption() {
     try {
@@ -171,9 +207,9 @@ export function ExportPanel({ seriesId, episode }: ExportPanelProps) {
                 <Button
                   type="button"
                   onClick={() => void exportNow()}
-                  disabled={shots.length === 0}
+                  disabled={shots.length === 0 || licenses.isPending}
                 >
-                  {start.isPending ? (
+                  {start.isPending || licenses.isPending ? (
                     <Loader2 className="animate-spin" aria-hidden="true" />
                   ) : (
                     <PackageCheck aria-hidden="true" />
@@ -186,7 +222,7 @@ export function ExportPanel({ seriesId, episode }: ExportPanelProps) {
               </div>
             )}
             <RenderFailure render={render} />
-            <EditError error={start.error ?? saveCover.error ?? cancel.error} />
+            <EditError error={startError ?? licenses.error ?? saveCover.error ?? cancel.error} />
           </div>
 
           {result ? (
@@ -259,6 +295,12 @@ export function ExportPanel({ seriesId, episode }: ExportPanelProps) {
           </p>
         </div>
       </div>
+
+      <NoncommercialExportDialog
+        uses={asking}
+        onConfirm={confirmNoncommercial}
+        onCancel={() => setAsking(null)}
+      />
     </Section>
   );
 }

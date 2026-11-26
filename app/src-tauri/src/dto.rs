@@ -698,6 +698,62 @@ impl From<tc_engine::pipeline::StoryboardValidation> for StoryboardValidationDto
     }
 }
 
+// ------------------------------------------------------------------------------------- export
+
+/// A model with a non-commercial licence whose output an episode uses, and the shots that use it
+/// (`episode_noncommercial_models`, FR-041). In TypeScript it is `NonCommercialUse`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename = "NonCommercialUse", rename_all = "camelCase")]
+pub struct NonCommercialUseDto {
+    /// `provider/modelId` (`voix/voxtral`).
+    pub model: String,
+    /// The name of the model shown in the choices.
+    pub display_name: String,
+    /// The name of its licence (`CC BY-NC 4.0`).
+    pub license: String,
+    /// What the model does (`Voice` for the voices).
+    pub capability: Capability,
+    /// The shots whose active take comes from this model, in script order.
+    pub shots: Vec<NonCommercialShotDto>,
+}
+
+/// A shot that uses a model with a non-commercial licence. In TypeScript it is
+/// `NonCommercialShot`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename = "NonCommercialShot", rename_all = "camelCase")]
+pub struct NonCommercialShotDto {
+    /// The shot.
+    pub shot_id: ShotId,
+    /// Its position in the script, from 0: the screens say « plan 1 » for `0`.
+    pub index: u32,
+}
+
+impl From<tc_engine::NonCommercialUse> for NonCommercialUseDto {
+    fn from(used: tc_engine::NonCommercialUse) -> Self {
+        let tc_engine::NonCommercialUse {
+            model,
+            display_name,
+            license,
+            capability,
+            shots,
+        } = used;
+        Self {
+            model,
+            display_name,
+            license,
+            capability,
+            shots: shots.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+impl From<tc_engine::NonCommercialShot> for NonCommercialShotDto {
+    fn from(shot: tc_engine::NonCommercialShot) -> Self {
+        let tc_engine::NonCommercialShot { shot_id, index } = shot;
+        Self { shot_id, index }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::{Value, json};
@@ -894,6 +950,42 @@ mod tests {
         assert_eq!(json, wire(&engine));
         assert_eq!(json["lastVerifiedAt"], Value::Null);
         assert!(json.get("account").is_none(), "{json}");
+    }
+
+    // ------------------------------------------------------------------ non-commercial models
+
+    #[test]
+    fn non_commercial_dto_is_the_engine_one_on_the_wire() {
+        let engine = vec![
+            tc_engine::NonCommercialUse {
+                model: "voix/voxtral".to_owned(),
+                display_name: "Voxtral local".to_owned(),
+                license: "CC BY-NC 4.0".to_owned(),
+                capability: Capability::Voice,
+                shots: vec![
+                    tc_engine::NonCommercialShot {
+                        shot_id: ShotId::new(),
+                        index: 0,
+                    },
+                    tc_engine::NonCommercialShot {
+                        shot_id: ShotId::new(),
+                        index: 4,
+                    },
+                ],
+            },
+            tc_engine::NonCommercialUse {
+                model: "fal/some-video".to_owned(),
+                display_name: "Some video".to_owned(),
+                license: "research only".to_owned(),
+                capability: Capability::Video,
+                shots: Vec::new(),
+            },
+        ];
+
+        let mirrored: Vec<NonCommercialUseDto> = engine.iter().cloned().map(Into::into).collect();
+
+        assert_eq!(wire(&mirrored), wire(&engine));
+        assert_eq!(wire(&mirrored)[0]["shots"][1]["index"], 4);
     }
 
     // ----------------------------------------------------------------------------------- episodes

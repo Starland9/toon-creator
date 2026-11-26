@@ -372,8 +372,19 @@ export const commands = {
 	 *  Starts the export in the background and returns the id of the render: the final 1080x1920
 	 *  video, the cover and the publication text, in a new folder `exports/<date>-<time>/`. Free:
 	 *  exporting again after an edit costs nothing.
+	 * 
+	 *  An episode that uses the output of a model whose licence forbids commercial use is **refused**
+	 *  (`Validation`, `errors.noncommercialExport`) unless `acknowledge_noncommercial` is `true`: the
+	 *  screen asks [`episode_noncommercial_models`], shows what it answers, and only sends `true`
+	 *  once the user confirmed (FR-041).
 	 */
-	exportRender: (seriesId: SeriesId, episodeId: EpisodeId, options?: InvokeOptions) => __TAURI_INVOKE<RenderId>("export_render", { seriesId, episodeId }, options),
+	exportRender: (seriesId: SeriesId, episodeId: EpisodeId, acknowledgeNoncommercial: boolean, options?: InvokeOptions) => __TAURI_INVOKE<RenderId>("export_render", { seriesId, episodeId, acknowledgeNoncommercial }, options),
+	/**
+	 *  The models with a non-commercial licence whose output the active takes of the episode use,
+	 *  with the shots that use them: what the screen shows before the user confirms an export
+	 *  (FR-041). Empty when there is none. Free; works at every stage.
+	 */
+	episodeNoncommercialModels: (seriesId: SeriesId, episodeId: EpisodeId, options?: InvokeOptions) => __TAURI_INVOKE<NonCommercialUse[]>("episode_noncommercial_models", { seriesId, episodeId }, options),
 	/**
 	 *  Draws the cover as it would be exported, for the chosen shot (default: the cover shot of the
 	 *  episode) and title (default: the cover title, else the title of the episode). Free; the
@@ -1396,6 +1407,34 @@ export type MusicTrack = {
 	ducking?: boolean,
 	/**  Where in the audio the music starts, in seconds (default 0). */
 	startOffsetS?: number,
+};
+
+/**
+ *  A shot that uses a model with a non-commercial licence. In TypeScript it is
+ *  `NonCommercialShot`.
+ */
+export type NonCommercialShot = {
+	/**  The shot. */
+	shotId: ShotId,
+	/**  Its position in the script, from 0: the screens say « plan 1 » for `0`. */
+	index: number,
+};
+
+/**
+ *  A model with a non-commercial licence whose output an episode uses, and the shots that use it
+ *  (`episode_noncommercial_models`, FR-041). In TypeScript it is `NonCommercialUse`.
+ */
+export type NonCommercialUse = {
+	/**  `provider/modelId` (`voix/voxtral`). */
+	model: string,
+	/**  The name of the model shown in the choices. */
+	displayName: string,
+	/**  The name of its licence (`CC BY-NC 4.0`). */
+	license: string,
+	/**  What the model does (`Voice` for the voices). */
+	capability: Capability,
+	/**  The shots whose active take comes from this model, in script order. */
+	shots: NonCommercialShot[],
 };
 
 /**

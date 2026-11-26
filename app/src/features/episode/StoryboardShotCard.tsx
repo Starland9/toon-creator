@@ -213,6 +213,7 @@ export function StoryboardShotCard({
           number={number}
           kind={regenerating}
           voiceProvider={speaker?.voice?.provider}
+          voiceModel={speaker?.voice?.model}
         />
       ) : null}
       {browsing ? (

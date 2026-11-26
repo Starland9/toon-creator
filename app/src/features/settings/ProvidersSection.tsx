@@ -3,6 +3,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
 import { errorMessage, queryKeys, useCommandQuery } from "@/lib/ipc";
+import { LocalServiceCard } from "./LocalServiceCard";
 import { ProviderCard } from "./ProviderCard";
 
 /** The AI services: one card each, to connect them with the user's own keys (US1, FR-001). */
@@ -33,9 +34,14 @@ export function ProvidersSection() {
         <p className="text-sm text-muted-foreground">{t("settings.providers.empty")}</p>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          {providers.data.map((provider) => (
-            <ProviderCard key={provider.id} provider={provider} />
-          ))}
+          {providers.data.map((provider) =>
+            // A service that runs on this machine has an address, not a key.
+            provider.needsKey ? (
+              <ProviderCard key={provider.id} provider={provider} />
+            ) : (
+              <LocalServiceCard key={provider.id} provider={provider} />
+            ),
+          )}
         </div>
       )}
     </section>

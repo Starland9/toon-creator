@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
     providerSetKey: vi.fn(),
     providerVerify: vi.fn(),
     providerDeleteKey: vi.fn(),
+    providerSetBaseUrl: vi.fn(),
     catalogList: vi.fn(),
     catalogWarnings: vi.fn(),
     defaultModelGet: vi.fn(),
@@ -68,6 +69,18 @@ const ELEVENLABS: ProviderInfo = {
   lastVerifiedAt: null,
 };
 
+/** The local voice service: no key, an address, and a status that comes from its own check. */
+const VOIX: ProviderInfo = {
+  id: "voix",
+  displayName: "voix (local)",
+  capabilities: ["Voice"],
+  needsKey: false,
+  hasKey: false,
+  status: "Connected",
+  lastVerifiedAt: "2026-11-26T10:00:00Z",
+  defaultBaseUrl: "http://127.0.0.1:8767",
+};
+
 const SETTINGS: AppSettings = {
   schemaVersion: 1,
   uiLanguage: "fr",
@@ -93,8 +106,9 @@ function model(
   capability: Capability,
   displayName: string,
   pricing: Pricing,
+  license?: ModelSpec["license"],
 ): ModelSpec {
-  return { provider, modelId, capability, displayName, pricing };
+  return { provider, modelId, capability, displayName, pricing, ...(license ? { license } : {}) };
 }
 
 const NANO_PRO = model("fal", "fal-ai/nano-banana-pro/edit", "Image", "Nano Banana Pro Edit", {
@@ -114,7 +128,20 @@ const CLAUDE = model("openrouter", "anthropic/claude-sonnet-5", "Text", "Claude 
   inputUsdMicrosPerMTok: 2_000_000,
   outputUsdMicrosPerMTok: 10_000_000,
 });
-const MODELS = [NANO_PRO, SEEDREAM, KLING, CLAUDE];
+const FREE: Pricing = { kind: "PerThousandChars", usdMicrosPer1kChars: 0 };
+const VOXTRAL = model(
+  "voix",
+  "voxtral",
+  "Voice",
+  "Voxtral local (gratuit, usage non commercial)",
+  FREE,
+  { name: "CC BY-NC 4.0", commercialUse: false },
+);
+const MING = model("voix", "ming", "Voice", "Ming local (gratuit, voix décrite)", FREE, {
+  name: "MIT",
+  commercialUse: true,
+});
+const MODELS = [NANO_PRO, SEEDREAM, KLING, CLAUDE, VOXTRAL, MING];
 
 /** What `providers_list` answers; tests change it to simulate the engine's state. */
 let providers: ProviderInfo[];
@@ -364,6 +391,157 @@ describe("SettingsPage: services", () => {
   });
 });
 
+describe("SettingsPage: the local voice service", () => {
+  beforeEach(() => {
+    providers = [ELEVENLABS, FAL, OPENROUTER, VOIX];
+  });
+
+  it("is a card without a key field: free, on this PC, with its address and its status", async () => {
+    renderSettings();
+
+    const voix = await card("voix (local)");
+    expect(await voix.findByText("Connecté")).toBeInTheDocument();
+    expect(voix.getByText("Voix")).toBeInTheDocument();
+    expect(voix.getByText(/Gratuit, sur ce PC/)).toBeInTheDocument();
+    // No key to type, store or delete.
+    expect(voix.queryByLabelText("Clé API")).not.toBeInTheDocument();
+    expect(voix.queryByText("Aucune clé enregistrée")).not.toBeInTheDocument();
+    expect(voix.queryByRole("button", { name: "Enregistrer et vérifier" })).not.toBeInTheDocument();
+    expect(voix.queryByRole("button", { name: "Supprimer" })).not.toBeInTheDocument();
+    // The address is the default one until the user changes it.
+    const address = voix.getByLabelText("Adresse du service");
+    expect(address).toHaveValue("http://127.0.0.1:8767");
+    expect(voix.getByRole("button", { name: "Vérifier" })).toBeEnabled();
+    // The cards of the other services keep their key field.
+    expect((await card("fal.ai")).getByLabelText("Clé API")).toBeInTheDocument();
+  });
+
+  it("checks the service on demand and says what the check found", async () => {
+    const user = userEvent.setup();
+    mocks.commands.providerVerify.mockResolvedValue({ ...VOIX, status: "Connected" });
+    renderSettings();
+    const voix = await card("voix (local)");
+
+    await user.click(voix.getByRole("button", { name: "Vérifier" }));
+
+    await waitFor(() => expect(mocks.commands.providerVerify).toHaveBeenCalledWith("voix"));
+    expect(mocks.commands.providerSetKey).not.toHaveBeenCalled();
+    expect(mocks.commands.providerSetBaseUrl).not.toHaveBeenCalled();
+  });
+
+  it("saves another address, then checks the service at that address", async () => {
+    const user = userEvent.setup();
+    const calls: string[] = [];
+    mocks.commands.providerSetBaseUrl.mockImplementation(
+      async (_id: string, baseUrl: string | null) => {
+        calls.push("setBaseUrl");
+        providers = [ELEVENLABS, FAL, OPENROUTER, { ...VOIX, baseUrl, status: "Unknown" }];
+        return providers[3];
+      },
+    );
+    mocks.commands.providerVerify.mockImplementation(async () => {
+      calls.push("verify");
+      providers = [ELEVENLABS, FAL, OPENROUTER, { ...VOIX, baseUrl: "http://192.168.1.20:8767" }];
+      return providers[3];
+    });
+    renderSettings();
+    const voix = await card("voix (local)");
+    const address = voix.getByLabelText("Adresse du service");
+    const save = voix.getByRole("button", { name: "Enregistrer l'adresse" });
+    // Nothing to save while the address is the one that applies.
+    expect(save).toBeDisabled();
+
+    await user.clear(address);
+    await user.type(address, "http://192.168.1.20:8767");
+    await user.click(save);
+
+    await waitFor(() =>
+      expect(mocks.commands.providerSetBaseUrl).toHaveBeenCalledWith(
+        "voix",
+        "http://192.168.1.20:8767",
+      ),
+    );
+    await waitFor(() => expect(mocks.commands.providerVerify).toHaveBeenCalledWith("voix"));
+    expect(calls).toEqual(["setBaseUrl", "verify"]);
+    // The key commands are never used for a service without key.
+    expect(mocks.commands.providerSetKey).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(voix.getByLabelText("Adresse du service")).toHaveValue("http://192.168.1.20:8767"),
+    );
+  });
+
+  it("goes back to the default address with null", async () => {
+    const user = userEvent.setup();
+    providers = [ELEVENLABS, FAL, OPENROUTER, { ...VOIX, baseUrl: "http://192.168.1.20:8767" }];
+    mocks.commands.providerSetBaseUrl.mockImplementation(async () => {
+      providers = [ELEVENLABS, FAL, OPENROUTER, VOIX];
+      return VOIX;
+    });
+    mocks.commands.providerVerify.mockResolvedValue(VOIX);
+    renderSettings();
+    const voix = await card("voix (local)");
+    expect(voix.getByLabelText("Adresse du service")).toHaveValue("http://192.168.1.20:8767");
+
+    await user.click(voix.getByRole("button", { name: "Adresse par défaut" }));
+
+    await waitFor(() =>
+      expect(mocks.commands.providerSetBaseUrl).toHaveBeenCalledWith("voix", null),
+    );
+    await waitFor(() => expect(mocks.commands.providerVerify).toHaveBeenCalledWith("voix"));
+    await waitFor(() =>
+      expect(voix.getByLabelText("Adresse du service")).toHaveValue("http://127.0.0.1:8767"),
+    );
+    // Already on the default address: nothing to reset.
+    expect(voix.queryByRole("button", { name: "Adresse par défaut" })).not.toBeInTheDocument();
+  });
+
+  it("tells to run `voix api on` when the service does not answer", async () => {
+    const user = userEvent.setup();
+    providers = [ELEVENLABS, FAL, OPENROUTER, { ...VOIX, status: "Unreachable" }];
+    mocks.commands.providerVerify.mockResolvedValue({
+      ...VOIX,
+      status: "Unreachable",
+      lastError: "connection refused: start the service with `voix api on`",
+    });
+    renderSettings();
+    const voix = await card("voix (local)");
+
+    // As soon as the screen opens, with the hint.
+    expect(await voix.findByText("Injoignable")).toBeInTheDocument();
+    expect(voix.getByText(/Lancez « voix api on » dans un terminal/)).toBeInTheDocument();
+
+    await user.click(voix.getByRole("button", { name: "Vérifier" }));
+
+    // The reason the check gave is shown too (it is the service's own words).
+    expect(await voix.findByText(/connection refused/)).toBeInTheDocument();
+    expect(voix.getByText(/Lancez « voix api on » dans un terminal/)).toBeInTheDocument();
+  });
+
+  it("explains an address the engine refuses", async () => {
+    const user = userEvent.setup();
+    mocks.commands.providerSetBaseUrl.mockRejectedValue(
+      makeError({
+        kind: "Validation",
+        i18nKey: "errors.validation",
+        params: {
+          count: 1,
+          violations: [{ path: "providers.voix.baseUrl", code: "baseUrl.invalid", params: {} }],
+        },
+      }),
+    );
+    renderSettings();
+    const voix = await card("voix (local)");
+    const address = voix.getByLabelText("Adresse du service");
+
+    await user.clear(address);
+    await user.type(address, "pas une adresse");
+    await user.click(voix.getByRole("button", { name: "Enregistrer l'adresse" }));
+
+    expect(await voix.findByRole("alert")).toHaveTextContent("L'adresse n'est pas valide");
+    expect(mocks.commands.providerVerify).not.toHaveBeenCalled();
+  });
+});
+
 describe("SettingsPage: models per step", () => {
   it("lists the models of a step with their indicative price and the current default", async () => {
     const user = userEvent.setup();
@@ -380,6 +558,39 @@ describe("SettingsPage: models per step", () => {
     expect(within(listbox).getByRole("option", { name: /Seedream 5.5 Edit/ })).toBeInTheDocument();
     expect(within(listbox).getByText("$0.15/image")).toBeInTheDocument();
     expect(within(listbox).getByText("$0.03/image")).toBeInTheDocument();
+  });
+
+  it("marks the models with a non-commercial licence and shows a free model as free", async () => {
+    providers = [ELEVENLABS, FAL, OPENROUTER, VOIX];
+    const user = userEvent.setup();
+    renderSettings();
+
+    const select = await screen.findByRole("combobox", { name: "Voix" });
+    await user.click(select);
+
+    const listbox = await screen.findByRole("listbox");
+    const voxtral = within(listbox).getByRole("option", { name: /Voxtral local/ });
+    // The badge says it, and the licence is in its tooltip.
+    const badge = within(voxtral).getByText("Usage non commercial");
+    expect(badge).toHaveAttribute("title", expect.stringContaining("CC BY-NC 4.0"));
+    expect(within(voxtral).getByText("gratuit")).toBeInTheDocument();
+    // A model with a commercial licence carries no badge.
+    const ming = within(listbox).getByRole("option", { name: /Ming local/ });
+    expect(within(ming).queryByText("Usage non commercial")).not.toBeInTheDocument();
+    expect(within(ming).getByText("gratuit")).toBeInTheDocument();
+  });
+
+  it("shows the badge on the model that is the default of the step", async () => {
+    providers = [ELEVENLABS, FAL, OPENROUTER, VOIX];
+    mocks.commands.defaultModelGet.mockImplementation(async (capability: Capability) =>
+      capability === "Voice" ? { provider: "voix", model: "voxtral" } : null,
+    );
+    renderSettings();
+
+    const select = await screen.findByRole("combobox", { name: "Voix" });
+
+    await waitFor(() => expect(select).toHaveTextContent("Voxtral local"));
+    expect(select).toHaveTextContent("Usage non commercial");
   });
 
   it("saves the model chosen as the default of the step", async () => {
@@ -663,6 +874,27 @@ describe("formatPricing", () => {
         english,
       ).label,
     ).toBe("$0.70 / $2.10 per M tokens");
+  });
+
+  it("says « gratuit » for a model that costs nothing, in each language", () => {
+    const english = i18n.getFixedT("en");
+
+    for (const pricing of [
+      { kind: "PerThousandChars", usdMicrosPer1kChars: 0 },
+      { kind: "PerImage", usdMicrosPerImage: 0 },
+      { kind: "PerSecond", usdMicrosPerSecond: 0 },
+      { kind: "PerSecond", byResolution: { "720p": 0 } },
+      { kind: "PerRequest", usdMicros: 0 },
+      { kind: "PerMinute", usdMicrosPerMinute: 0 },
+      { kind: "PerMillionTokens", inputUsdMicrosPerMTok: 0, outputUsdMicrosPerMTok: 0 },
+    ] satisfies Pricing[]) {
+      expect(price(pricing)).toBe("gratuit");
+      expect(formatPricing(pricing, english).label).toBe("free");
+    }
+    // A model with one free side only is not free.
+    expect(
+      price({ kind: "PerMillionTokens", inputUsdMicrosPerMTok: 0, outputUsdMicrosPerMTok: 1 }),
+    ).not.toBe("gratuit");
   });
 
   it("has no price for a model billed with nothing", () => {

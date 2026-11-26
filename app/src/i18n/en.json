@@ -49,6 +49,10 @@
     "estimated": "Estimated cost",
     "actual": "Actual cost"
   },
+  "license": {
+    "nonCommercial": "Non-commercial use",
+    "nonCommercialTitle": "Licence {{license}}: commercial use is not allowed (a monetised channel counts as commercial use)."
+  },
   "budget": {
     "meterLabel": "Episode spending and cap",
     "spent": "Spent",
@@ -213,6 +217,18 @@
         "title": "Delete the {{provider}} key?",
         "body": "The key will be erased from the system keychain. This service's models will not be offered until you connect it again.",
         "confirm": "Delete key"
+      },
+      "local": {
+        "free": "Free, on this PC: no key, nothing is sent to the cloud.",
+        "addressLabel": "Service address",
+        "addressHint": "Default: {{address}}. Change it if the service runs on another machine.",
+        "saveAddress": "Save the address",
+        "resetAddress": "Default address",
+        "message": {
+          "Unknown": "Not checked yet: click Verify.",
+          "Unreachable": "The service does not answer. Run “voix api on” in a terminal, then click Verify."
+        },
+        "lastError": "Detail: {{error}}"
       }
     },
     "models": {
@@ -277,7 +293,8 @@
       "perImage": "{{price}}/image",
       "perThousandChars": "{{price}} / 1,000 chars",
       "perMillionTokens": "{{input}} / {{output}} per M tokens",
-      "perRequest": "{{price}}/req"
+      "perRequest": "{{price}}/req",
+      "free": "free"
     }
   },
   "series": {
@@ -404,6 +421,8 @@
     },
     "voiceService": {
       "none": "Connect a voice service (ElevenLabs) in the Settings to create or clone a voice.",
+      "noneLocal": "Connect a voice service (ElevenLabs, or the local “voix” service) in the Settings to create a voice.",
+      "choose": "Voice service",
       "openSettings": "Open the Settings"
     },
     "voiceDesign": {
@@ -417,20 +436,26 @@
       "sampleHint": "{{min}} to {{max}} characters, or leave it empty to let the service write the text.",
       "sampleInvalid": "The text must be between {{min}} and {{max}} characters long, or be left empty.",
       "cost": "Estimated cost: ≈ {{cost}}",
+      "costFree": "Estimated cost: free",
       "costNote": "Billed by the service each time samples are generated.",
+      "costNoteLocal": "Worked out on this PC by the Ming model: nothing is billed.",
       "costPending": "Working out the cost…",
       "generate": "Generate samples",
       "generateAgain": "Generate other samples",
       "resultsTitle": "Samples to listen to",
       "resultsHint": "Listen to the samples, choose one and give the voice a name.",
+      "resultsHintLocal": "Listen to the sample: the same description may sound slightly different from one line to the next. Give the voice a name to keep it.",
       "sample": "Sample {{n}}",
       "playSample": "Play sample {{n}}",
       "duration": "{{duration}} s",
       "paid": "Cost of the generation: ≈ {{cost}}",
+      "paidFree": "Samples generated for free on this PC.",
       "voiceName": "Name of the voice",
       "voiceNameHint": "The name the voice is kept under at the service.",
+      "voiceNameHintLocal": "The name the voice appears under in the application.",
       "keep": "Keep this voice",
-      "keepNote": "Keeping a voice takes a voice slot in your account at the service."
+      "keepNote": "Keeping a voice takes a voice slot in your account at the service.",
+      "keepNoteLocal": "No voice slot is taken: the voice is described by this text, and the Ming model says every line with it."
     },
     "voiceClone": {
       "title": "Clone a voice",
@@ -520,7 +545,9 @@
       "picker": {
         "title": "Choose a voice",
         "description": "The voices of the voice service. The sample from the service is free; a test sentence is billed by the service, and its cost is shown first.",
-        "noService": "Connect a voice service (ElevenLabs) in the Settings to browse the voices.",
+        "descriptionLocal": "The voices of the local “voix” service: free, on this PC. Voxtral voices are for non-commercial use only.",
+        "service": "Voice service",
+        "noService": "Connect a voice service (ElevenLabs, or the local “voix” service) in the Settings to browse the voices.",
         "openSettings": "Open the Settings",
         "search": "Search for a voice",
         "searchPlaceholder": "Name, accent, style…",
@@ -1094,7 +1121,17 @@
         "copied": "Caption and hashtags copied.",
         "openFailed": "The folder could not be opened with the file manager.",
         "alreadyExported": "This episode has already been exported. You can export it again after editing it.",
-        "aiLabel": "Turn on the “AI-generated content” label in TikTok."
+        "aiLabel": "Turn on the “AI-generated content” label in TikTok.",
+        "noncommercial": {
+          "title": "Voices under a non-commercial licence",
+          "intro": "This episode uses voices made by a model whose licence forbids commercial use:",
+          "license": "Licence: {{license}}",
+          "shots": "Used in: {{shots}}",
+          "shot": "shot {{number}}",
+          "warning": "A monetised TikTok channel counts as commercial use: do not publish this video with these voices.",
+          "replace": "To export without this restriction, replace these voices (for example with a Ming or an ElevenLabs voice), then export again.",
+          "confirm": "Export anyway"
+        }
       },
       "violations": {
         "inS": {
@@ -1425,7 +1462,8 @@
     "setInUse": "The set “{{name}}” is used by episodes that are not exported yet: pick another set for their shots first.",
     "brandingAudioInUse": "This file is used by the jingle or the end card: detach it from their excerpt first.",
     "noVoiceLibrary": "This service has no voice library.",
-    "noVoiceModel": "The catalog has no voice model for this service.",
+    "noVoiceModel": "The catalog has no voice model for the {{provider}} service.",
+    "noVoiceModel_bound": "The catalog no longer has the voice model {{model}} of the {{provider}} service, which the voice of this character is bound to: choose another voice.",
     "providerUnknown": "This service is not supported.",
     "storyboard": {
       "voiceMissing": "No voice is chosen for: {{characters}}. Choose one in the series before the voices are generated.",
@@ -1459,7 +1497,8 @@
     },
     "modelUnknown": "This model is not in the catalog ({{provider}} / {{model}}).",
     "noModel": "The catalog has no model for this step ({{capability}}).",
-    "voiceModelMismatch": "The voice model {{model}} cannot speak with a voice of {{provider}}.",
+    "voiceModelMismatch": "The voice model {{model}} cannot say a voice of {{provider}}.",
+    "voiceModelMismatch_bound": "The voice model {{model}} cannot say this voice of {{provider}}: it is bound to the model {{voiceModel}}. Keep that model, or choose another voice.",
     "capabilityMismatch": "This model cannot do this step.",
     "referenceImageUnreadable": "A reference image cannot be read ({{reason}}). Import it again in the series.",
     "noVoiceDesigner": "This service cannot create voices from a description.",

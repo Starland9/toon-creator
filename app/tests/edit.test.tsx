@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Episode, Series, Shot, Take, TakeKind, Timeline } from "@/bindings";
+import type { Episode, NonCommercialUse, Series, Shot, Take, TakeKind, Timeline } from "@/bindings";
 import { makeError, plainSpaces, renderWithClient } from "./helpers";
 
 const mocks = vi.hoisted(() => ({
@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
     sfxGenerate: vi.fn(),
     previewRender: vi.fn(),
     exportRender: vi.fn(),
+    episodeNoncommercialModels: vi.fn(),
     coverPreview: vi.fn(),
     renderCancel: vi.fn(),
   },
@@ -302,6 +303,8 @@ beforeEach(() => {
   commands.coverPreview.mockResolvedValue({
     imagePath: `${EPISODE_FOLDER}/render/cover-preview.png`,
   });
+  // No model with a non-commercial licence, unless a test says so.
+  commands.episodeNoncommercialModels.mockResolvedValue([]);
 });
 
 /** The timeline region, once it has been drawn. */
@@ -1173,7 +1176,9 @@ describe("the cover and the export", () => {
     expect(within(panel).getByText("Re-monter et ré-exporter ne coûte rien.")).toBeInTheDocument();
 
     await user.click(within(panel).getByRole("button", { name: "Exporter" }));
-    await waitFor(() => expect(commands.exportRender).toHaveBeenCalledWith(SERIES_ID, EPISODE_ID));
+    await waitFor(() =>
+      expect(commands.exportRender).toHaveBeenCalledWith(SERIES_ID, EPISODE_ID, false),
+    );
     act(() => {
       useRenderStore.getState().progress({ renderId: "r2", phase: "encode", progress: 0.75 });
     });
@@ -1351,6 +1356,165 @@ describe("the cover and the export", () => {
     expect(
       within(panel).getByText("Active l'étiquette « Contenu généré par IA » dans TikTok."),
     ).toBeInTheDocument();
+  });
+
+  describe("an episode with a voice under a non-commercial licence (FR-041)", () => {
+    const VOXTRAL: NonCommercialUse = {
+      model: "voix/voxtral",
+      displayName: "Voxtral local (gratuit, usage non commercial)",
+      license: "CC BY-NC 4.0",
+      capability: "Voice",
+      shots: [
+        { shotId: "sh2", index: 1 },
+        { shotId: "sh3", index: 4 },
+      ],
+    };
+
+    it("asks the engine first, and exports at once when nothing is concerned", async () => {
+      const user = userEvent.setup();
+      commands.exportRender.mockResolvedValue("r2");
+      renderEdit();
+      const panel = await screen.findByRole("region", { name: "Couverture et export" });
+
+      await user.click(within(panel).getByRole("button", { name: "Exporter" }));
+
+      await waitFor(() =>
+        expect(commands.exportRender).toHaveBeenCalledWith(SERIES_ID, EPISODE_ID, false),
+      );
+      expect(commands.episodeNoncommercialModels).toHaveBeenCalledWith(SERIES_ID, EPISODE_ID);
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+
+    it("lists the models, their licence and the shots, and exports nothing yet", async () => {
+      const user = userEvent.setup();
+      commands.episodeNoncommercialModels.mockResolvedValue([VOXTRAL]);
+      renderEdit();
+      const panel = await screen.findByRole("region", { name: "Couverture et export" });
+
+      await user.click(within(panel).getByRole("button", { name: "Exporter" }));
+
+      const dialog = await screen.findByRole("alertdialog", {
+        name: "Voix sous licence non commerciale",
+      });
+      expect(within(dialog).getByText(/Voxtral local/)).toBeInTheDocument();
+      expect(within(dialog).getByText(/CC BY-NC 4\.0/)).toBeInTheDocument();
+      // Positions in the script count from 0: the user reads « plan 2 » and « plan 5 ».
+      expect(within(dialog).getByText(/plan 2, plan 5/)).toBeInTheDocument();
+      // What it means for a monetised TikTok, and how to avoid the question.
+      expect(within(dialog).getByText(/monétisée/)).toBeInTheDocument();
+      expect(within(dialog).getByText(/remplacez ces voix/)).toBeInTheDocument();
+      expect(commands.exportRender).not.toHaveBeenCalled();
+      // Nothing is generated, nothing is paid.
+      expect(commands.musicGenerate).not.toHaveBeenCalled();
+      expect(commands.sfxGenerate).not.toHaveBeenCalled();
+    });
+
+    it("exports nothing when the user cancels, and asks again next time", async () => {
+      const user = userEvent.setup();
+      commands.episodeNoncommercialModels.mockResolvedValue([VOXTRAL]);
+      commands.exportRender.mockResolvedValue("r2");
+      renderEdit();
+      const panel = await screen.findByRole("region", { name: "Couverture et export" });
+      await user.click(within(panel).getByRole("button", { name: "Exporter" }));
+      const dialog = await screen.findByRole("alertdialog");
+
+      await user.click(within(dialog).getByRole("button", { name: "Annuler" }));
+
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+      expect(commands.exportRender).not.toHaveBeenCalled();
+      expect(within(panel).getByRole("button", { name: "Exporter" })).toBeEnabled();
+
+      await user.click(within(panel).getByRole("button", { name: "Exporter" }));
+      expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+      expect(commands.exportRender).not.toHaveBeenCalled();
+    });
+
+    it("exports with the confirmation once the user accepts", async () => {
+      const user = userEvent.setup();
+      commands.episodeNoncommercialModels.mockResolvedValue([VOXTRAL]);
+      commands.exportRender.mockResolvedValue("r2");
+      renderEdit();
+      const panel = await screen.findByRole("region", { name: "Couverture et export" });
+      await user.click(within(panel).getByRole("button", { name: "Exporter" }));
+      const dialog = await screen.findByRole("alertdialog");
+
+      await user.click(within(dialog).getByRole("button", { name: "Exporter quand même" }));
+
+      await waitFor(() =>
+        expect(commands.exportRender).toHaveBeenCalledWith(SERIES_ID, EPISODE_ID, true),
+      );
+      expect(commands.exportRender).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+      act(() => {
+        useRenderStore.getState().progress({ renderId: "r2", phase: "encode", progress: 0.5 });
+      });
+      expect(await within(panel).findByText(/Encodage de la vidéo — 50 %/)).toBeInTheDocument();
+    });
+
+    it("shows the same question when the engine refuses an export that was not confirmed", async () => {
+      const user = userEvent.setup();
+      // The list was empty a moment ago (a voice changed since), the engine knows better.
+      commands.exportRender.mockRejectedValueOnce(
+        makeError({
+          kind: "Validation",
+          i18nKey: "errors.noncommercialExport",
+          params: { models: "voix/voxtral (CC BY-NC 4.0)", uses: [VOXTRAL] },
+        }),
+      );
+      commands.exportRender.mockResolvedValue("r2");
+      renderEdit();
+      const panel = await screen.findByRole("region", { name: "Couverture et export" });
+
+      await user.click(within(panel).getByRole("button", { name: "Exporter" }));
+
+      const dialog = await screen.findByRole("alertdialog");
+      expect(within(dialog).getByText(/plan 2, plan 5/)).toBeInTheDocument();
+      // The refusal is the question, not an error under the button.
+      expect(within(panel).queryByRole("alert")).not.toBeInTheDocument();
+
+      await user.click(within(dialog).getByRole("button", { name: "Exporter quand même" }));
+
+      await waitFor(() =>
+        expect(commands.exportRender).toHaveBeenLastCalledWith(SERIES_ID, EPISODE_ID, true),
+      );
+      expect(commands.exportRender).toHaveBeenCalledTimes(2);
+    });
+
+    it("says what went wrong when the engine cannot tell which models are concerned", async () => {
+      const user = userEvent.setup();
+      commands.episodeNoncommercialModels.mockRejectedValue(
+        makeError({ kind: "NotFound", i18nKey: "errors.notFound" }),
+      );
+      renderEdit();
+      const panel = await screen.findByRole("region", { name: "Couverture et export" });
+
+      await user.click(within(panel).getByRole("button", { name: "Exporter" }));
+
+      expect(await within(panel).findByRole("alert")).toBeInTheDocument();
+      expect(commands.exportRender).not.toHaveBeenCalled();
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+
+    it("speaks English when the interface does", async () => {
+      await i18n.changeLanguage("en");
+      try {
+        const user = userEvent.setup();
+        commands.episodeNoncommercialModels.mockResolvedValue([VOXTRAL]);
+        renderEdit();
+        const panel = await screen.findByRole("region", { name: "Cover and export" });
+
+        await user.click(within(panel).getByRole("button", { name: "Export" }));
+
+        const dialog = await screen.findByRole("alertdialog", {
+          name: "Voices under a non-commercial licence",
+        });
+        expect(within(dialog).getByText(/shot 2, shot 5/)).toBeInTheDocument();
+        expect(within(dialog).getByRole("button", { name: "Export anyway" })).toBeInTheDocument();
+        expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+      } finally {
+        await i18n.changeLanguage("fr");
+      }
+    });
   });
 
   it("keeps the result of an export when the step changes under it", async () => {

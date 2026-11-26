@@ -126,6 +126,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             edit::sfx_generate,
             edit::preview_render,
             edit::export_render,
+            edit::episode_noncommercial_models,
             edit::cover_preview,
             edit::render_cancel,
         ])
