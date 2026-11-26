@@ -11,29 +11,22 @@ use tc_store::{
     ImportError, ImportKind, MediaFormat, detect_format, import_file, import_file_with_limit,
     import_numbered, next_numbered_name, next_numbered_stem,
 };
+use tc_testkit::media::{SAMPLE_IMAGE_COUNT, sample_character_images, sample_song_mp3};
+use tc_testkit::require_ffmpeg;
 
 // ------------------------------------------------------------------------------------ helpers
 
-fn repo_assets() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")
-}
-
-/// Copies the real character images of the repository into a fresh folder and returns them
-/// sorted (the repository assets are only read, never modified).
+/// Copies the sample character pictures of the test kit (real JPEG files made with ffmpeg) into
+/// a fresh folder and returns them sorted (the shared samples are only read, never modified).
 fn copied_character_images(into: &Path) -> Vec<PathBuf> {
-    let mut copies = Vec::new();
-    let mut sources: Vec<_> = fs::read_dir(repo_assets().join("characters"))
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .filter(|p| p.extension().is_some_and(|e| e == "jpg"))
-        .collect();
-    sources.sort();
-    for source in sources {
-        let copy = into.join(source.file_name().unwrap());
-        fs::copy(&source, &copy).unwrap();
-        copies.push(copy);
-    }
-    copies
+    sample_character_images()
+        .iter()
+        .map(|source| {
+            let copy = into.join(source.file_name().unwrap());
+            fs::copy(source, &copy).unwrap();
+            copy
+        })
+        .collect()
 }
 
 fn padded(mut head: Vec<u8>) -> Vec<u8> {
@@ -209,10 +202,11 @@ fn size_limits_follow_the_data_model() {
 // ------------------------------------------------------------------- importing real files
 
 #[test]
-fn imports_the_real_character_images_as_numbered_jpegs() {
+fn imports_jpeg_pictures_as_numbered_jpegs() {
+    require_ffmpeg!();
     let tmp = tempfile::tempdir().unwrap();
     let sources = copied_character_images(&tmp.path().join_dir("src"));
-    assert!(sources.len() >= 9, "repository assets/characters changed?");
+    assert_eq!(sources.len(), SAMPLE_IMAGE_COUNT);
     let dest = tmp.path().join("series/characters/c1");
 
     for (i, source) in sources.iter().enumerate() {
@@ -237,10 +231,11 @@ fn imports_the_real_character_images_as_numbered_jpegs() {
 }
 
 #[test]
-fn imports_the_real_mp3_with_an_id3_header_and_cover_art() {
+fn imports_an_mp3_song_with_an_id3_header_and_cover_art() {
+    require_ffmpeg!();
     let tmp = tempfile::tempdir().unwrap();
     let source = tmp.path().join("generic.mp3");
-    fs::copy(repo_assets().join("sounds/generic.mp3"), &source).unwrap();
+    fs::copy(sample_song_mp3(), &source).unwrap();
     let original = fs::read(&source).unwrap();
     assert_eq!(&original[..3], b"ID3");
 

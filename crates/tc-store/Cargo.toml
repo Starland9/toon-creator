@@ -23,4 +23,6 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
+# Integration tests only (tc-testkit depends on tc-store): ffmpeg-generated sample media.
+tc-testkit = { workspace = true }
 tempfile = { workspace = true }

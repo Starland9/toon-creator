@@ -941,7 +941,7 @@ pub async fn preview_voice(
 
 #[cfg(test)]
 mod tests {
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
     use std::sync::Arc;
 
     use secrecy::SecretString;
@@ -954,7 +954,7 @@ mod tests {
     use tc_secrets::{MemoryStore, SecretStore as _};
     use tc_store::{EpisodeRepo, SeriesRepo};
     use tc_testkit::audit::{secrets_audit, test_keys};
-    use tc_testkit::media::{AudioFormat, make_audio};
+    use tc_testkit::media::{AudioFormat, make_audio, sample_character_images};
     use tc_testkit::mock::{MockProvider, MockProviders};
     use tc_testkit::require_ffmpeg;
 
@@ -964,11 +964,6 @@ mod tests {
         ProviderId::new("elevenlabs").expect("provider id")
     }
 
-    /// `assets/` of the repository: the real photos and jingle of the creator.
-    fn assets_dir() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")
-    }
-
     /// An engine over a temporary workspace, the mock providers and an in-memory keychain, and a
     /// folder with the files the user imports.
     struct Env {
@@ -976,7 +971,7 @@ mod tests {
         mocks: MockProviders,
         secrets: Arc<MemoryStore>,
         tmp: tempfile::TempDir,
-        /// The real photos, copied (sorted by name).
+        /// The sample pictures of the test kit, copied (sorted by name).
         photos: Vec<String>,
     }
 
@@ -1004,18 +999,11 @@ mod tests {
             let engine = open_engine(tmp.path().join("workspace"), &secrets, &mocks).await;
             let imports = tmp.path().join("imports");
             std::fs::create_dir_all(&imports).expect("imports");
-            let mut sources: Vec<PathBuf> = std::fs::read_dir(assets_dir().join("characters"))
-                .expect("assets/characters")
-                .map(|entry| entry.expect("entry").path())
-                .filter(|path| path.extension().is_some_and(|ext| ext == "jpg"))
-                .collect();
-            sources.sort();
-            assert!(sources.len() >= 6, "the repository ships character photos");
-            let photos = sources
-                .into_iter()
+            let photos = sample_character_images()
+                .iter()
                 .map(|source| {
                     let copy = imports.join(source.file_name().expect("name"));
-                    std::fs::copy(&source, &copy).expect("copy");
+                    std::fs::copy(source, &copy).expect("copy");
                     copy.to_string_lossy().into_owned()
                 })
                 .collect();

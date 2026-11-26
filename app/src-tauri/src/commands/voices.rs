@@ -458,7 +458,7 @@ pub async fn generate_series_music(
 
 #[cfg(test)]
 mod tests {
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
     use std::sync::Arc;
 
     use secrecy::SecretString;
@@ -475,7 +475,7 @@ mod tests {
     };
     use tc_secrets::{MemoryStore, SecretStore as _};
     use tc_testkit::audit::{secrets_audit, test_keys};
-    use tc_testkit::media::{AudioFormat, make_audio};
+    use tc_testkit::media::{AudioFormat, make_audio, sample_song_mp3};
     use tc_testkit::require_ffmpeg;
 
     use super::*;
@@ -488,9 +488,9 @@ mod tests {
         ProviderId::new("elevenlabs").expect("provider id")
     }
 
-    /// The real jingle of the creator (44.4 s): a file a user can import as a music.
+    /// The sample song of the test kit (44.4 s): a file a user can import as a music.
     fn generic_mp3() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/sounds/generic.mp3")
+        sample_song_mp3().to_path_buf()
     }
 
     fn preview(id: &str) -> DesignPreview {

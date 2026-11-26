@@ -2,8 +2,8 @@
 //! and 6: designed from a description, cloned from recordings) and the music of a series
 //! (FR-032a: up to 5 imported or generated instrumental tracks). Everything runs against a
 //! temporary workspace, a scripted provider (`FakeAdapter`) and an in-memory keychain: nothing is
-//! paid (constitution IV). The media are real: `assets/sounds/generic.mp3` (44.4 s) and sine
-//! tones made with ffmpeg are copied to a temporary folder first, the way a user imports them.
+//! paid (constitution IV). The media are real files made with ffmpeg (the 44.4 s sample song of
+//! the test kit and sine tones), copied to a temporary folder first, the way a user imports them.
 //! Written before the implementation.
 
 use std::path::{Path, PathBuf};
@@ -30,18 +30,13 @@ use tc_providers::{
 use tc_secrets::{MemoryStore, SecretStore as _};
 use tc_store::SeriesRepo;
 use tc_testkit::audit::{secrets_audit, test_keys};
-use tc_testkit::media::{AudioFormat, make_audio, make_png};
+use tc_testkit::media::{AudioFormat, make_audio, make_png, sample_song_mp3};
 use tc_testkit::require_ffmpeg;
 
 // ------------------------------------------------------------------------------------ helpers
 
 fn eleven() -> ProviderId {
     ProviderId::new("elevenlabs").unwrap()
-}
-
-/// `assets/` of the repository: the real files of the creator.
-fn assets_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")
 }
 
 fn violations(error: &AppError) -> Vec<(String, String)> {
@@ -191,10 +186,10 @@ impl Env {
             .dir
     }
 
-    /// The real audio file (44.4 s), copied into the imports folder under `name`.
+    /// The sample song (44.4 s), copied into the imports folder under `name`.
     fn generic_mp3(&self, name: &str) -> PathBuf {
         let copy = self.imports().join(name);
-        std::fs::copy(assets_dir().join("sounds/generic.mp3"), &copy).unwrap();
+        std::fs::copy(sample_song_mp3(), &copy).unwrap();
         copy
     }
 

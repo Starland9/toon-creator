@@ -120,6 +120,155 @@ pub fn make_png(dir: &Path, name: &str, w: u32, h: u32, rgb: [u8; 3]) -> PathBuf
     run(ffmpeg, &out)
 }
 
+/// Generates a JPEG picture of `w`x`h` pixels filled with `rgb` (baseline mjpeg with a JFIF
+/// header, like a photo exported by a phone).
+pub fn make_jpg(dir: &Path, name: &str, w: u32, h: u32, rgb: [u8; 3]) -> PathBuf {
+    assert!(w > 0 && h > 0, "make_jpg: dimensions must be non-zero");
+    let out = output_path(dir, name, "jpg");
+    let [r, g, b] = rgb;
+    let mut ffmpeg = ffmpeg_command();
+    ffmpeg.args(["-f", "lavfi", "-i"]);
+    ffmpeg.arg(format!(
+        "color=c=0x{r:02x}{g:02x}{b:02x}:size={w}x{h}:rate=1:duration=1"
+    ));
+    ffmpeg.args(["-frames:v", "1", "-c:v", "mjpeg", "-q:v", "3"]);
+    run(ffmpeg, &out)
+}
+
+/// Generates an MP3 of `secs` seconds shaped like a song exported by a music app: an ID3v2.3
+/// header with title and artist tags and an embedded JPEG cover (attached picture), then a
+/// 440 Hz tone at 64 kbit/s.
+pub fn make_song_mp3(dir: &Path, name: &str, secs: f32) -> PathBuf {
+    let out = output_path(dir, name, "mp3");
+    // ffmpeg stops at the end of a generated cover stream: the cover must be a file.
+    let staging = tempfile::tempdir().expect("make_song_mp3: temp dir for the cover");
+    let cover = make_jpg(staging.path(), "cover", 320, 320, [42, 111, 219]);
+    let mut ffmpeg = ffmpeg_command();
+    ffmpeg.args(["-f", "lavfi", "-i"]);
+    ffmpeg.arg(format!(
+        "sine=frequency=440:sample_rate=44100:duration={secs}"
+    ));
+    ffmpeg.arg("-i").arg(&cover);
+    ffmpeg.args([
+        "-map",
+        "0:a",
+        "-map",
+        "1:v",
+        "-c:a",
+        "libmp3lame",
+        "-b:a",
+        "64k",
+        "-c:v",
+        "copy",
+        "-disposition:v",
+        "attached_pic",
+        "-id3v2_version",
+        "3",
+        "-metadata",
+        "title=Sample song",
+        "-metadata",
+        "artist=tc-testkit",
+        "-metadata:s:v",
+        "title=Album cover",
+        "-metadata:s:v",
+        "comment=Cover (front)",
+    ]);
+    run(ffmpeg, &out)
+}
+
+/// Number of pictures in [`sample_character_images`].
+pub const SAMPLE_IMAGE_COUNT: usize = 9;
+
+/// Duration in seconds of [`sample_song_mp3`] (the length of a typical channel jingle).
+pub const SAMPLE_SONG_SECS: f32 = 44.4;
+
+/// Nine distinct JPEG pictures (different colours and sizes) standing for the character
+/// drawings a user imports, sorted by name (`character-01.jpg` …).
+///
+/// They are generated once into a cache folder of the system temp directory and shared by every
+/// test and test process, so no personal media has to live in the repository. Tests copy them
+/// before use and must never modify them.
+pub fn sample_character_images() -> &'static [PathBuf] {
+    &samples().images
+}
+
+/// A [`SAMPLE_SONG_SECS`] song (see [`make_song_mp3`]) standing for a jingle the user imports.
+/// Shared like [`sample_character_images`].
+pub fn sample_song_mp3() -> &'static Path {
+    &samples().song
+}
+
+/// Bump when the generators or the set change: older cache folders are then ignored.
+const SAMPLES_VERSION: u32 = 1;
+const SAMPLES_DONE: &str = ".complete";
+const SAMPLE_COLOURS: [[u8; 3]; SAMPLE_IMAGE_COUNT] = [
+    [217, 79, 42],
+    [42, 111, 219],
+    [245, 197, 24],
+    [46, 160, 67],
+    [137, 87, 229],
+    [230, 90, 160],
+    [20, 20, 20],
+    [240, 240, 235],
+    [0, 150, 160],
+];
+const SAMPLE_SIZES: [(u32, u32); 3] = [(720, 960), (800, 800), (640, 1136)];
+
+struct Samples {
+    images: Vec<PathBuf>,
+    song: PathBuf,
+}
+
+fn samples() -> &'static Samples {
+    static SAMPLES: OnceLock<Samples> = OnceLock::new();
+    SAMPLES.get_or_init(|| {
+        let dir = samples_dir();
+        Samples {
+            images: (1..=SAMPLE_IMAGE_COUNT)
+                .map(|n| dir.join(format!("character-{n:02}.jpg")))
+                .collect(),
+            song: dir.join("song.mp3"),
+        }
+    })
+}
+
+/// The shared cache folder, generated on first use. Test processes may race: each one fills its
+/// own staging folder and renames it into place, and a process that loses drops its copy.
+fn samples_dir() -> PathBuf {
+    let root = std::env::temp_dir();
+    let dir = root.join(format!("tc-testkit-samples-v{SAMPLES_VERSION}"));
+    if dir.join(SAMPLES_DONE).is_file() {
+        return dir;
+    }
+    let staging = tempfile::Builder::new()
+        .prefix("tc-testkit-samples-")
+        .tempdir_in(&root)
+        .expect("samples: staging folder");
+    for (i, rgb) in SAMPLE_COLOURS.iter().enumerate() {
+        let (w, h) = SAMPLE_SIZES[i % SAMPLE_SIZES.len()];
+        make_jpg(
+            staging.path(),
+            &format!("character-{:02}", i + 1),
+            w,
+            h,
+            *rgb,
+        );
+    }
+    make_song_mp3(staging.path(), "song", SAMPLE_SONG_SECS);
+    std::fs::write(staging.path().join(SAMPLES_DONE), b"").expect("samples: marker");
+    let staging = staging.keep();
+    if std::fs::rename(&staging, &dir).is_err() {
+        // Another test process got there first: keep its copy.
+        let _ = std::fs::remove_dir_all(&staging);
+        assert!(
+            dir.join(SAMPLES_DONE).is_file(),
+            "samples: {} is incomplete, delete it",
+            dir.display()
+        );
+    }
+    dir
+}
+
 /// `dir/name` with `ext` appended unless `name` already ends with `.ext`.
 fn output_path(dir: &Path, name: &str, ext: &str) -> PathBuf {
     let suffix = format!(".{ext}");
@@ -271,6 +420,68 @@ mod tests {
         assert!(out.status.success());
         assert_eq!(out.stdout.len(), 64 * 48 * 3);
         assert_eq!(&out.stdout[..3], &[18, 200, 77]);
+    }
+
+    #[test]
+    fn jpg_has_requested_size_and_a_jfif_header() {
+        require_ffmpeg!();
+        let dir = tempfile::tempdir().unwrap();
+        let path = make_jpg(dir.path(), "photo", 64, 48, [200, 30, 30]);
+        assert_eq!(path, dir.path().join("photo.jpg"));
+        assert_eq!(&std::fs::read(&path).unwrap()[..3], b"\xFF\xD8\xFF");
+        let p = probe(&path);
+        let v = stream(&p, "video").expect("a jpeg is a single video frame");
+        assert_eq!(v["codec_name"], "mjpeg");
+        assert_eq!(v["width"], 64);
+        assert_eq!(v["height"], 48);
+    }
+
+    #[test]
+    fn song_mp3_has_an_id3_header_a_cover_and_the_requested_duration() {
+        require_ffmpeg!();
+        let dir = tempfile::tempdir().unwrap();
+        let path = make_song_mp3(dir.path(), "song", 3.0);
+        assert_eq!(path, dir.path().join("song.mp3"));
+        assert_eq!(&std::fs::read(&path).unwrap()[..3], b"ID3");
+        let p = probe(&path);
+        assert!(
+            (duration(&p) - 3.0).abs() <= 0.1,
+            "duration {}",
+            duration(&p)
+        );
+        assert_eq!(stream(&p, "audio").expect("audio")["codec_name"], "mp3");
+        let cover = stream(&p, "video").expect("cover art");
+        assert_eq!(cover["disposition"]["attached_pic"], 1);
+        assert_eq!(p["format"]["tags"]["title"], "Sample song");
+    }
+
+    #[test]
+    fn the_sample_set_is_nine_distinct_sorted_jpegs_and_a_44_s_song() {
+        require_ffmpeg!();
+        let images = sample_character_images();
+        assert_eq!(images.len(), SAMPLE_IMAGE_COUNT);
+        assert!(images.windows(2).all(|w| w[0] < w[1]), "sorted by name");
+        assert!(
+            images
+                .iter()
+                .all(|p| p.extension().is_some_and(|e| e == "jpg"))
+        );
+        let mut contents: Vec<Vec<u8>> = images.iter().map(|p| std::fs::read(p).unwrap()).collect();
+        contents.sort();
+        contents.dedup();
+        assert_eq!(contents.len(), SAMPLE_IMAGE_COUNT, "all different");
+
+        let song = sample_song_mp3();
+        assert_eq!(&std::fs::read(song).unwrap()[..3], b"ID3");
+        let p = probe(song);
+        let secs = duration(&p);
+        assert!(
+            (secs - f64::from(SAMPLE_SONG_SECS)).abs() <= 0.2,
+            "duration {secs}"
+        );
+
+        // Generated once per process: later calls hand out the same files.
+        assert_eq!(sample_character_images().as_ptr(), images.as_ptr());
     }
 
     #[test]

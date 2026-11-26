@@ -5292,6 +5292,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tc-domain",
+ "tc-testkit",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
