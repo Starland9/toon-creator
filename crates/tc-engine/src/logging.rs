@@ -88,6 +88,16 @@ pub fn build_dispatch(
     level_env: Option<&str>,
 ) -> Result<(Dispatch, LoggingGuard), AppError> {
     let (filter, filter_warning) = parse_filter(level_env);
+    // The appender prunes old files at start-up: the folder must exist first, or it prints
+    // "Error reading the log directory" on a fresh workspace.
+    std::fs::create_dir_all(logs_dir).map_err(|error| {
+        AppError::new(
+            AppErrorKind::Io,
+            format!("cannot create {}: {error}", logs_dir.display()),
+            "errors.io",
+        )
+        .with_param("path", logs_dir.display().to_string())
+    })?;
     let appender = RollingFileAppender::builder()
         .rotation(Rotation::DAILY)
         .filename_prefix(LOG_FILE_PREFIX)
