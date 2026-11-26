@@ -198,7 +198,7 @@ wiremock + fixtures uniquement.
 
 ## Phase 12: Polish & transverse
 
-- [ ] T067 Test de bout en bout `crates/tc-cli/tests/e2e_pipeline.rs` : série de test → `run --until script|storyboard|video --yes` contre les trois faux serveurs → `render` → ffprobe du MP4 → `secrets_audit` du workspace, des journaux et des exports (SC-005, SC-006, SC-007, SC-008)
+- [X] T067 Test de bout en bout `crates/tc-cli/tests/e2e_pipeline.rs` : série de test → `run --until script|storyboard|video --yes` contre les trois faux serveurs → `render` → ffprobe du MP4 → `secrets_audit` du workspace, des journaux et des exports (SC-005, SC-006, SC-007, SC-008)
 - [ ] T068 [P] Journalisation `tracing` (fichier tournant dans `<workspace>/logs/`, masquage des secrets vérifié par test), `cargo deny check licenses` propre, `README.md` racine (installation, `pnpm -C app tauri dev`, structure, sécurité des clés)
 - [ ] T069 Validation finale selon `specs/001-ai-cartoon-studio/quickstart.md` §1–§4 ; rapport `specs/001-ai-cartoon-studio/implementation-report.md` (tâches faites, tests, écarts, points à vérifier avec de vraies clés)
 

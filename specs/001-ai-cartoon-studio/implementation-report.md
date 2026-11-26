@@ -49,6 +49,8 @@ L'orchestrateur vérifie chaque tâche (tests, clippy) avant de la cocher et de 
 | Correctif budget réservé | ✅ | f5eaa01 | bug trouvé par un agent : un job facturé était compté 2 fois quelques instants → lip-sync refusés à tort ; corrigé + test |
 | T063/T065 (moteur) Dépenses + catalogue | ✅ partiel | 60f729c | 24 tests ; commandes Tauri à ajouter avec l'écran Dépenses |
 | T042–T043 Épisode + script (US3 terminé ✅) | ✅ | 7161a64, 9016c2b | 117 tests Rust app + 222 Vitest ; bouton « Scinder » pour les répliques trop longues (FR-012) |
+| T062 CLI `toon` | ✅ | 361b88b | 39 tests ; parcours complet script → storyboard → vidéo → rendu ; une relance n'achète rien |
+| T068 (moteur) Journaux + README + licences | ✅ partiel | 86fff1a | secrets masqués dans les journaux (vérifié par mutation) ; `cargo deny` : licences OK ; branchement shell en cours |
 | T026–T028 Vérification des clés | ✅ | 86d7179, 70c8b30, 3088621 | 157 tests fournisseurs (TDD) ; les clés collées sont nettoyées (retours à la ligne) |
 
 ## Écarts de méthode
@@ -56,6 +58,8 @@ L'orchestrateur vérifie chaque tâche (tests, clippy) avant de la cocher et de 
 - Quelques agents ont écrit tests et code ensemble au lieu du TDD strict (tests d'abord) : T015, T017, T018. Les tests existent et passent ; le TDD strict est rappelé explicitement aux tâches suivantes.
 - Décision : un job « à vérifier » (appel ambigu) compte dans le budget réservé tant qu'il n'est pas résolu (data-model.md §7).
 - Décision : musiques et bruitages générés = fichiers dans `media/`/`music/` référencés par chemin (data-model.md mis à jour).
+
+- `cargo-deny` 0.22 exige rustc 1.95 : l'agent a copié un binaire 0.21.0 (compilé pendant la nuit) dans `~/.cargo/bin/cargo-deny`.
 
 ## Escalades vers Opus
 
