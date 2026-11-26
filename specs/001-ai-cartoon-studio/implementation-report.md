@@ -54,6 +54,11 @@ L'orchestrateur vérifie chaque tâche (tests, clippy) avant de la cocher et de 
 | T067 Test de bout en bout | ✅ | 4f85911 | plantage simulé (SIGKILL) pendant le suivi des vidéos → reprise : 4 clips facturés au total, pas un de plus ; 15 lignes de dépenses exactes ; rendu final conforme ; audit des clés : 0 |
 | T048–T049 Storyboard (UI) | ✅ | eac07cd, e442239 | 169 tests Rust app + 48 Vitest dédiés ; coût d'une régénération affiché avant lancement (commande ajoutée) |
 | T037–T038 Voix créées/clonées + musiques (US2 terminé ✅) | ✅ | 0dac584, 49c3a64 | 295 Vitest ; consentement et droits vérifiés par mutation |
+| T060–T061 Montage + export (UI) | ✅ | ddeec05, f2456da | 80 Vitest ; coût affiché avant toute génération de son (commande ajoutée) |
+| T063–T065 Dépenses + catalogue (UI) | ✅ | 67a04de, 9e2f7ab, e6b7076 | écran Dépenses ; bouton « Recharger le catalogue » |
+| T052–T053 Vidéo (UI) | ✅ | 2b7b950, c8bf130 | 30 Vitest ; « reste à générer » chiffré avant de relancer |
+| T068 Journaux branchés | ✅ | a05ff94 | journaux dans `~/ToonCreator/logs/` (14 jours), secrets masqués |
+| Contrôle global Rust | ✅ | — | 1 617 tests Rust du workspace verts, clippy `-D warnings` propre, fmt propre |
 | T026–T028 Vérification des clés | ✅ | 86d7179, 70c8b30, 3088621 | 157 tests fournisseurs (TDD) ; les clés collées sont nettoyées (retours à la ligne) |
 
 ## Écarts de méthode
@@ -71,6 +76,7 @@ Aucune pour l'instant.
 ## Points à vérifier avec toi (vraies clés, choix produit)
 
 - Une vidéo régénérée avec la même consigne et le même modèle est servie gratuitement depuis le cache (même résultat). Pour obtenir un autre clip, il faut changer la consigne ou le modèle (l'interface l'indique).
+- Montage : on ne peut pas (encore) remplacer la musique d'un épisode par une autre musique de la série ; on peut l'importer, la générer ou la retirer. Un sous-titre vidé revient au texte de la voix (pour masquer, couper les sous-titres globalement).
 - Le coût du script n'est affiché qu'une fois l'épisode créé (avant « Générer le script » / « Relancer ») : il n'existe pas d'estimation avant la création (≈ 0,05 $).
 - Clonage de voix : ElevenLabs ne documente pas le plan requis ; le message « plan insuffisant » repose sur des retours d'utilisateurs. À vérifier avec ta vraie clé.
 

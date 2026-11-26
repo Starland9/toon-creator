@@ -1136,7 +1136,8 @@
     "referenceImages": {
       "tooSmall": "Cette image est trop petite ({{width}} × {{height}} px) : il faut au moins {{min}} px de côté.",
       "tooMany": "Il y a déjà le maximum d'images de référence ({{max}}) : retirez-en une avant d'en ajouter.",
-      "unreadable": "Cette image est illisible : choisissez un fichier PNG, JPG ou WebP valide."
+      "unreadable": "Cette image est illisible : choisissez un fichier PNG, JPG ou WebP valide.",
+      "tooFew": "Ajoutez au moins {{min}} image de référence."
     },
     "images": {
       "tooMany": "Il y a déjà le maximum d'images de style ({{max}}) : retirez-en une avant d'en ajouter."
@@ -1191,7 +1192,8 @@
       "unreadable": "Ce fichier audio est illisible ou n'a pas de son : choisissez un fichier MP3, WAV ou M4A valide."
     },
     "origin": {
-      "notAllowed": "Seule une voix de la bibliothèque peut être attribuée ici : créer ou cloner une voix a son propre assistant."
+      "notAllowed": "Seule une voix de la bibliothèque peut être attribuée ici : créer ou cloner une voix a son propre assistant.",
+      "invalid": "L'origine de ce résultat n'est pas valable : une voix ou une synchro labiale ne peut pas être importée."
     },
     "text": {
       "empty": "La phrase d'essai est vide.",
@@ -1320,6 +1322,60 @@
     "maxWordsPerChunk": {
       "outOfRange": "Un groupe de sous-titres compte au moins {{min}} mot."
     },
+    "budgetCap": {
+      "negative": "Le plafond ne peut pas être négatif."
+    },
+    "estimated": {
+      "negative": "Le coût estimé ne peut pas être négatif."
+    },
+    "actual": {
+      "negative": "Le coût réel ne peut pas être négatif."
+    },
+    "cost": {
+      "mustBeZero": "Un résultat importé ou repris du cache ne coûte rien : son coût doit être nul."
+    },
+    "startS": {
+      "outOfRange": "Le début d'un mot ne peut pas être négatif."
+    },
+    "endS": {
+      "outOfRange": "La fin d'un mot ne peut pas précéder son début."
+    },
+    "startOffsetS": {
+      "outOfRange": "Le décalage de départ de la musique ne peut pas être négatif."
+    },
+    "kind": {
+      "mismatch": "Ce résultat ne correspond pas au type de prise où il est rangé."
+    },
+    "seriesId": {
+      "mismatch": "Cet épisode n'appartient pas à cette série."
+    },
+    "model": {
+      "empty": "Aucun modèle n'est choisi."
+    },
+    "key": {
+      "empty": "La clé API est vide : collez-la avant d'enregistrer."
+    },
+    "workspaceDir": {
+      "empty": "Le dossier de travail est vide : choisissez un dossier."
+    },
+    "ffmpegPath": {
+      "empty": "Le chemin de ffmpeg est vide : indiquez-le, ou retirez-le pour que l'application le cherche elle-même."
+    },
+    "maxConcurrentJobsPerProvider": {
+      "outOfRange": "Le nombre de travaux simultanés doit être d'au moins {{min}}."
+    },
+    "personName": {
+      "empty": "Indiquez le nom de la personne dont la voix est clonée."
+    },
+    "sampleFiles": {
+      "tooFew": "Il faut au moins {{min}} enregistrement de la voix."
+    },
+    "rightsConfirmed": {
+      "required": "Cochez « J'ai les droits sur cette musique » pour l'importer."
+    },
+    "renderId": {
+      "invalid": "Cet identifiant ne correspond à aucun rendu."
+    },
     "unknown": "Une information saisie est invalide ({{code}})."
   },
   "errors": {
@@ -1426,6 +1482,15 @@
     "media": {
       "kindNotSupported": "Seules une musique ou un bruitage peuvent être importés ou générés ici.",
       "unreadable": "Ce fichier n'a pas pu être utilisé comme son ({{reason}}). Choisissez un fichier MP3, WAV ou M4A valide."
+    },
+    "usage": "Commande invalide : vérifiez les arguments (voir --help).",
+    "interrupted": "Opération interrompue.",
+    "run": {
+      "stuck": "Plus rien n'avance : aucune génération n'est en cours et aucune ne peut être lancée. L'une d'elles attend peut-être votre décision : ouvrez l'application.",
+      "timeout": "Le délai d'attente est dépassé. Les générations gardent leur état : relancez la commande pour reprendre."
+    },
+    "job": {
+      "failed": "La génération {{capability}} avec {{provider}} ({{model}}) n'a pas abouti : {{errorKind}}. Ouvrez les Travaux dans l'application pour voir le détail et décider de la suite."
     },
     "internal": "Une erreur inattendue s'est produite.",
     "provider": {

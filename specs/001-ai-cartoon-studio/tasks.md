@@ -192,7 +192,7 @@ wiremock + fixtures uniquement.
 
 ## Phase 11: User Story 9 — Interface FR/EN (Priority: P3)
 
-- [ ] T066 [US9] Traductions anglaises complètes dans `app/src/i18n/en.json`, bascule de langue sans redémarrage dans Réglages, test `app/tests/i18n-coverage.test.ts` (toute clé FR existe en EN et inversement ; aucune chaîne en dur détectée dans `app/src/features/**` par une règle de lint)
+- [X] T066 [US9] Traductions anglaises complètes dans `app/src/i18n/en.json`, bascule de langue sans redémarrage dans Réglages, test `app/tests/i18n-coverage.test.ts` (toute clé FR existe en EN et inversement ; aucune chaîne en dur détectée dans `app/src/features/**` par une règle de lint)
 
 ---
 

@@ -1136,7 +1136,8 @@
     "referenceImages": {
       "tooSmall": "This image is too small ({{width}} × {{height}} px): its short side must be at least {{min}} px.",
       "tooMany": "There are already as many reference images as allowed ({{max}}): remove one before adding another.",
-      "unreadable": "This image cannot be read: choose a valid PNG, JPG or WebP file."
+      "unreadable": "This image cannot be read: choose a valid PNG, JPG or WebP file.",
+      "tooFew": "Add at least {{min}} reference image."
     },
     "images": {
       "tooMany": "There are already as many style images as allowed ({{max}}): remove one before adding another."
@@ -1191,7 +1192,8 @@
       "unreadable": "This audio file cannot be read or has no sound: choose a valid MP3, WAV or M4A file."
     },
     "origin": {
-      "notAllowed": "Only a voice of the library can be assigned here: creating or cloning a voice has its own assistant."
+      "notAllowed": "Only a voice of the library can be assigned here: creating or cloning a voice has its own assistant.",
+      "invalid": "The origin of this result is not valid: a voice or a lip-sync clip cannot be imported."
     },
     "text": {
       "empty": "The test sentence is empty.",
@@ -1320,6 +1322,60 @@
     "maxWordsPerChunk": {
       "outOfRange": "A group of subtitles has at least {{min}} word."
     },
+    "budgetCap": {
+      "negative": "The cap cannot be negative."
+    },
+    "estimated": {
+      "negative": "The estimated cost cannot be negative."
+    },
+    "actual": {
+      "negative": "The actual cost cannot be negative."
+    },
+    "cost": {
+      "mustBeZero": "An imported result, or one reused from the cache, costs nothing: its cost must be zero."
+    },
+    "startS": {
+      "outOfRange": "The start of a word cannot be negative."
+    },
+    "endS": {
+      "outOfRange": "The end of a word cannot come before its start."
+    },
+    "startOffsetS": {
+      "outOfRange": "The start offset of the music cannot be negative."
+    },
+    "kind": {
+      "mismatch": "This result does not match the kind of take it is filed under."
+    },
+    "seriesId": {
+      "mismatch": "This episode does not belong to this series."
+    },
+    "model": {
+      "empty": "No model is chosen."
+    },
+    "key": {
+      "empty": "The API key is empty: paste it before saving."
+    },
+    "workspaceDir": {
+      "empty": "The workspace folder is empty: choose a folder."
+    },
+    "ffmpegPath": {
+      "empty": "The ffmpeg path is empty: enter it, or remove it so the app looks for ffmpeg itself."
+    },
+    "maxConcurrentJobsPerProvider": {
+      "outOfRange": "The number of simultaneous jobs must be at least {{min}}."
+    },
+    "personName": {
+      "empty": "Enter the name of the person whose voice is being cloned."
+    },
+    "sampleFiles": {
+      "tooFew": "At least {{min}} recording of the voice is needed."
+    },
+    "rightsConfirmed": {
+      "required": "Tick “I have the rights to this music” to import it."
+    },
+    "renderId": {
+      "invalid": "This identifier does not match any render."
+    },
     "unknown": "An entry is invalid ({{code}})."
   },
   "errors": {
@@ -1426,6 +1482,15 @@
     "media": {
       "kindNotSupported": "Only a music or a sound effect can be imported or generated here.",
       "unreadable": "This file could not be used as a sound ({{reason}}). Choose a valid MP3, WAV or M4A file."
+    },
+    "usage": "Invalid command: check the arguments (see --help).",
+    "interrupted": "Interrupted.",
+    "run": {
+      "stuck": "Nothing is moving: no generation is running and none can be started. One of them may be waiting for your decision: open the app.",
+      "timeout": "The wait timed out. The generations keep their state: run the command again to resume."
+    },
+    "job": {
+      "failed": "The {{capability}} generation with {{provider}} ({{model}}) did not complete: {{errorKind}}. Open Jobs in the app to see the details and decide what to do next."
     },
     "internal": "An unexpected error occurred.",
     "provider": {

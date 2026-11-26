@@ -17,6 +17,10 @@ pub mod events;
 pub mod media_server;
 pub mod state;
 
+/// Translation coverage of the keys and codes the backend emits (FR-037); tests only.
+#[cfg(test)]
+mod i18n_check;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
