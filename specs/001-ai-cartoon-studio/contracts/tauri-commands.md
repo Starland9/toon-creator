@@ -81,6 +81,9 @@ Aucun message d'erreur ne contient de secret (constitution II).
 | `video_generate` | `{ seriesId, episodeId }` | `JobId[]` (vidéo puis lip-sync de chaque plan sans prise active) |
 | `element_regenerate` | `{ seriesId, episodeId, shotId, kind, promptOverride?, modelOverride? }` | `{ jobId, estimate }` |
 | `take_select` | `{ seriesId, episodeId, shotId, kind, takeId }` | `Episode` |
+| `storyboard_estimate` | `{ seriesId, episodeId }` | `UsdMicros` (vidéo + lip-sync restant) — ajouté en implémentation |
+| `element_estimate` | `{ seriesId, episodeId, shotId, kind, promptOverride?, modelOverride? }` | `UsdMicros` (coût d'une régénération, affiché avant) — ajouté en implémentation |
+| `episode_folder` | `{ seriesId, episodeId }` | `string` (pour les URL des prises) — ajouté en implémentation |
 | `take_import` | `{ seriesId, episodeId, shotId, kind: "Keyframe" \| "Video", path }` | `Episode` (prise `Imported` active, coût 0) |
 | `budget_raise` | `{ seriesId, episodeId, newCap }` | `Episode` |
 | `jobs_list` | `{ episodeId? , states? }` | `JobDto[]` |
