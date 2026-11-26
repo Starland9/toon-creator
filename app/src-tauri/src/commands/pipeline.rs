@@ -1,6 +1,7 @@
 //! The storyboard step and the choices around it (US4): generating the voices and the key images
 //! of the shots, regenerating one element, choosing between takes, importing one's own image or
-//! clip, validating the storyboard (the second pause), and raising the spending cap.
+//! clip, validating the storyboard (the second pause), and raising the spending cap; then the
+//! video step (US5): [`video_generate`] launches (or resumes) the clips and the lip-syncs.
 //!
 //! The commands are one-liners over plain functions that take the [`Engine`], so that the logic is
 //! tested without a window (`cargo test -p toon-creator-app`).
@@ -16,6 +17,9 @@
 //! * [`storyboard_validate`] returns the episode **and** `nextStep`, the error of the step the
 //!   validation launches (the video step), `null` when it started: the validation stands either
 //!   way, like [`script_validate`](super::episode::script_validate);
+//! * [`video_generate`] rejects like [`storyboard_generate`] when a job is refused (the cap, a key
+//!   that is missing...): the `launched` parameter of the error names the jobs that were queued
+//!   before the refusal, and the UI calls it again to resume;
 //! * [`element_regenerate`] returns `jobId` as `null` when the request was a cache hit, with the
 //!   take it created in `cacheHitTake` (free, already in the shot);
 //! * [`storyboard_estimate`], [`element_estimate`] and [`episode_folder`] are added: the first is
@@ -37,6 +41,7 @@ use tc_domain::{
 };
 use tc_engine::prompts::build_keyframe_request_with_override;
 use tc_engine::{AppError, AppErrorKind, Engine};
+use tc_providers::params::effective_duration_s;
 use tc_store::workspace::{EPISODES_DIR, SERIES_DIR};
 use tc_store::{EpisodeRepo, SeriesRepo};
 
@@ -60,6 +65,23 @@ pub async fn storyboard_generate(
     Ok(generate_storyboard(&engine, series_id, episode_id).await?)
 }
 
+/// Launches the video step (US5): a clip for every shot that has none, then, as each clip
+/// arrives, the lip-sync of the shots whose line is spoken on screen. Idempotent: what is current,
+/// or already in the queue, is left alone, so it is also how the user **resumes** after raising
+/// the cap, topping up an account or connecting a service. Returns the jobs it queued; when the
+/// cap (or anything else) refuses a job it rejects, and the `launched` parameter of the error
+/// names the jobs that were queued before the refusal (they run).
+#[tauri::command]
+#[specta::specta]
+pub async fn video_generate(
+    shell: State<'_, Shell>,
+    series_id: SeriesId,
+    episode_id: EpisodeId,
+) -> Result<Vec<JobId>, CommandError> {
+    let engine = shell.engine()?;
+    Ok(generate_video(&engine, series_id, episode_id).await?)
+}
+
 /// What the video and the lip-sync of the shots that are left will cost: the amount the user
 /// confirms to validate the storyboard. Free; recomputed at every call.
 #[tauri::command]
@@ -73,8 +95,9 @@ pub async fn storyboard_estimate(
     Ok(estimate_storyboard(&engine, series_id, episode_id).await?)
 }
 
-/// What making a new voice or key image of a shot would cost: the number the regeneration dialog
-/// shows before the user confirms. Free, and the same figure `element_regenerate` then returns.
+/// What making a new voice, key image, clip or lip-sync of a shot would cost: the number the
+/// regeneration dialog shows before the user confirms. Free, and the same figure
+/// `element_regenerate` then returns.
 /// `prompt_override` is the text to say (it changes the price of a voice); `model_override` the
 /// model to use instead of the default one.
 #[tauri::command]
@@ -219,6 +242,22 @@ pub async fn generate_storyboard(
     engine.storyboard_generate(series_id, episode_id).await
 }
 
+/// The logic of [`video_generate`].
+///
+/// # Errors
+///
+/// See [`Engine::video_generate`]: `StageLocked` before the storyboard is validated,
+/// `BudgetExceeded` when the cap refuses a job (`budget://blocked` was emitted, and the error's
+/// `launched` parameter lists the jobs queued before the refusal), `ProviderNotConnected`,
+/// `Validation` (`errors.video.inputMissing`), `Io`.
+pub async fn generate_video(
+    engine: &Engine,
+    series_id: SeriesId,
+    episode_id: EpisodeId,
+) -> Result<Vec<JobId>, AppError> {
+    engine.video_generate(series_id, episode_id).await
+}
+
 /// The logic of [`storyboard_estimate`].
 ///
 /// # Errors
@@ -252,12 +291,15 @@ pub async fn validate_storyboard(
 
 /// The logic of [`element_estimate`]: the price list of the catalog (`tc-catalog`'s estimator,
 /// the engine's own) applied to the request `element_regenerate` would queue: the characters of
-/// the text for a voice, one image with the references the key image request carries.
+/// the text for a voice, one image with the references the key image request carries, the
+/// seconds the video model bills for a clip, and for a lip-sync the seconds of the clip it
+/// processes (the one the video model makes of the shot), as the video step estimates them.
 ///
 /// # Errors
 ///
-/// `Validation`: `errors.regenerate.kindNotSupported` (only a voice and a key image are
-/// estimated here), `errors.regenerate.noLine`, `errors.modelUnknown`,
+/// `Validation`: `errors.regenerate.kindNotSupported` (music and sound effects are not elements
+/// of a shot), `errors.regenerate.noLine`, `errors.regenerate.noOnScreenLine` and
+/// `errors.regenerate.noInstruction` (a lip-sync), `errors.modelUnknown`,
 /// `errors.capabilityMismatch`, `errors.voiceModelMismatch`, `errors.noVoiceModel`,
 /// `errors.noModel`, `errors.storyboard.voiceMissing`; `NotFound` for the series, the episode or
 /// the shot.
@@ -270,9 +312,12 @@ pub async fn estimate_element(
     prompt_override: Option<String>,
     model_override: Option<ModelRef>,
 ) -> Result<UsdMicros, AppError> {
-    if !matches!(kind, TakeKind::Voice | TakeKind::Keyframe) {
+    if !matches!(
+        kind,
+        TakeKind::Voice | TakeKind::Keyframe | TakeKind::Video | TakeKind::LipSync
+    ) {
         return Err(validation(
-            format!("{kind:?} cannot be regenerated here: only a voice or a key image"),
+            format!("{kind:?} is not an element of a shot: it cannot be regenerated here"),
             "errors.regenerate.kindNotSupported",
         )
         .with_param("kind", format!("{kind:?}")));
@@ -293,6 +338,36 @@ pub async fn estimate_element(
             let text = text_override.as_deref().unwrap_or(&line.text);
             let chars = u32::try_from(text.chars().count()).unwrap_or(u32::MAX);
             Ok(estimate(&spec, &EstimateInput::for_chars(chars)))
+        }
+        TakeKind::Video => {
+            let spec = element_model(engine, &episode, Capability::Video, model_override)?;
+            Ok(estimate(&spec, &clip_input(&spec, shot)))
+        }
+        TakeKind::LipSync => {
+            let spec = element_model(engine, &episode, Capability::LipSync, model_override)?;
+            if text_override.is_some() {
+                return Err(validation(
+                    "a lip-sync is made from the clip and the voice: it has no instruction",
+                    "errors.regenerate.noInstruction",
+                ));
+            }
+            if !shot.needs_lipsync() {
+                return Err(validation(
+                    format!("shot {shot_id} has no line spoken on screen: nothing to lip-sync"),
+                    "errors.regenerate.noOnScreenLine",
+                )
+                .with_param("shotId", shot_id.to_string()));
+            }
+            // The lip-sync processes the clip as the video model makes it (rounded up to its
+            // step), whatever the length of the shot.
+            let clip_s = element_model(engine, &episode, Capability::Video, None)
+                .map_or(f64::from(shot.planned_duration_s), |video| {
+                    effective_duration_s(&video, f64::from(shot.planned_duration_s))
+                });
+            Ok(estimate(
+                &spec,
+                &EstimateInput::for_seconds(effective_duration_s(&spec, clip_s)),
+            ))
         }
         _ => {
             let spec = element_model(engine, &episode, Capability::Image, model_override)?;
@@ -317,6 +392,15 @@ pub async fn estimate_element(
 
 fn validation(message: impl AsRef<str>, key: &str) -> AppError {
     AppError::new(AppErrorKind::Validation, message, key)
+}
+
+/// What a clip of `shot` is billed with `spec`: the length of the shot as the model takes it
+/// (clamped and rounded up to its step), the same as the video step counts.
+fn clip_input(spec: &ModelSpec, shot: &Shot) -> EstimateInput {
+    EstimateInput::for_seconds(effective_duration_s(
+        spec,
+        f64::from(shot.planned_duration_s),
+    ))
 }
 
 /// The line of the shot and the voice its speaker has.
@@ -534,7 +618,9 @@ pub async fn get_episode_folder(
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use tc_domain::{Capability, EpisodeStage, ShotId, TakeKind, TakeOrigin, UsdMicros};
+    use tc_domain::{
+        Capability, EpisodeStage, ShotId, StageAction, TakeKind, TakeOrigin, UsdMicros,
+    };
     use tc_engine::{AppErrorKind, EngineEvent};
     use tc_testkit::require_ffmpeg;
 
@@ -1084,6 +1170,256 @@ mod tests {
             .await
             .expect("queued now");
         bench.wait_for_storyboard(id).await;
+        bench.stop().await;
+    }
+
+    // ------------------------------------------------------------- US5: the video step
+
+    /// A storyboard that was validated (the second pause is passed), without the hook that
+    /// launches the video: the test launches it through the command.
+    fn validated_storyboard(bench: &Bench, n_shots: usize, cap: Option<UsdMicros>) -> Episode {
+        bench.store_storyboard_with(n_shots, |episode| {
+            episode
+                .apply(StageAction::ValidateStoryboard)
+                .expect("storyboard validated");
+            if let Some(cap) = cap {
+                episode.budget_cap = cap;
+            }
+        })
+    }
+
+    fn jobs_of_capability(bench: &Bench, id: EpisodeId, capability: Capability) -> usize {
+        bench
+            .jobs_of(id)
+            .iter()
+            .filter(|job| job.capability == capability)
+            .count()
+    }
+
+    #[tokio::test]
+    async fn generating_the_video_queues_a_clip_per_shot_then_the_lip_syncs_of_those_who_speak() {
+        require_ffmpeg!();
+        let bench = Bench::new().await;
+        bench.mount_video().await;
+        let episode = validated_storyboard(&bench, 3, None);
+        let (series, id) = (bench.series.id, episode.id);
+        let speaking = episode.shots().iter().filter(|s| s.needs_lipsync()).count();
+        assert!(speaking > 0 && speaking < 3, "the bench has a silent shot");
+
+        let jobs = generate_video(&bench.engine, series, id)
+            .await
+            .expect("queued");
+
+        assert_eq!(jobs.len(), 3, "a clip per shot");
+        let stored: Vec<String> = bench.jobs_of(id).iter().map(|j| j.id.to_string()).collect();
+        for job in &jobs {
+            assert!(stored.contains(&job.to_string()), "{job} is in the queue");
+        }
+        eventually("the assembly stage", || {
+            (bench.load(id).stage == EpisodeStage::Assembly).then_some(())
+        })
+        .await;
+        bench.wait_for_idle(id).await;
+        assert_eq!(bench.billed(id, Capability::Video), 3);
+        assert_eq!(bench.billed(id, Capability::LipSync), speaking);
+        for shot in bench.load(id).shots() {
+            assert!(shot.active_take(TakeKind::Video).is_some());
+            assert_eq!(
+                shot.active_take(TakeKind::LipSync).is_some(),
+                shot.needs_lipsync()
+            );
+        }
+
+        // Again: everything is there, nothing is queued, nothing is billed.
+        let again = generate_video(&bench.engine, series, id)
+            .await
+            .expect("nothing left to make");
+        assert_eq!(again, []);
+        assert_eq!(bench.billed(id, Capability::Video), 3);
+        bench.stop().await;
+    }
+
+    #[tokio::test]
+    async fn the_video_is_refused_before_the_storyboard_is_validated() {
+        require_ffmpeg!();
+        let bench = Bench::new().await;
+        let episode = bench.store_storyboard(2);
+
+        let error = generate_video(&bench.engine, bench.series.id, episode.id)
+            .await
+            .expect_err("the storyboard is not validated");
+
+        assert_eq!(error.kind, AppErrorKind::StageLocked);
+        assert_eq!(bench.jobs_of(episode.id), [], "nothing was queued");
+        bench.stop().await;
+    }
+
+    #[tokio::test]
+    async fn a_cap_reached_in_the_middle_names_the_clips_that_were_launched_and_goes_on_once_raised()
+     {
+        require_ffmpeg!();
+        // No runner: what is queued stays queued and holds its reservation.
+        let bench = Bench::without_runner().await;
+        let episode = validated_storyboard(&bench, 3, None);
+        let (series, id) = (bench.series.id, episode.id);
+        let first = estimate_element(
+            &bench.engine,
+            series,
+            id,
+            shot_id(&episode, 0),
+            TakeKind::Video,
+            None,
+            None,
+        )
+        .await
+        .expect("the price of a clip");
+        // The cap lets one clip through, and not the next.
+        raise_episode_budget(
+            &bench.engine,
+            series,
+            id,
+            first.saturating_add(UsdMicros::new(1)),
+        )
+        .await
+        .expect("cap");
+
+        let refused = generate_video(&bench.engine, series, id)
+            .await
+            .expect_err("the second clip does not fit");
+
+        assert_eq!(refused.kind, AppErrorKind::BudgetExceeded);
+        let launched = refused.params["launched"].as_array().expect("launched");
+        assert_eq!(launched.len(), 1, "{refused:?}");
+        let queued = bench.jobs_of(id);
+        assert_eq!(queued.len(), 1, "nothing after the refusal is created");
+        assert_eq!(launched[0], json!(queued[0].id.to_string()));
+        assert!(
+            bench
+                .sink
+                .events()
+                .iter()
+                .any(|event| matches!(event, EngineEvent::BudgetBlocked { episode_id, .. } if *episode_id == id)),
+            "the UI is told (budget://blocked)"
+        );
+
+        // The user raises the cap: the same command goes on with what is missing.
+        raise_episode_budget(&bench.engine, series, id, UsdMicros::from_dollars(25))
+            .await
+            .expect("raised");
+        let rest = generate_video(&bench.engine, series, id)
+            .await
+            .expect("the rest is queued");
+        assert_eq!(rest.len(), 2, "the clip already queued is not asked twice");
+        assert_eq!(jobs_of_capability(&bench, id, Capability::Video), 3);
+        bench.stop().await;
+    }
+
+    #[tokio::test]
+    async fn the_estimate_of_a_clip_or_a_lip_sync_is_what_it_then_costs() {
+        require_ffmpeg!();
+        let bench = Bench::without_runner().await;
+        let episode = validated_storyboard(&bench, 3, None);
+        let (series, id) = (bench.series.id, episode.id);
+        let speaking = shot_id(&episode, 0);
+        // The lip-sync starts from a clip: the user's own is one, and as the video step is open
+        // the import queues the lip-sync of the shot (the job whose price is compared below).
+        let clip = bench.clip("mine");
+        import_take(
+            &bench.engine,
+            series,
+            id,
+            speaking,
+            TakeKind::Video,
+            &clip.to_string_lossy(),
+        )
+        .await
+        .expect("clip");
+        let queued = bench.jobs_of(id);
+        let queued_lipsync = queued
+            .iter()
+            .find(|job| job.capability == Capability::LipSync)
+            .expect("the import queued the lip-sync");
+        let motion = Some("La caméra tourne lentement autour de lui.".to_owned());
+
+        let video = estimate_element(
+            &bench.engine,
+            series,
+            id,
+            speaking,
+            TakeKind::Video,
+            motion.clone(),
+            None,
+        )
+        .await
+        .expect("clip estimate");
+        let lipsync = estimate_element(
+            &bench.engine,
+            series,
+            id,
+            speaking,
+            TakeKind::LipSync,
+            None,
+            None,
+        )
+        .await
+        .expect("lip-sync estimate");
+
+        assert!(video > UsdMicros::ZERO);
+        assert_eq!(lipsync, queued_lipsync.estimated, "the same price list");
+        let video_run = regenerate_element(
+            &bench.engine,
+            series,
+            id,
+            speaking,
+            TakeKind::Video,
+            motion,
+            None,
+        )
+        .await
+        .expect("clip");
+        assert_eq!(video, video_run.estimate);
+        assert!(video_run.job_id.is_some(), "a new clip is a paid request");
+        bench.stop().await;
+    }
+
+    #[tokio::test]
+    async fn a_lip_sync_that_makes_no_sense_is_refused_before_anything_is_billed() {
+        require_ffmpeg!();
+        let bench = Bench::without_runner().await;
+        let episode = validated_storyboard(&bench, 3, None);
+        let (series, id) = (bench.series.id, episode.id);
+        let (speaking, silent) = (shot_id(&episode, 0), shot_id(&episode, 2));
+        let image_model = bench
+            .engine
+            .catalog()
+            .default_for(Capability::Image)
+            .expect("an image model")
+            .model_ref();
+        let estimate = |shot, kind, prompt: Option<&str>, model| {
+            estimate_element(
+                &bench.engine,
+                series,
+                id,
+                shot,
+                kind,
+                prompt.map(str::to_owned),
+                model,
+            )
+        };
+
+        let nothing_to_sync = estimate(silent, TakeKind::LipSync, None, None)
+            .await
+            .expect_err("a silent shot has no lip-sync");
+        let instruction = estimate(speaking, TakeKind::LipSync, Some("Plus vite"), None)
+            .await
+            .expect_err("a lip-sync has no instruction");
+        let wrong_model = estimate(speaking, TakeKind::Video, None, Some(image_model))
+            .await
+            .expect_err("an image model does not animate");
+
+        assert_eq!(nothing_to_sync.i18n_key, "errors.regenerate.noOnScreenLine");
+        assert_eq!(instruction.i18n_key, "errors.regenerate.noInstruction");
+        assert_eq!(wrong_model.i18n_key, "errors.capabilityMismatch");
         bench.stop().await;
     }
 
