@@ -20,16 +20,21 @@
 //! * [`voices`]: voices designed from a description and cloned from recordings, with the consent
 //!   that cloning requires (US2, FR-008d).
 //! * [`series_music`]: the one to five background music tracks of a series (US2, FR-032a).
+//! * `catalog_store`: the model catalog and [`Engine::reload_catalog`] (US8).
+//! * [`ledger`]: the spending summary of an episode and the spending list of a series (US7,
+//!   FR-024).
 //! * [`edit`]: the editing service of an episode: timeline, editing decisions, music and sound
 //!   effects, preview and export renders, cover (US6, FR-029..FR-035).
 
 pub mod budget;
 pub mod cache;
+mod catalog_store;
 pub mod edit;
 pub mod engine;
 pub mod error;
 pub mod events;
 pub mod jobs;
+pub mod ledger;
 pub mod pipeline;
 pub mod prompts;
 pub mod providers;
@@ -49,6 +54,7 @@ pub use jobs::{
     EnqueueOutcome, JobCompletionHandler, JobContext, JobFailure, JobResult, JobSpec, JobTarget,
     JobTiming, RecoveryReport, ResolveAction, ShotTakeHandler, TargetKind,
 };
+pub use ledger::{Amounts, EpisodeSpend, EstimateVsActual, LedgerEntryDto, LedgerSummary};
 pub use providers::ProviderInfo;
 pub use series::{NewSeries, SeriesPatch, SeriesSummary, VoicePreview};
 pub use series_music::GeneratedMusic;

@@ -31,6 +31,7 @@ use tc_secrets::SecretStore;
 use tc_store::{Db, EpisodeHandle, EpisodeRepo, SeriesHandle, SeriesRepo, Workspace};
 use tokio::sync::OwnedMutexGuard;
 
+use crate::catalog_store::CatalogStore;
 use crate::error::{AppError, AppErrorKind};
 use crate::events::{EngineEvent, EventSink, JobDto};
 use crate::jobs::JobRuntime;
@@ -60,8 +61,8 @@ pub struct Engine {
     db: Db,
     settings: RwLock<AppSettings>,
     secrets: Arc<dyn SecretStore>,
-    catalog: Catalog,
-    catalog_warnings: Vec<CatalogWarning>,
+    /// The model catalog, which [`Engine::reload_catalog`] can load again.
+    pub(crate) catalog_store: CatalogStore,
     registry: ProviderRegistry,
     http: HttpClient,
     events: Arc<dyn EventSink>,
@@ -113,10 +114,7 @@ impl Engine {
         let override_path = config
             .catalog_override
             .unwrap_or_else(|| workspace.root().join(CATALOG_OVERRIDE_FILE));
-        let (catalog, catalog_warnings) = Catalog::load_embedded(Some(&override_path));
-        for warning in &catalog_warnings {
-            tracing::warn!(%warning, "model catalog");
-        }
+        let catalog_store = CatalogStore::load(override_path);
 
         let http = HttpClient::new()?;
         let ffmpeg = locate_ffmpeg(&settings).await;
@@ -126,8 +124,7 @@ impl Engine {
             db,
             settings: RwLock::new(settings),
             secrets: config.secret_store,
-            catalog,
-            catalog_warnings,
+            catalog_store,
             registry: config.registry,
             http,
             events: config.event_sink,
@@ -161,16 +158,17 @@ impl Engine {
         &self.db
     }
 
-    /// The model catalog (embedded + override).
+    /// The model catalog (embedded + override). After [`reload_catalog`](Self::reload_catalog)
+    /// it is the reloaded one; a reference taken before stays valid and unchanged.
     #[must_use]
     pub fn catalog(&self) -> &Catalog {
-        &self.catalog
+        self.catalog_store.catalog()
     }
 
-    /// The problems found while loading the catalog (entries that were ignored).
+    /// The problems found by the last load of the catalog (entries that were ignored).
     #[must_use]
     pub fn catalog_warnings(&self) -> &[CatalogWarning] {
-        &self.catalog_warnings
+        self.catalog_store.warnings()
     }
 
     /// The providers.
