@@ -68,6 +68,16 @@ ma propre chaîne, ensuite vendu à d'autres créateurs."
   proposée automatiquement (image clé du plan d'accroche + titre de l'épisode en gros, dans le
   style de la chaîne, dans la zone sûre), avec choix d'un autre plan et titre modifiable ; gratuit.
 
+### Session 2026-11-26
+
+- Q: Le générique d'ouverture peut-il être une vidéo (ex. l'affiche de la chaîne animée par
+  l'IA) ? → A: Oui. Le générique d'ouverture **et** le carton de fin acceptent une image **ou**
+  une courte vidéo (MP4, MOV, WebM). Le son propre de la vidéo est toujours retiré : le son de
+  l'habillage vient uniquement de l'extrait audio choisi. Durée du segment : celle de l'extrait
+  audio s'il y en a un, sinon celle de la vidéo (sinon 3 s / 2 s pour une image) ; une vidéo plus
+  courte que le segment garde sa dernière image, une vidéo plus longue est coupée. Une vidéo d'un
+  autre format que 9:16 est ajustée en 1080×1920 sur fond flou, comme une image.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Connecter ses services d'IA avec ses propres clés (Priority: P1)
@@ -391,12 +401,14 @@ reste.
 - **FR-008c**: Le système DOIT permettre d'importer un habillage de série facultatif, appliqué au
   montage de chaque épisode et désactivable par épisode :
   - un logo affiché en filigrane (position et opacité réglables) ;
-  - un **générique d'ouverture** : une image (ex. l'affiche de la chaîne) + un extrait d'un
-    fichier audio choisi par points d'entrée/sortie (défaut ≤ 4 s), placé **après le premier plan**
-    (l'accroche) par défaut, ou tout au début ;
-  - un **carton de fin** : une image + un extrait audio facultatif (points d'entrée/sortie),
-    durée = durée de l'extrait ou 2 s par défaut.
-  Le son de l'habillage n'est jamais mixé sous une réplique.
+  - un **générique d'ouverture** : une image ou une courte vidéo (ex. l'affiche de la chaîne,
+    fixe ou animée) + un extrait d'un fichier audio choisi par points d'entrée/sortie (défaut
+    ≤ 4 s), placé **après le premier plan** (l'accroche) par défaut, ou tout au début ;
+  - un **carton de fin** : une image ou une courte vidéo + un extrait audio facultatif (points
+    d'entrée/sortie), durée = durée de l'extrait, sinon celle de la vidéo, sinon 2 s.
+  Le son de l'habillage n'est jamais mixé sous une réplique ; le son propre d'une vidéo
+  d'habillage est toujours retiré. Une vidéo plus courte que son segment garde sa dernière image,
+  une vidéo plus longue est coupée ; un format autre que 9:16 est ajusté sur fond flou.
 
 **Script**
 
@@ -506,8 +518,8 @@ reste.
   bible, personnages, décors, habillage, musiques de fond de série (1 à 5), plafond de dépense par
   défaut.
 - **Décor** : lieu récurrent : nom, description, images de référence.
-- **Habillage** : logo en filigrane (position, opacité), générique d'ouverture (image + extrait
-  audio, position) et carton de fin (image + extrait audio facultatif, durée).
+- **Habillage** : logo en filigrane (position, opacité), générique d'ouverture (image ou vidéo +
+  extrait audio, position) et carton de fin (image ou vidéo + extrait audio facultatif, durée).
 - **Personnage** : nom, description, images de référence, voix attribuée (service + identifiant de
   voix + réglages + origine : bibliothèque, créée sur description, clonée avec accord enregistré).
 - **Épisode** : idée, ton, durée cible, étape courante (script, storyboard, vidéo, montage,

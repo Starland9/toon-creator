@@ -48,7 +48,7 @@ Aucun message d'erreur ne contient de secret (constitution II).
 | `character_remove_image` | `{ seriesId, characterId, image }` | `Series` |
 | `character_delete` | `{ seriesId, characterId }` | `Series` (refus si utilisé par un épisode non exporté → `Conflict`) |
 | `set_create` / `set_update` / `set_import_image` / `set_delete` | idem personnages | `Series` |
-| `branding_import` | `{ seriesId, slot: "logo" \| "intro" \| "endCard" \| "audio", path }` | `Series` |
+| `branding_import` | `{ seriesId, slot: "logo" \| "intro" \| "endCard" \| "audio", path }` | `Series` — `intro` et `endCard` acceptent une image ou une vidéo (2026-11-26), `logo` une image |
 | `branding_update` | `{ seriesId, patch }` | `Series` |
 | `voices_list` | `{ providerId, search?, cursor? }` | `{ voices: VoiceDto[], nextCursor? }` |
 | `voice_preview` | `{ providerId, voiceId, text, settings }` | `{ audioPath, cost: UsdMicros }` (payant si le service facture ; coût affiché avant via `estimate_voice_preview`) |

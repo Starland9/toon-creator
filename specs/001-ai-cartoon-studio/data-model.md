@@ -131,15 +131,18 @@ copiés dans `characters/<id>/voice-samples/`, consentement obligatoire avant to
 | Champ | Type | Défaut |
 |-------|------|--------|
 | `logo` | Option<`{ image: AssetPath, position: TopLeft\|TopRight\|BottomLeft\|BottomRight, opacity: f32 0..1, widthPct: f32 }`> | `TopLeft`, 0.85, 18 % de la largeur ; placé dans la zone sûre |
-| `intro` | Option<`{ image: AssetPath, audio: Option<AudioClip>, durationS: f32, position: AfterFirstShot\|Start }`> | durée = durée de l'extrait sinon 3 s ; `AfterFirstShot` (l'accroche reste en tête) |
-| `endCard` | Option<`{ image: AssetPath, audio: Option<AudioClip>, durationS: f32 }`> | durée = durée de l'extrait sinon 2 s ; image ajustée en 1080×1920 (fond flou si ratio différent) |
+| `intro` | Option<`{ media: AssetPath, audio: Option<AudioClip>, durationS: f32, position: AfterFirstShot\|Start }`> | `media` = image (PNG, JPEG, WebP) ou vidéo (MP4, MOV, WebM) ; durée = durée de l'extrait, sinon celle de la vidéo, sinon 3 s ; `AfterFirstShot` (l'accroche reste en tête) |
+| `endCard` | Option<`{ media: AssetPath, audio: Option<AudioClip>, durationS: f32 }`> | `media` comme l'intro ; durée = durée de l'extrait, sinon celle de la vidéo, sinon 2 s |
 | `audioFiles` | Vec<AssetPath> | fichiers audio d'habillage importés (`branding/audio-NN.<ext>`), ex. le générique de la chaîne |
 
 `AudioClip { file: AssetPath, inS: f32, outS: f32, fadeOutS: f32 }` — extrait d'un fichier audio
 d'habillage ; `0 ≤ inS < outS ≤ durée du fichier` ; défaut `fadeOutS = 0.3`. Les segments
 d'habillage (intro, carton de fin) sont des **segments vidéo à part entière** dans la timeline :
 leur son n'est jamais mixé sous une réplique, et la musique de fond est coupée pendant ces
-segments.
+segments. Le `media` (image ou vidéo) est ajusté en 1080×1920 sur un fond flou s'il n'est pas en
+9:16 ; le son propre d'une vidéo est retiré ; une vidéo plus courte que le segment garde sa
+dernière image, une vidéo plus longue est coupée. Le champ s'appelait `image` avant le
+2026-11-26 : cette ancienne clé est toujours lue (et réécrite en `media`).
 
 Images de référence : de préférence un seul personnage, sans texte incrusté ; l'interface le
 rappelle à l'import (une affiche avec texte reste acceptée).
