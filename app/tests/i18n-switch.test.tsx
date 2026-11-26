@@ -54,6 +54,7 @@ const FAL: ProviderInfo = {
   id: "fal",
   displayName: "fal.ai",
   capabilities: ["Image", "Video"],
+  needsKey: true,
   hasKey: false,
   status: "Unknown",
   lastVerifiedAt: null,

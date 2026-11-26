@@ -49,6 +49,15 @@ export const commands = {
 	 */
 	providerDeleteKey: (providerId: string, options?: InvokeOptions) => __TAURI_INVOKE<ProviderInfo>("provider_delete_key", { providerId }, options),
 	/**
+	 *  Sets the address of a service that runs on the machine (the local voice service `voix`),
+	 *  or goes back to its default one with `null` (or a blank text). It takes effect at once, no
+	 *  restart is needed; the status goes back to `Unknown` and nothing is called: the screen follows
+	 *  with `provider_verify`. Refused (`Validation`) when the text is not an `http://` or `https://`
+	 *  address (`providers.<id>.baseUrl` / `baseUrl.invalid`) or when the service is in the cloud
+	 *  (`baseUrl.notSupported`).
+	 */
+	providerSetBaseUrl: (providerId: string, baseUrl: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ProviderInfo>("provider_set_base_url", { providerId, baseUrl }, options),
+	/**
 	 *  The models the connected services offer for `capability`, or for every step when it is absent
 	 *  (in the order of the steps). Withdrawn (`deprecated`) models are left out, and so are the
 	 *  models of a service that is not connected.
@@ -1270,6 +1279,17 @@ takeId: TakeId } |
 /**  The file. */
 path: string };
 
+/**  Licence of a model's outputs (FR-041). */
+export type ModelLicense = {
+	/**  Name shown to the user (`"CC BY-NC 4.0"`, `"MIT"`...). */
+	name: string,
+	/**
+	 *  What the model produces may be used commercially. `false` is flagged in the model and
+	 *  voice choices, and confirmed at export.
+	 */
+	commercialUse: boolean,
+};
+
 /**  Technical limits of a model. Every field is optional in the file. */
 export type ModelLimits = {
 	/**  Shortest accepted duration, in seconds. */
@@ -1328,6 +1348,11 @@ export type ModelSpec = {
 	stripAudio?: boolean,
 	/**  Withdrawn model: still resolvable for old projects, but not to be offered any more. */
 	deprecated?: boolean,
+	/**
+	 *  Licence of what the model produces. Absent: the conditions of the service apply, and
+	 *  nothing is flagged.
+	 */
+	license?: ModelLicense | null,
 };
 
 /**  The background music. */
@@ -1459,17 +1484,34 @@ export type ProviderInfo = {
 	displayName: string,
 	/**  The steps it can serve. */
 	capabilities: Capability[],
-	/**  A key is stored in the keychain. */
+	/**
+	 *  The service needs an API key. `false` for the local voice service (`voix`): the screen
+	 *  shows its address and « Verify » instead of a key field.
+	 */
+	needsKey: boolean,
+	/**  A key is stored in the keychain (always `false` for a service that needs none). */
 	hasKey: boolean,
-	/**  Outcome of the last check of that key (`Unknown` without a key). */
+	/**  Outcome of the last check (`Unknown` for a service that needs a key and has none). */
 	status: ConnectionStatus,
-	/**  When the key was last found valid. */
+	/**  When the service was last found working. */
 	lastVerifiedAt: string | null,
+	/**  The address the user chose for a service that runs on the machine; `null` = the default. */
+	baseUrl?: string | null,
+	/**
+	 *  The address that applies when none was chosen (`http://127.0.0.1:8767` for `voix`);
+	 *  absent for the services of the cloud.
+	 */
+	defaultBaseUrl?: string | null,
 	/**
 	 *  What the check that has just been run says about the account; only present in the answer
 	 *  of a check that accepted the key.
 	 */
 	account?: ProviderAccount | null,
+	/**
+	 *  Why the check that has just been run failed (English, any key masked); only present in the
+	 *  answer of a check that failed. For `voix` it says to run `voix api on`.
+	 */
+	lastError?: string | null,
 };
 
 /**  Per-provider settings (never the key). */
@@ -1480,6 +1522,12 @@ export type ProviderSettings = {
 	lastVerifiedAt?: string | null,
 	/**  Outcome of the last verification. */
 	lastStatus?: ConnectionStatus,
+	/**
+	 *  Address of a service that runs on the creator's machine (the local voice service `voix`:
+	 *  `http://127.0.0.1:8767` unless set). `None` = the default address, and nothing is written.
+	 *  Files written before this field existed read as `None`.
+	 */
+	baseUrl?: string | null,
 };
 
 /**
@@ -2081,6 +2129,14 @@ export type VoiceAssignment = {
 	origin: VoiceOrigin,
 	/**  Synthesis settings. */
 	settings?: VoiceSettings,
+	/**
+	 *  The catalog model (`modelId`, of `provider`) this voice is bound to. `None` means any
+	 *  voice model of the provider (ElevenLabs). A service with several engines whose voices are
+	 *  not interchangeable (the local `voix` service: `voxtral` and `ming`) sets it, and the
+	 *  voice is then only ever sent to that model. Files written before this field existed read
+	 *  as `None`, and `None` is not written.
+	 */
+	model?: string | null,
 };
 
 /**

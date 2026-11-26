@@ -72,6 +72,7 @@ pub(crate) use voices::{PREVIEWS_DIR, audio_extension, write_preview};
 
 use crate::engine::Engine;
 use crate::error::{AppError, AppErrorKind};
+use crate::providers::bound_to_its_model;
 
 /// Reference images of a character (data-model.md `Character.referenceImages`).
 const CHARACTER_IMAGES_MAX: usize = 8;
@@ -462,7 +463,8 @@ impl Engine {
                 if let Some(voice) = &voice {
                     check_voice_origin(character.voice.as_ref(), voice, position)?;
                 }
-                character.voice = voice;
+                // A voice of the local voice service is bound to the engine its id names.
+                character.voice = voice.map(bound_to_its_model);
             }
             Ok(())
         })

@@ -25,10 +25,11 @@ Aucun message d'erreur ne contient de secret (constitution II).
 |----------|--------|--------|
 | `settings_get` | — | `AppSettings` |
 | `settings_update` | `SettingsPatch` (langue, budget par défaut, modèles par défaut, ffmpegPath, workspaceDir) | `AppSettings` |
-| `providers_list` | — | `ProviderInfo[]` `{ id, displayName, capabilities, hasKey, status, lastVerifiedAt }` |
-| `provider_set_key` | `{ providerId, key }` | `ProviderInfo` (la clé part dans le trousseau, n'est jamais renvoyée) |
-| `provider_verify` | `{ providerId }` | `ProviderInfo` (+ `account?: { creditUsd?, label? }`) |
-| `provider_delete_key` | `{ providerId }` | `ProviderInfo` |
+| `providers_list` | — | `ProviderInfo[]` `{ id, displayName, capabilities, needsKey, hasKey, status, lastVerifiedAt, baseUrl?, defaultBaseUrl? }` — `needsKey: false` pour le service local `voix` (aucune clé, `hasKey` toujours faux) ; `baseUrl` = adresse choisie, `defaultBaseUrl` = adresse qui s'applique sinon (seulement pour un service qui tourne sur la machine) |
+| `provider_set_key` | `{ providerId, key }` | `ProviderInfo` (la clé part dans le trousseau, n'est jamais renvoyée) ; `Validation` `key.notNeeded` pour un service sans clé (`voix`) : le trousseau n'est pas touché |
+| `provider_verify` | `{ providerId }` | `ProviderInfo` (+ `account?: { creditUsd?, label? }` si la vérification réussit, `lastError?` si elle échoue). `voix` : `GET /etat` → `Connected`, ou `Unreachable` avec `lastError` qui indique de lancer `voix api on` ; ses modèles ne sont proposés que s'il est `Connected` |
+| `provider_delete_key` | `{ providerId }` | `ProviderInfo` ; `Validation` `key.notNeeded` pour `voix` |
+| `provider_set_base_url` | `{ providerId, baseUrl: string \| null }` | `ProviderInfo` — règle l'adresse d'un service qui tourne sur la machine (`voix`, défaut `http://127.0.0.1:8767`) ; `null` ou texte vide = adresse par défaut. Prise en compte **tout de suite, sans redémarrage** (l'adaptateur est remplacé) ; le statut revient à `Unknown`, rien n'est appelé : l'écran enchaîne avec `provider_verify`. `Validation` : `baseUrl.invalid` (pas une adresse `http://` ou `https://`, chemin `providers.<id>.baseUrl`) ou `baseUrl.notSupported` (service dans le nuage). Au démarrage, l'adresse enregistrée l'emporte sur la variable `TOON_VOIX_BASE_URL`, qui l'emporte sur le défaut |
 | `catalog_list` | `{ capability? }` | `ModelSpecDto[]` (seulement les modèles dont le service est connecté ; `deprecated` exclus) |
 | `catalog_warnings` | — | `string[]` (entrées de catalogue ignorées) |
 | `doctor` | — | `{ ffmpeg: { found, version, hasLibass, path }, keychain: { available } }` |

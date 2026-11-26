@@ -30,7 +30,10 @@ pub use http::HttpClient;
 pub use params::{
     GenericParams, build_body, effective_duration_s, extract_media, extract_media_at,
 };
-pub use providers::{default_registry, default_registry_for, default_registry_with, register_voix};
+pub use providers::{
+    apply_base_url, default_base_url, default_registry, default_registry_for,
+    default_registry_with, register_voix,
+};
 pub use registry::ProviderRegistry;
 pub use types::{
     DesignPreview, GenOutput, GenRequest, ImageRequest, LipSyncRequest, LocalFile, MediaPayload,

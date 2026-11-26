@@ -11,7 +11,8 @@ use tc_domain::JobId;
 use tc_engine::{
     AppError, CATALOG_OVERRIDE_FILE, Engine, EngineConfig, EngineEvent, EventSink, JobTiming,
 };
-use tc_providers::default_registry_for;
+use tc_providers::voix::VoixConfig;
+use tc_providers::{default_registry_for, register_voix};
 use tc_store::db::JobState;
 use tc_store::workspace::{default_workspace_dir, expand_home};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -64,10 +65,14 @@ pub async fn open_engine(
     // The registry needs a model of the catalog to check the keys of fal.
     let (catalog, _) = Catalog::load_embedded(Some(&catalog_override_path(&workspace_dir)));
     let (sender, receiver) = unbounded_channel();
+    // The local voice service needs no key: at the address of `TOON_VOIX_BASE_URL`, else the
+    // default one. The engine puts the address of the settings (`providers.voix.baseUrl`) on top.
+    let mut registry = default_registry_for(&catalog);
+    register_voix(&mut registry, VoixConfig::from_env());
     let engine = Engine::open(EngineConfig {
         workspace_dir,
         secret_store: tc_secrets::from_env(),
-        registry: default_registry_for(&catalog),
+        registry,
         event_sink: Arc::new(CliSink::new(sender)),
         catalog_override: None,
     })

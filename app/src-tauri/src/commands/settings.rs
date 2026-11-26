@@ -147,6 +147,23 @@ pub async fn provider_delete_key(
     Ok(delete_provider_key(&engine, &provider_id).await?)
 }
 
+/// Sets the address of a service that runs on the machine (the local voice service `voix`),
+/// or goes back to its default one with `null` (or a blank text). It takes effect at once, no
+/// restart is needed; the status goes back to `Unknown` and nothing is called: the screen follows
+/// with `provider_verify`. Refused (`Validation`) when the text is not an `http://` or `https://`
+/// address (`providers.<id>.baseUrl` / `baseUrl.invalid`) or when the service is in the cloud
+/// (`baseUrl.notSupported`).
+#[tauri::command]
+#[specta::specta]
+pub async fn provider_set_base_url(
+    shell: State<'_, Shell>,
+    provider_id: ProviderId,
+    base_url: Option<String>,
+) -> Result<ProviderInfoDto, CommandError> {
+    let engine = shell.engine()?;
+    Ok(set_provider_base_url(&engine, &provider_id, base_url).await?)
+}
+
 /// The logic of [`providers_list`].
 pub async fn list_providers(engine: &Engine) -> Vec<ProviderInfoDto> {
     engine
@@ -168,6 +185,22 @@ pub async fn set_provider_key(
     key: SecretString,
 ) -> Result<ProviderInfoDto, AppError> {
     engine.set_key(provider, key).await.map(Into::into)
+}
+
+/// The logic of [`provider_set_base_url`].
+///
+/// # Errors
+///
+/// See [`Engine::set_provider_base_url`].
+pub async fn set_provider_base_url(
+    engine: &Engine,
+    provider: &ProviderId,
+    base_url: Option<String>,
+) -> Result<ProviderInfoDto, AppError> {
+    engine
+        .set_provider_base_url(provider, base_url)
+        .await
+        .map(Into::into)
 }
 
 /// The logic of [`provider_verify`].
@@ -314,14 +347,15 @@ mod tests {
         AppSettings, Capability, ConnectionStatus, ModelRef, ProviderId, UiLanguage, UsdMicros,
     };
     use tc_engine::{AppErrorKind, Engine, EngineConfig, NullSink};
-    use tc_providers::ProviderRegistry;
+    use tc_providers::voix::VoixConfig;
+    use tc_providers::{ProviderRegistry, register_voix};
     use tc_secrets::{MemoryStore, SecretStore as _};
     use tc_store::settings::{SETTINGS_FILE, load_settings};
     use tc_testkit::audit::{secrets_audit, test_keys};
     use tc_testkit::media::ffmpeg_available;
     use tc_testkit::mock::{MockProvider, MockProviders};
     use wiremock::matchers::{method, path};
-    use wiremock::{Mock, ResponseTemplate};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
 
     use super::*;
     use crate::error::{CommandError, ErrorKind};
@@ -356,6 +390,14 @@ mod tests {
             let env = Self::with(MockProviders::start().await, registry, None).await;
             drop(mocks);
             env
+        }
+
+        /// The three services and the local voice service, which answers at `voix_url`.
+        async fn with_voix_at(voix_url: &str) -> Self {
+            let mocks = MockProviders::start().await;
+            let mut registry = mocks.registry();
+            register_voix(&mut registry, VoixConfig::with_base_url(voix_url));
+            Self::with(mocks, registry, None).await
         }
 
         async fn with_catalog_override(content: &str) -> Self {
@@ -436,14 +478,21 @@ mod tests {
     // ---------------------------------------------------------------------------- providers_list
 
     #[tokio::test]
-    async fn the_three_services_are_listed_without_a_key_at_first() {
+    async fn the_services_are_listed_without_a_key_at_first() {
         let env = Env::new().await;
 
         let listed = list_providers(&env.engine).await;
 
+        // The local voice service is in the catalog even when it has no adapter.
         let ids: Vec<&str> = listed.iter().map(|info| info.id.as_str()).collect();
-        assert_eq!(ids, ["elevenlabs", "fal", "openrouter"]);
+        assert_eq!(ids, ["elevenlabs", "fal", "openrouter", "voix"]);
         assert!(listed.iter().all(|info| !info.has_key));
+        let needing_a_key: Vec<&str> = listed
+            .iter()
+            .filter(|info| info.needs_key)
+            .map(|info| info.id.as_str())
+            .collect();
+        assert_eq!(needing_a_key, ["elevenlabs", "fal", "openrouter"]);
         assert!(
             listed
                 .iter()
@@ -474,9 +523,119 @@ mod tests {
                 "hasKey",
                 "id",
                 "lastVerifiedAt",
+                "needsKey",
                 "status"
             ]
         );
+    }
+
+    // ----------------------------------------------------- provider_set_base_url (local service)
+
+    #[tokio::test]
+    async fn the_address_of_the_local_service_is_set_then_checked_at_the_new_address() {
+        let before = MockServer::start().await;
+        let after = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/etat"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "service": "voix", "version": "1.0", "moteurs_charges": ["ming"]
+            })))
+            .mount(&after)
+            .await;
+        let env = Env::with_voix_at(&before.uri()).await;
+
+        let set = set_provider_base_url(&env.engine, &pid("voix"), Some(after.uri()))
+            .await
+            .expect("an address");
+        assert_eq!(set.base_url.as_deref(), Some(after.uri().as_str()));
+        assert_eq!(set.status, ConnectionStatus::Unknown);
+        assert!(!set.needs_key && !set.has_key);
+
+        let verified = verify_provider(&env.engine, &pid("voix"))
+            .await
+            .expect("verified");
+        assert_eq!(verified.status, ConnectionStatus::Connected);
+        assert!(verified.last_error.is_none());
+        assert_eq!(after.received_requests().await.expect("requests").len(), 1);
+        assert!(
+            before
+                .received_requests()
+                .await
+                .expect("requests")
+                .is_empty()
+        );
+        let saved = load_settings(&env.root().join(SETTINGS_FILE)).expect("settings");
+        assert_eq!(
+            saved.providers[&pid("voix")].base_url.as_deref(),
+            Some(after.uri().as_str())
+        );
+        // The local service is listed and unlocks its models, with no key anywhere.
+        let models = list_catalog(&env.engine, Some(Capability::Voice)).await;
+        assert!(has_models(&models, "voix"));
+        assert!(env.secrets.get("voix").await.expect("keychain").is_none());
+    }
+
+    #[tokio::test]
+    async fn a_stopped_local_service_is_unreachable_with_the_command_to_start_it() {
+        let env = Env::with_voix_at("http://127.0.0.1:9").await;
+        // An address on which nothing listens (the port was free a moment ago), set once the
+        // servers of the environment are up so that none of them can take it over.
+        let free = std::net::TcpListener::bind("127.0.0.1:0").expect("a free port");
+        let address = format!("http://{}", free.local_addr().expect("its address"));
+        drop(free);
+        set_provider_base_url(&env.engine, &pid("voix"), Some(address))
+            .await
+            .expect("an address");
+
+        let info = verify_provider(&env.engine, &pid("voix"))
+            .await
+            .expect("an answer, not an error");
+
+        assert_eq!(info.status, ConnectionStatus::Unreachable);
+        let json = serde_json::to_value(&info).expect("json");
+        assert!(
+            json["lastError"]
+                .as_str()
+                .is_some_and(|reason| reason.contains("voix api on")),
+            "{json}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_wrong_address_or_a_service_of_the_cloud_is_refused() {
+        let env = Env::with_voix_at("http://127.0.0.1:9").await;
+
+        let wrong = set_provider_base_url(&env.engine, &pid("voix"), Some("voix.local".into()))
+            .await
+            .expect_err("not an http address");
+        let cloud =
+            set_provider_base_url(&env.engine, &pid("fal"), Some("http://127.0.0.1:9".into()))
+                .await
+                .expect_err("fal is in the cloud");
+        let nobody = set_provider_base_url(&env.engine, &pid("nowhere"), None)
+            .await
+            .expect_err("nobody knows it");
+
+        assert_eq!(wrong.kind, AppErrorKind::Validation);
+        assert_eq!(cloud.kind, AppErrorKind::Validation);
+        assert_eq!(nobody.kind, AppErrorKind::NotFound);
+        assert_eq!(
+            get_settings(&env.engine).providers.get(&pid("voix")),
+            None,
+            "nothing was saved"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_key_is_refused_for_the_local_service_without_touching_the_keychain() {
+        let env = Env::with_voix_at("http://127.0.0.1:9").await;
+
+        let error = set_provider_key(&env.engine, &pid("voix"), secret("some-key-0123456789"))
+            .await
+            .expect_err("no key for this service");
+
+        assert_eq!(error.kind, AppErrorKind::Validation);
+        assert!(env.secrets.get("voix").await.expect("keychain").is_none());
     }
 
     // ----------------------------------------------------------------- provider_set_key (scenario 1)

@@ -18,7 +18,8 @@ use tc_engine::pipeline::register_pipeline_handlers;
 use tc_engine::{
     AppError, CATALOG_OVERRIDE_FILE, Engine, EngineConfig, EventSink, register_edit_handlers,
 };
-use tc_providers::default_registry_for;
+use tc_providers::voix::VoixConfig;
+use tc_providers::{default_registry_for, register_voix};
 use tc_secrets::SecretStore;
 use tc_store::settings::{SETTINGS_FILE, load_settings};
 use tc_store::workspace::workspace_dir_from_settings;
@@ -190,7 +191,11 @@ async fn open(
     // that no model name is written in the code (constitution I). The engine loads the same
     // catalog (and reports its warnings); a missing override file is normal.
     let (catalog, _) = Catalog::load_embedded(Some(&workspace_dir.join(CATALOG_OVERRIDE_FILE)));
-    let registry = default_registry_for(&catalog);
+    let mut registry = default_registry_for(&catalog);
+    // The local voice service, which needs no key: at the address of the environment, else the
+    // default one. The engine puts the address of the settings (`providers.voix.baseUrl`) on top
+    // when it opens, and again when the user changes it.
+    register_voix(&mut registry, VoixConfig::from_env());
     let engine = Engine::open(EngineConfig {
         workspace_dir: workspace_dir.to_owned(),
         secret_store,
@@ -334,6 +339,44 @@ mod tests {
     }
 
     // ----------------------------------------------------------------------------------- startup
+
+    #[tokio::test]
+    async fn the_local_voice_service_is_registered_at_the_address_of_the_settings() {
+        use tc_domain::{ConnectionStatus, ProviderId};
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let service = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/etat"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"service": "voix"})))
+            .mount(&service)
+            .await;
+        let workspace = tempfile::tempdir().expect("temp dir");
+        // `workspaceDir` points at the folder itself: without it the settings would designate
+        // the real `~/ToonCreator` of whoever runs the tests.
+        let settings = json!({
+            "workspaceDir": workspace.path().to_str().expect("utf-8"),
+            "providers": { "voix": { "baseUrl": service.uri() } },
+        });
+        fs::write(workspace.path().join(SETTINGS_FILE), settings.to_string()).expect("write");
+        let voix = ProviderId::new("voix").expect("provider id");
+
+        let shell = Shell::start(config(workspace.path())).await;
+
+        let engine = shell.engine().expect("the engine started");
+        assert!(engine.registry().get(&voix).is_some(), "registered");
+        assert!(engine.registry().voice_library(&voix).is_some());
+        let info = engine.verify(&voix).await.expect("a check");
+        assert_eq!(info.status, ConnectionStatus::Connected);
+        assert_eq!(info.base_url.as_deref(), Some(service.uri().as_str()));
+        assert_eq!(
+            service.received_requests().await.expect("requests").len(),
+            1,
+            "the check went to the address of the settings"
+        );
+        shell.close().await;
+    }
 
     #[tokio::test]
     async fn starts_the_engine_and_the_media_server_on_the_workspace() {

@@ -54,6 +54,7 @@ use tc_store::{ImportKind, ImportedFile};
 
 use crate::engine::Engine;
 use crate::error::{AppError, AppErrorKind};
+use crate::providers::bound_to_its_model;
 use crate::series::{
     PREVIEWS_DIR, audio_extension, import_numbered_blocking, remove_file_quietly, validate_series,
     write_preview,
@@ -285,7 +286,8 @@ impl Engine {
             settings: VoiceSettings::default(),
             model: None,
         };
-        self.assign_voice(series_id, character_id, voice)
+        // A voice of the local voice service (`ming:description`) is bound to its engine.
+        self.assign_voice(series_id, character_id, bound_to_its_model(voice))
             .await
             .inspect_err(|_| {
                 tracing::warn!(%provider, %voice_id, "the designed voice was saved at the service but could not be assigned");

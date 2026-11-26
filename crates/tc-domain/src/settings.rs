@@ -51,6 +51,11 @@ pub struct ProviderSettings {
     pub last_verified_at: Option<Timestamp>,
     /// Outcome of the last verification.
     pub last_status: ConnectionStatus,
+    /// Address of a service that runs on the creator's machine (the local voice service `voix`:
+    /// `http://127.0.0.1:8767` unless set). `None` = the default address, and nothing is written.
+    /// Files written before this field existed read as `None`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base_url: Option<String>,
 }
 
 /// `settings.json`. Every field has a default so that a partial or hand-edited file loads.
@@ -116,6 +121,11 @@ impl AppSettings {
             for (capability, model) in &self.default_models {
                 model.check(&format!("defaultModels.{capability}"), out);
             }
+            for (provider, saved) in &self.providers {
+                if let Some(base_url) = &saved.base_url {
+                    check_base_url(out, &format!("providers.{provider}.baseUrl"), base_url);
+                }
+            }
             if self.max_concurrent_jobs_per_provider == 0 {
                 out.push(
                     ValidationError::new(
@@ -126,6 +136,23 @@ impl AppSettings {
                 );
             }
         })
+    }
+}
+
+/// A service address: `http://` or `https://`, then a host, no blank and no `?`/`#` (the adapters
+/// add their own paths). Nothing is resolved nor contacted here.
+fn check_base_url(out: &mut Vec<ValidationError>, path: &str, base_url: &str) {
+    let rest = base_url
+        .strip_prefix("http://")
+        .or_else(|| base_url.strip_prefix("https://"));
+    let valid = rest.is_some_and(|rest| {
+        let host = rest.split('/').next().unwrap_or_default();
+        !host.is_empty()
+            && !host.starts_with(':')
+            && !base_url.contains(|c: char| c.is_whitespace() || c == '?' || c == '#')
+    });
+    if !valid {
+        out.push(ValidationError::new(path, "baseUrl.invalid"));
     }
 }
 
@@ -185,6 +212,7 @@ mod tests {
                 enabled: true,
                 last_verified_at: Some("2026-11-25T22:00:00Z".parse().unwrap()),
                 last_status: ConnectionStatus::Connected,
+                base_url: None,
             },
         );
         let json = serde_json::to_value(&s).unwrap();
@@ -285,6 +313,70 @@ mod tests {
             );
         }
         assert_eq!(got.len(), 5);
+    }
+
+    #[test]
+    fn a_service_address_is_optional_and_not_written_when_absent() {
+        let without: ProviderSettings = serde_json::from_value(json!({"enabled": true})).unwrap();
+        assert_eq!(without.base_url, None);
+        assert_eq!(
+            serde_json::to_value(&without).unwrap(),
+            json!({"enabled": true, "lastVerifiedAt": null, "lastStatus": "Unknown"}),
+            "an old file reads unchanged and is written back unchanged"
+        );
+
+        let with: ProviderSettings =
+            serde_json::from_value(json!({"baseUrl": "http://127.0.0.1:8767"})).unwrap();
+        assert_eq!(with.base_url.as_deref(), Some("http://127.0.0.1:8767"));
+        assert_eq!(
+            serde_json::to_value(&with).unwrap()["baseUrl"],
+            "http://127.0.0.1:8767"
+        );
+    }
+
+    #[test]
+    fn service_addresses_are_http_urls_without_blanks() {
+        let provider = ProviderId::new("voix").unwrap();
+        let violations = |base_url: &str| {
+            let mut s = AppSettings::default();
+            s.providers.insert(
+                provider.clone(),
+                ProviderSettings {
+                    base_url: Some(base_url.to_owned()),
+                    ..ProviderSettings::default()
+                },
+            );
+            codes(s.validate())
+        };
+        for good in [
+            "http://127.0.0.1:8767",
+            "http://localhost:8767/",
+            "https://voix.example.org",
+            "http://192.168.1.20:8767/api",
+        ] {
+            assert!(violations(good).is_empty(), "{good}");
+        }
+        for bad in [
+            "",
+            "  ",
+            "127.0.0.1:8767",
+            "ftp://127.0.0.1",
+            "http://",
+            "http:///path",
+            "http://:8767",
+            "http://127.0.0.1 :8767",
+            "http://127.0.0.1:8767?x=1",
+            "http://127.0.0.1:8767/#top",
+        ] {
+            assert_eq!(
+                violations(bad),
+                [(
+                    "providers.voix.baseUrl".to_owned(),
+                    "baseUrl.invalid".to_owned()
+                )],
+                "{bad:?}"
+            );
+        }
     }
 
     #[test]

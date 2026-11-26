@@ -23,6 +23,10 @@ use wiremock::matchers::{body_partial_json, header_exists, method, path_regex};
 use wiremock::{Mock, ResponseTemplate};
 
 /// The exit codes of contracts/cli.md.
+/// Where the local voice service is said to be in these tests: nothing listens there (the
+/// discard port), so that no test can reach the real service on `http://127.0.0.1:8767`.
+pub const UNUSED_VOIX_URL: &str = "http://127.0.0.1:9";
+
 pub const OK: i32 = 0;
 pub const USAGE: i32 = 1;
 pub const BUSINESS: i32 = 2;
@@ -95,7 +99,9 @@ impl Env {
             .env("TOON_JOB_POLL_MS", "20")
             .env("TOON_FONTS_DIR", fonts_dir())
             .envs(test_keys().env_pairs())
-            .envs(self.mocks.env_vars());
+            .envs(self.mocks.env_vars())
+            // The local voice service: an address where nothing listens, never the real one.
+            .env("TOON_VOIX_BASE_URL", UNUSED_VOIX_URL);
         command
     }
 
@@ -110,6 +116,7 @@ impl Env {
             .env("TOON_SECRET_STORE", "memory")
             .env("TOON_JOB_POLL_MS", "20")
             .envs(self.mocks.env_vars())
+            .env("TOON_VOIX_BASE_URL", UNUSED_VOIX_URL)
             .timeout(Duration::from_secs(120));
         command
     }

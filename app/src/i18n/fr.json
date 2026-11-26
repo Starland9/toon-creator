@@ -1364,7 +1364,12 @@
       "empty": "Aucun modèle n'est choisi."
     },
     "key": {
-      "empty": "La clé API est vide : collez-la avant d'enregistrer."
+      "empty": "La clé API est vide : collez-la avant d'enregistrer.",
+      "notNeeded": "Ce service n'a pas besoin de clé API."
+    },
+    "baseUrl": {
+      "invalid": "L'adresse n'est pas valide : écrivez-la sous la forme http://127.0.0.1:8767.",
+      "notSupported": "L'adresse de ce service ne peut pas être changée."
     },
     "workspaceDir": {
       "empty": "Le dossier de travail est vide : choisissez un dossier."
@@ -1486,6 +1491,7 @@
       "ffmpegFailed": "ffmpeg a échoué pendant l'étape « {{step}} » du rendu.",
       "io": "Un fichier du rendu n'a pas pu être lu ou écrit ({{context}}). Vérifiez l'espace disque."
     },
+    "noncommercialExport": "Cet épisode contient des voix sous licence non commerciale ({{models}}) : confirmez pour exporter quand même.",
     "cover": {
       "noKeyframe": "Aucun plan n'a d'image clé : il n'y a rien pour dessiner la couverture.",
       "shotWithoutKeyframe": "Le plan choisi n'a pas d'image clé : choisissez-en un autre."

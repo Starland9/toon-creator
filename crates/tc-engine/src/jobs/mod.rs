@@ -434,7 +434,7 @@ pub(crate) struct JobRuntime {
     wake: Arc<Notify>,
     /// Jobs a task is working on: the dispatcher never starts a second task for one.
     claimed: Mutex<HashSet<JobId>>,
-    /// One gate per provider (`maxConcurrentJobsPerProvider`).
+    /// One gate per provider (`maxConcurrentJobsPerProvider`, or the limit of the service).
     gates: Mutex<HashMap<ProviderId, Arc<Semaphore>>>,
     /// The dispatcher and the job tasks; `None` while the queue is not running.
     tasks: Mutex<Option<JoinSet<()>>>,

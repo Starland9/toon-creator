@@ -29,6 +29,7 @@ use crate::cache::fingerprint;
 use crate::engine::Engine;
 use crate::error::{AppError, AppErrorKind};
 use crate::jobs::DbUploadCache;
+use crate::providers::voice_model_for;
 
 /// The longest text of a preview, in characters. With no episode there is no spending cap to
 /// protect the user from an expensive click, so the size of the request is capped instead (at
@@ -145,6 +146,8 @@ impl Engine {
     /// (`model`, see [`tc_domain::VoiceAssignment::model`]) instead of the voice model chosen
     /// for the provider: a voice of the local service only works with its own engine. The model
     /// is part of the cache key, so the same voice and text on two models are two previews.
+    /// Without `model`, the voices of the local service are spoken by the engine their id names
+    /// (`voxtral:...`, `ming:style:...`).
     ///
     /// # Errors
     ///
@@ -173,6 +176,9 @@ impl Engine {
             return Err(violations.into());
         }
 
+        // A voice of a service with several engines is only spoken by its own (the local voice
+        // service): the library voice ids say which, so a listening needs no model chosen.
+        let model = model.or_else(|| voice_model_for(provider, voice_id.trim()));
         let model = self.voice_preview_model(provider, model)?;
         let request = VoiceRequest {
             voice_id: voice_id.trim().to_owned(),

@@ -1364,7 +1364,12 @@
       "empty": "No model is chosen."
     },
     "key": {
-      "empty": "The API key is empty: paste it before saving."
+      "empty": "The API key is empty: paste it before saving.",
+      "notNeeded": "This service needs no API key."
+    },
+    "baseUrl": {
+      "invalid": "The address is not valid: write it like http://127.0.0.1:8767.",
+      "notSupported": "The address of this service cannot be changed."
     },
     "workspaceDir": {
       "empty": "The workspace folder is empty: choose a folder."
@@ -1486,6 +1491,7 @@
       "ffmpegFailed": "ffmpeg failed during the “{{step}}” step of the render.",
       "io": "A render file could not be read or written ({{context}}). Check the disk space."
     },
+    "noncommercialExport": "This episode contains voices under a non-commercial licence ({{models}}): confirm to export anyway.",
     "cover": {
       "noKeyframe": "No shot has a key image: there is nothing to draw the cover from.",
       "shotWithoutKeyframe": "The chosen shot has no key image: choose another one."

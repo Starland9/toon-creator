@@ -264,16 +264,30 @@ pub struct ProviderInfoDto {
     pub display_name: String,
     /// The steps it can serve.
     pub capabilities: Vec<Capability>,
-    /// A key is stored in the keychain.
+    /// The service needs an API key. `false` for the local voice service (`voix`): the screen
+    /// shows its address and « Verify » instead of a key field.
+    pub needs_key: bool,
+    /// A key is stored in the keychain (always `false` for a service that needs none).
     pub has_key: bool,
-    /// Outcome of the last check of that key (`Unknown` without a key).
+    /// Outcome of the last check (`Unknown` for a service that needs a key and has none).
     pub status: ConnectionStatus,
-    /// When the key was last found valid.
+    /// When the service was last found working.
     pub last_verified_at: Option<Timestamp>,
+    /// The address the user chose for a service that runs on the machine; `null` = the default.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base_url: Option<String>,
+    /// The address that applies when none was chosen (`http://127.0.0.1:8767` for `voix`);
+    /// absent for the services of the cloud.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub default_base_url: Option<String>,
     /// What the check that has just been run says about the account; only present in the answer
     /// of a check that accepted the key.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub account: Option<ProviderAccount>,
+    /// Why the check that has just been run failed (English, any key masked); only present in the
+    /// answer of a check that failed. For `voix` it says to run `voix api on`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
 }
 
 impl From<tc_engine::ProviderInfo> for ProviderInfoDto {
@@ -282,10 +296,14 @@ impl From<tc_engine::ProviderInfo> for ProviderInfoDto {
             id: info.id,
             display_name: info.display_name,
             capabilities: info.capabilities,
+            needs_key: info.needs_key,
             has_key: info.has_key,
             status: info.status,
             last_verified_at: info.last_verified_at,
+            base_url: info.base_url,
+            default_base_url: info.default_base_url,
             account: info.account.map(ProviderAccount::from),
+            last_error: info.last_error,
         }
     }
 }
@@ -813,10 +831,14 @@ mod tests {
             id: ProviderId::new("fal").expect("provider id"),
             display_name: "fal.ai".to_owned(),
             capabilities: vec![Capability::Image, Capability::Video],
+            needs_key: true,
             has_key: true,
             status: tc_domain::ConnectionStatus::Connected,
             last_verified_at: Some(tc_domain::now()),
+            base_url: None,
+            default_base_url: None,
             account,
+            last_error: None,
         }
     }
 
@@ -838,6 +860,26 @@ mod tests {
 
             assert_eq!(wire(&mirrored), wire(&engine));
         }
+    }
+
+    #[test]
+    fn provider_dto_of_the_local_service_carries_its_address_and_the_reason_of_a_failure() {
+        let mut engine = engine_provider(None);
+        engine.id = ProviderId::new("voix").expect("provider id");
+        engine.needs_key = false;
+        engine.has_key = false;
+        engine.status = tc_domain::ConnectionStatus::Unreachable;
+        engine.base_url = Some("http://192.168.1.20:8767".to_owned());
+        engine.default_base_url = Some("http://127.0.0.1:8767".to_owned());
+        engine.last_error = Some("start it with `voix api on`".to_owned());
+
+        let json = wire(&ProviderInfoDto::from(engine.clone()));
+
+        assert_eq!(json, wire(&engine));
+        assert_eq!(json["needsKey"], false);
+        assert_eq!(json["baseUrl"], "http://192.168.1.20:8767");
+        assert_eq!(json["defaultBaseUrl"], "http://127.0.0.1:8767");
+        assert_eq!(json["lastError"], "start it with `voix api on`");
     }
 
     #[test]

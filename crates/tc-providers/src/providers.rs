@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use tc_catalog::Catalog;
-use tc_domain::Capability;
+use tc_domain::{Capability, ProviderId};
 
 use crate::adapter::ProviderAdapter;
 use crate::elevenlabs::ElevenLabsAdapter;
@@ -11,7 +11,7 @@ use crate::fal::{self, DEFAULT_VERIFY_ENDPOINT_ID, FalAdapter, FalConfig};
 use crate::http::HttpClient;
 use crate::openrouter::OpenRouterAdapter;
 use crate::registry::ProviderRegistry;
-use crate::voix::{VoixAdapter, VoixConfig};
+use crate::voix::{self, VoixAdapter, VoixConfig};
 
 /// A registry with OpenRouter, fal and ElevenLabs (also registered as voice library, voice
 /// designer and voice cloner).
@@ -50,6 +50,30 @@ pub fn register_voix(registry: &mut ProviderRegistry, config: VoixConfig) {
     registry.register_voice_library(adapter.id(), adapter.clone());
     registry.register_voice_designer(adapter.id(), adapter.clone());
     registry.register(adapter);
+}
+
+/// The address a service listens at when the user has not set one, for the services that run on
+/// the creator's machine and whose address is a setting (`ProviderSettings.baseUrl`): the
+/// environment variable of the service, else its default. `None` for a service in the cloud.
+#[must_use]
+pub fn default_base_url(provider: &ProviderId) -> Option<String> {
+    (provider.as_str() == voix::PROVIDER_ID).then(|| VoixConfig::from_env().base_url)
+}
+
+/// Points the adapter of `provider` at `base_url` (`None` = [`default_base_url`] again) by
+/// registering a new adapter in its place. Returns `false`, changing nothing, for a service whose
+/// address is not a setting. Calls already in progress finish with the adapter they started with.
+pub fn apply_base_url(
+    registry: &mut ProviderRegistry,
+    provider: &ProviderId,
+    base_url: Option<&str>,
+) -> bool {
+    if provider.as_str() != voix::PROVIDER_ID {
+        return false;
+    }
+    let config = base_url.map_or_else(VoixConfig::from_env, VoixConfig::with_base_url);
+    register_voix(registry, config);
+    true
 }
 
 /// Like [`default_registry`], but fal checks keys with the default image model of `catalog`, so
@@ -157,6 +181,59 @@ mod tests {
             registry.ids(),
             [id("elevenlabs"), id("fal"), id("openrouter")]
         );
+    }
+
+    #[test]
+    fn only_the_local_voice_service_has_an_address_of_its_own() {
+        assert_eq!(
+            default_base_url(&id("voix")).as_deref(),
+            Some(voix::VoixConfig::from_env().base_url.as_str())
+        );
+        for other in ["fal", "elevenlabs", "openrouter", "nowhere"] {
+            assert_eq!(default_base_url(&id(other)), None, "{other}");
+        }
+    }
+
+    #[test]
+    fn applying_an_address_registers_a_new_voix_adapter_and_keeps_the_others() {
+        let mut registry = default_registry_with("fal-ai/some/model");
+        register_voix(
+            &mut registry,
+            VoixConfig::with_base_url("http://127.0.0.1:1"),
+        );
+        let before = registry.get(&id("voix")).unwrap();
+
+        assert!(apply_base_url(
+            &mut registry,
+            &id("voix"),
+            Some("http://127.0.0.1:2/")
+        ));
+
+        let after = registry.get(&id("voix")).unwrap();
+        assert!(
+            !Arc::ptr_eq(&before, &after),
+            "a new adapter was registered"
+        );
+        assert!(registry.voice_library(&id("voix")).is_some());
+        assert!(registry.voice_designer(&id("voix")).is_some());
+        assert_eq!(
+            registry.ids(),
+            [id("elevenlabs"), id("fal"), id("openrouter"), id("voix")]
+        );
+        assert!(registry.voice_library(&id("elevenlabs")).is_some());
+    }
+
+    #[test]
+    fn applying_an_address_to_a_cloud_service_changes_nothing() {
+        let mut registry = default_registry_with("fal-ai/some/model");
+        let before = registry.get(&id("fal")).unwrap();
+        assert!(!apply_base_url(
+            &mut registry,
+            &id("fal"),
+            Some("http://127.0.0.1:2")
+        ));
+        assert!(Arc::ptr_eq(&before, &registry.get(&id("fal")).unwrap()));
+        assert!(registry.get(&id("voix")).is_none());
     }
 
     #[test]

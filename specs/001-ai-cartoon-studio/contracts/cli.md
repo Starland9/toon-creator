@@ -9,6 +9,9 @@ toon [--workspace <DIR>] [--json] <COMMANDE>
 
 toon doctor
     Vérifie ffmpeg/ffprobe (version ≥ 6, filtre `ass` présent), le trousseau, le workspace.
+    Les services du catalogue sont listés « connected » / « not connected » selon leur clé ; le
+    service local `voix` (aucune clé) est listé « local service (no key) » et n'est jamais lu dans
+    le trousseau ni appelé (JSON : `{ provider, needsKey, connected }`, `connected: null`).
 
 toon catalog check [<FICHIER>]
     Valide un fichier de catalogue (défaut : catalogue embarqué + surcharge du workspace) ;

@@ -11,16 +11,20 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
-use tc_domain::{EpisodeId, EpisodeStage, SeriesId, UsdMicros};
+use tc_domain::{
+    EpisodeId, EpisodeStage, ProviderId, SeriesId, UsdMicros, VoiceAssignment, VoiceOrigin,
+    VoiceSettings,
+};
 use tc_render::probe::{locate, probe};
 use tc_store::Db;
 use tc_store::db::NewLedgerEntry;
 use tc_testkit::audit::{secrets_audit, test_keys};
-use tc_testkit::builders::TestEpisode;
+use tc_testkit::builders::{TestEpisode, TestSeries};
+use tc_testkit::media::{AudioFormat, make_audio};
 use tc_testkit::mock::MockProvider;
 use tc_testkit::require_ffmpeg;
 use wiremock::matchers::{method, path, path_regex};
-use wiremock::{Mock, ResponseTemplate};
+use wiremock::{Mock, MockServer, ResponseTemplate};
 
 mod common;
 
@@ -81,6 +85,48 @@ async fn doctor_prints_a_readable_report_by_default() {
     ] {
         assert!(text.contains(expected), "no `{expected}` in:\n{text}");
     }
+}
+
+#[tokio::test]
+async fn doctor_shows_the_local_voice_service_as_a_service_without_key() {
+    require_ffmpeg!();
+    let env = Env::new().await;
+    fs::create_dir_all(env.workspace()).unwrap();
+
+    // No key anywhere: the services that need one are « not connected », the local one is a
+    // local service, and nothing says that it lacks a key.
+    let output = run(env.toon_without_keys(&["--json", "doctor"])).await;
+    assert_eq!(code(&output), OK, "{}", stderr(&output));
+    let report = json_of(&output);
+    let services = report["services"].as_array().unwrap();
+    let voix = services
+        .iter()
+        .find(|service| service["provider"] == "voix")
+        .unwrap_or_else(|| panic!("voix is listed: {services:?}"));
+    assert_eq!(voix["needsKey"], false, "{voix}");
+    assert_eq!(voix["connected"], Value::Null, "{voix}");
+    for provider in ["fal", "elevenlabs", "openrouter"] {
+        let service = services
+            .iter()
+            .find(|service| service["provider"] == provider)
+            .unwrap();
+        assert_eq!(service["needsKey"], true, "{service}");
+        assert_eq!(service["connected"], false, "{service}");
+    }
+    assert!(
+        report["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|warning| !warning.as_str().unwrap().contains("voix")),
+        "{report}"
+    );
+
+    let output = run(env.toon_without_keys(&["doctor"])).await;
+    let text = stdout(&output);
+    assert!(text.contains("voix local service (no key)"), "{text}");
+    assert!(text.contains("fal not connected"), "{text}");
+    assert!(!text.contains("voix not connected"), "{text}");
 }
 
 #[tokio::test]
@@ -691,6 +737,108 @@ async fn run_until_storyboard_without_yes_stops_at_the_script_validation() {
     // The episode was not touched and nothing was bought.
     assert_eq!(env.episode_json(&series, &episode)["stage"], "ScriptDraft");
     assert_eq!(env.requests_received().await, 0);
+}
+
+#[tokio::test]
+async fn run_makes_the_voices_with_the_local_service_at_the_address_of_the_settings() {
+    require_ffmpeg!();
+    let env = Env::new().await;
+    // The characters speak with the local voice service (no key, free): Mr Lonely with a
+    // Voxtral voice, Bleu with a voice described by a text (Ming).
+    let mut series = TestSeries::mr_lonely();
+    series.series.characters[0].voice = Some(
+        VoiceAssignment::library(
+            ProviderId::new("voix").unwrap(),
+            "voxtral:fr_female",
+            "fr_female",
+        )
+        .with_model("voxtral"),
+    );
+    series.series.characters[1].voice = Some(VoiceAssignment {
+        provider: ProviderId::new("voix").unwrap(),
+        voice_id: "ming:description".to_owned(),
+        voice_name: "Vieux marin".to_owned(),
+        origin: VoiceOrigin::Designed {
+            description: "Une voix grave de vieux marin".to_owned(),
+        },
+        settings: VoiceSettings::default(),
+        model: Some("ming".to_owned()),
+    });
+    series
+        .write_to(&env.workspace().join("series").join(series.folder_name()))
+        .unwrap();
+    let episode = TestEpisode::script_draft(&series.series, 3);
+    env.add_episode(&series, &episode);
+    let (series_id, episode_id) = ids(&series, &episode);
+    env.mount_media_services_for_lines(&[]).await;
+
+    // The service answers where the settings say (the environment points at a dead end, and the
+    // settings win).
+    let voix = MockServer::start().await;
+    let speech = make_audio(env.tmp.path(), "speech", 1.5, AudioFormat::Wav);
+    Mock::given(method("POST"))
+        .and(path("/synthese"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw(fs::read(speech).unwrap(), "audio/wav")
+                .insert_header("X-Duree", "1.5"),
+        )
+        .mount(&voix)
+        .await;
+    fs::write(
+        env.workspace().join("settings.json"),
+        json!({"providers": {"voix": {"baseUrl": voix.uri()}}}).to_string(),
+    )
+    .unwrap();
+
+    let output = run(env.toon(&[
+        "--json",
+        "run",
+        &series_id,
+        &episode_id,
+        "--until",
+        "storyboard",
+        "--yes",
+    ]))
+    .await;
+
+    // The storyboard is complete, and the voices were made by the local service.
+    assert_eq!(code(&output), OK, "{}{}", stdout(&output), stderr(&output));
+    assert_eq!(json_of(&output)["reached"], true);
+    let bodies: Vec<Value> = voix
+        .received_requests()
+        .await
+        .unwrap()
+        .iter()
+        .filter(|request| request.url.path() == "/synthese")
+        .map(|request| serde_json::from_slice(&request.body).unwrap())
+        .collect();
+    assert_eq!(
+        bodies.len(),
+        2,
+        "two lines: {bodies:?}\n{}{}",
+        stdout(&output),
+        stderr(&output)
+    );
+    let engines: Vec<&str> = bodies
+        .iter()
+        .map(|body| body["moteur"].as_str().unwrap())
+        .collect();
+    assert!(
+        engines.contains(&"voxtral") && engines.contains(&"ming"),
+        "{engines:?}"
+    );
+    let ming = bodies.iter().find(|body| body["moteur"] == "ming").unwrap();
+    assert_eq!(ming["description"], "Une voix grave de vieux marin");
+    let saved = env.episode_json(&series, &episode);
+    let shots = saved["script"]["shots"].as_array().unwrap();
+    let voices = shots
+        .iter()
+        .filter(|shot| shot["line"].is_object() && !shot["active"]["voice"].is_null())
+        .count();
+    assert_eq!(voices, 2, "{saved}");
+    // No key of the local service exists, and none was printed.
+    assert_no_key_printed(&output);
 }
 
 #[tokio::test]

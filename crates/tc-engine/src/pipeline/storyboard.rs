@@ -65,6 +65,7 @@ use crate::jobs::{
     JobCompletionHandler, JobContext, JobResult, JobSpec, JobTarget, ShotTakeHandler, TargetKind,
 };
 use crate::prompts::build_keyframe_request_with_override;
+use crate::providers::request_voice_id;
 use crate::series::import_file_blocking;
 
 // ---------------------------------------------------------------------------------------------
@@ -457,7 +458,8 @@ impl Engine {
             },
             model: spec.model_ref(),
             request: GenRequest::Voice(VoiceRequest {
-                voice_id: voice.voice_id.clone(),
+                // A voice described by a text travels with its description.
+                voice_id: request_voice_id(voice),
                 text,
                 settings: voice.settings,
                 language: loaded.series.language.clone(),

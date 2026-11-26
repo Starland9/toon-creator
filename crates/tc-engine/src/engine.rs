@@ -63,7 +63,9 @@ pub struct Engine {
     secrets: Arc<dyn SecretStore>,
     /// The model catalog, which [`Engine::reload_catalog`] can load again.
     pub(crate) catalog_store: CatalogStore,
-    registry: ProviderRegistry,
+    /// The providers. A service whose address is a setting gets a new adapter when the address
+    /// changes (see [`Engine::set_provider_base_url`]), hence the lock.
+    registry: RwLock<Arc<ProviderRegistry>>,
     http: HttpClient,
     events: Arc<dyn EventSink>,
     ffmpeg: RwLock<FfmpegState>,
@@ -110,6 +112,16 @@ impl Engine {
         }
         let settings = workspace.load_settings()?;
         let db = Db::open(&workspace.db_path())?;
+        // The address of a local service (`ProviderSettings.baseUrl`) wins over the one the
+        // caller registered (the environment, or the default).
+        let mut registry = config.registry;
+        for (provider, saved) in &settings.providers {
+            if let Some(base_url) = &saved.base_url
+                && registry.get(provider).is_some()
+            {
+                tc_providers::apply_base_url(&mut registry, provider, Some(base_url));
+            }
+        }
 
         let override_path = config
             .catalog_override
@@ -125,7 +137,7 @@ impl Engine {
             settings: RwLock::new(settings),
             secrets: config.secret_store,
             catalog_store,
-            registry: config.registry,
+            registry: RwLock::new(Arc::new(registry)),
             http,
             events: config.event_sink,
             ffmpeg: RwLock::new(ffmpeg),
@@ -177,10 +189,29 @@ impl Engine {
         self.catalog_store.warnings()
     }
 
-    /// The providers.
+    /// The providers, as they are now: a registry taken before a change of address stays valid
+    /// and unchanged.
     #[must_use]
-    pub fn registry(&self) -> &ProviderRegistry {
-        &self.registry
+    pub fn registry(&self) -> Arc<ProviderRegistry> {
+        self.registry
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Replaces the adapter of `provider` by one that talks to `base_url` (`None` = the default
+    /// address). `false` when the address of that service is not a setting (nothing changes).
+    pub(crate) fn point_provider_at(&self, provider: &ProviderId, base_url: Option<&str>) -> bool {
+        let mut registry = self
+            .registry
+            .write()
+            .unwrap_or_else(PoisonError::into_inner);
+        let mut next = ProviderRegistry::clone(&registry);
+        let known = tc_providers::apply_base_url(&mut next, provider, base_url);
+        if known {
+            *registry = Arc::new(next);
+        }
+        known
     }
 
     /// The HTTP client shared by the adapters.
@@ -251,10 +282,17 @@ impl Engine {
     /// the redaction layer, so that it is masked in every message from now on, whatever shape it
     /// has.
     ///
+    /// A service that needs no key (the local voice service) gets an empty one **without the
+    /// keychain being asked**: its adapter never reads it, so that every call site can fetch "the
+    /// key" the same way.
+    ///
     /// # Errors
     ///
     /// `ProviderNotConnected` when there is no key.
     pub async fn provider_key(&self, provider: &ProviderId) -> Result<SecretString, AppError> {
+        if !crate::providers::needs_key(provider) {
+            return Ok(SecretString::from(String::new()));
+        }
         match self.secrets.get(provider.as_str()).await? {
             Some(key) => {
                 register_secret(key.expose_secret());

@@ -1,7 +1,7 @@
 //! `toon doctor`: is this machine ready?
 //!
 //! It checks ffmpeg and ffprobe (version 6 or newer, libass for the subtitles), the keychain
-//! (without printing any key: only which services have one), the workspace folder and whether
+//! (without printing any key: only which services have one; the local voice service needs none), the workspace folder and whether
 //! another instance holds it, and the model catalog. It does not open the engine, so that it
 //! also works while the application runs. Exit code `4` when ffmpeg cannot be used.
 
@@ -9,6 +9,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 use tc_catalog::Catalog;
+use tc_engine::providers::needs_key;
 use tc_render::probe::{self, ProbeError};
 use tc_secrets::ENV_SECRET_STORE;
 use tc_store::settings::SETTINGS_FILE;
@@ -75,11 +76,16 @@ pub async fn run(workspace: Option<&Path>) -> Result<Outcome, CliError> {
         .is_ok_and(|value| value.trim().eq_ignore_ascii_case("memory"));
     let backend = if memory { "memory" } else { "system" };
     let store = tc_secrets::from_env();
-    let mut services: Vec<(String, bool)> = Vec::new();
+    // `None`: a service of the machine, which needs no key (the keychain is not asked about it).
+    let mut services: Vec<(String, Option<bool>)> = Vec::new();
     let mut keychain_error = None;
     for provider in catalog.providers() {
+        if !needs_key(provider) {
+            services.push((provider.to_string(), None));
+            continue;
+        }
         match store.get(provider.as_str()).await {
-            Ok(key) => services.push((provider.to_string(), key.is_some())),
+            Ok(key) => services.push((provider.to_string(), Some(key.is_some()))),
             Err(error) => {
                 keychain_error = Some(error.to_string());
                 break;
@@ -113,15 +119,10 @@ pub async fn run(workspace: Option<&Path>) -> Result<Outcome, CliError> {
     if !services.is_empty() {
         let list = services
             .iter()
-            .map(|(provider, connected)| {
-                format!(
-                    "{provider} {}",
-                    if *connected {
-                        "connected"
-                    } else {
-                        "not connected"
-                    }
-                )
+            .map(|(provider, connected)| match connected {
+                Some(true) => format!("{provider} connected"),
+                Some(false) => format!("{provider} not connected"),
+                None => format!("{provider} local service (no key)"),
             })
             .collect::<Vec<_>>()
             .join(", ");
@@ -143,7 +144,9 @@ pub async fn run(workspace: Option<&Path>) -> Result<Outcome, CliError> {
         },
         "services": services
             .iter()
-            .map(|(provider, connected)| json!({ "provider": provider, "connected": connected }))
+            .map(|(provider, connected)| {
+                json!({ "provider": provider, "needsKey": connected.is_some(), "connected": connected })
+            })
             .collect::<Vec<Value>>(),
         "warnings": warnings,
     });

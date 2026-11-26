@@ -81,6 +81,7 @@ const ELEVENLABS: ProviderInfo = {
   id: "elevenlabs",
   displayName: "ElevenLabs",
   capabilities: ["Voice", "Music", "Sfx"],
+  needsKey: true,
   hasKey: true,
   status: "Connected",
   lastVerifiedAt: "2026-11-26T10:00:00Z",

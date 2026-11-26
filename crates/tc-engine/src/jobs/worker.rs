@@ -24,6 +24,10 @@
 //! no task at all (so cancelling it is trivial), and the release of a permit wakes the
 //! dispatcher. Jobs resumed after a restart are already at the provider and are not held back by
 //! the gate.
+//!
+//! The size of a gate is `maxConcurrentJobsPerProvider`, unless the service has a limit of its
+//! own (the local voice service does one synthesis at a time: its gate has one permit whatever
+//! the setting says, see `crate::providers::service_job_limit`).
 
 use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
@@ -42,6 +46,7 @@ use super::download::{file_stem, write_received_bytes};
 use super::{JobContext, JobFailure, JobTiming, RemoteState, StoredJob, StoredMedia, StoredResult};
 use crate::engine::Engine;
 use crate::error::{AppError, AppErrorKind};
+use crate::providers::service_job_limit;
 use secrecy::SecretString;
 
 /// A provider never asks for more than this between two attempts.
@@ -694,10 +699,13 @@ async fn drive(engine: Arc<Engine>, id: JobId, mut permit: Option<GatePermit>) {
 }
 
 impl Engine {
-    /// The gate of a provider, with the limit of the settings.
+    /// The gate of a provider, with the limit of the settings, or the one of the service itself
+    /// when it has one (the local voice service does one synthesis at a time, whatever the
+    /// settings say).
     fn gate_of(&self, provider: &ProviderId) -> Arc<tokio::sync::Semaphore> {
-        let limit = usize::from(self.settings().max_concurrent_jobs_per_provider);
-        self.jobs.gate(provider, limit)
+        let settings = self.settings().max_concurrent_jobs_per_provider;
+        let limit = service_job_limit(provider).map_or(settings, |cap| cap.min(settings));
+        self.jobs.gate(provider, usize::from(limit))
     }
 
     /// Waits for a free slot of the provider's gate.

@@ -156,6 +156,7 @@ mod tests {
                 enabled: true,
                 last_verified_at: Some("2026-11-25T22:00:00Z".parse().unwrap()),
                 last_status: ConnectionStatus::Connected,
+                base_url: Some("http://127.0.0.1:8767".into()),
             },
         );
         save_settings(&path, &settings).unwrap();

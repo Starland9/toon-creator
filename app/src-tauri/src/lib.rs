@@ -57,6 +57,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             settings::provider_set_key,
             settings::provider_verify,
             settings::provider_delete_key,
+            settings::provider_set_base_url,
             settings::catalog_list,
             settings::catalog_warnings,
             settings::catalog_reload,

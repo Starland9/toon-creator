@@ -236,7 +236,7 @@ fn deprecating(provider: &str, model: &str) -> Value {
 // ------------------------------------------------------------------ listing (FR-001, FR-005)
 
 #[tokio::test]
-async fn the_three_services_are_listed_with_their_names_and_capabilities_before_any_key() {
+async fn the_services_are_listed_with_their_names_and_capabilities_before_any_key() {
     let env = Env::new().await;
 
     let listed = env.engine.list_providers().await;
@@ -287,14 +287,30 @@ async fn the_three_services_are_listed_with_their_names_and_capabilities_before_
                 ConnectionStatus::Unknown,
                 None
             ),
+            // The local voice service is in the catalog; this registry has no adapter for it
+            // (see `provider_voix.rs` for the service itself).
+            (
+                "voix".to_owned(),
+                "Voix locale (Voxtral / Ming)".to_owned(),
+                vec![Capability::Voice],
+                false,
+                ConnectionStatus::Unknown,
+                None
+            ),
         ]
     );
     assert!(listed.iter().all(|info| info.account.is_none()));
+    let needing_a_key: Vec<_> = listed
+        .iter()
+        .filter(|info| info.needs_key)
+        .map(|info| info.id.as_str())
+        .collect();
+    assert_eq!(needing_a_key, ["elevenlabs", "fal", "openrouter"]);
 }
 
 #[tokio::test]
 async fn a_provider_of_the_catalog_without_adapter_is_listed_but_cannot_be_connected() {
-    // The registry only knows OpenRouter; the catalog also names fal and ElevenLabs.
+    // The registry only knows OpenRouter; the catalog also names fal, ElevenLabs and voix.
     let tmp = tempfile::tempdir().unwrap();
     let mocks = MockProviders::start().await;
     let mut registry = ProviderRegistry::new();
@@ -305,7 +321,7 @@ async fn a_provider_of_the_catalog_without_adapter_is_listed_but_cannot_be_conne
     let listed = engine.list_providers().await;
 
     let ids: Vec<_> = listed.iter().map(|info| info.id.as_str()).collect();
-    assert_eq!(ids, ["elevenlabs", "fal", "openrouter"]);
+    assert_eq!(ids, ["elevenlabs", "fal", "openrouter", "voix"]);
     let fal = &listed[1];
     assert_eq!(
         fal.capabilities,
@@ -1264,10 +1280,14 @@ fn provider_info_has_the_shape_of_the_contract() {
         id: provider_id("fal"),
         display_name: "fal.ai".to_owned(),
         capabilities: vec![Capability::Image, Capability::LipSync],
+        needs_key: true,
         has_key: true,
         status: ConnectionStatus::Connected,
         last_verified_at: Some("2026-11-26T10:00:00Z".parse().unwrap()),
+        base_url: None,
+        default_base_url: None,
         account: None,
+        last_error: None,
     };
 
     assert_eq!(
@@ -1276,11 +1296,12 @@ fn provider_info_has_the_shape_of_the_contract() {
             "id": "fal",
             "displayName": "fal.ai",
             "capabilities": ["Image", "LipSync"],
+            "needsKey": true,
             "hasKey": true,
             "status": "Connected",
             "lastVerifiedAt": "2026-11-26T10:00:00Z"
         }),
-        "no `account` unless the service was just verified"
+        "no `account` unless the service was just verified, no address for a service of the cloud"
     );
     let with_account = ProviderInfo {
         account: Some(tc_providers::AccountStatus {
@@ -1293,6 +1314,36 @@ fn provider_info_has_the_shape_of_the_contract() {
     let json = serde_json::to_value(&with_account).unwrap();
     assert_eq!(json["account"]["label"], "Toon Creator");
     assert_eq!(json["account"]["creditUsd"], 1_500_000);
+
+    // The service of the machine: no key, an address, and why the last check failed.
+    let local = ProviderInfo {
+        id: provider_id("voix"),
+        display_name: "Voix locale (Voxtral / Ming)".to_owned(),
+        capabilities: vec![Capability::Voice],
+        needs_key: false,
+        has_key: false,
+        status: ConnectionStatus::Unreachable,
+        last_verified_at: None,
+        base_url: Some("http://192.168.1.20:8767".to_owned()),
+        default_base_url: Some("http://127.0.0.1:8767".to_owned()),
+        account: None,
+        last_error: Some("start it with `voix api on`".to_owned()),
+    };
+    assert_eq!(
+        serde_json::to_value(&local).unwrap(),
+        json!({
+            "id": "voix",
+            "displayName": "Voix locale (Voxtral / Ming)",
+            "capabilities": ["Voice"],
+            "needsKey": false,
+            "hasKey": false,
+            "status": "Unreachable",
+            "lastVerifiedAt": null,
+            "baseUrl": "http://192.168.1.20:8767",
+            "defaultBaseUrl": "http://127.0.0.1:8767",
+            "lastError": "start it with `voix api on`"
+        })
+    );
 }
 
 #[tokio::test]
@@ -1302,5 +1353,9 @@ async fn listing_never_calls_a_provider() {
 
     let listed = env.engine.list_providers().await;
 
-    assert_eq!(listed.len(), 3);
+    assert_eq!(
+        listed.len(),
+        4,
+        "the three services with a key, and the local one"
+    );
 }
