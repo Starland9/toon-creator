@@ -23,6 +23,8 @@
 //! * `catalog_store`: the model catalog and [`Engine::reload_catalog`] (US8).
 //! * [`ledger`]: the spending summary of an episode and the spending list of a series (US7,
 //!   FR-024).
+//! * [`logging`]: the `tracing` setup: a daily rotating log file in `<workspace>/logs/` and the
+//!   terminal, every line with its secrets masked (constitution II).
 //! * [`edit`]: the editing service of an episode: timeline, editing decisions, music and sound
 //!   effects, preview and export renders, cover (US6, FR-029..FR-035).
 
@@ -35,6 +37,7 @@ pub mod error;
 pub mod events;
 pub mod jobs;
 pub mod ledger;
+pub mod logging;
 pub mod pipeline;
 pub mod prompts;
 pub mod providers;

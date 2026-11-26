@@ -151,6 +151,12 @@ impl Engine {
         self.workspace.root()
     }
 
+    /// The log folder of the workspace (`<workspace>/logs`), see [`crate::logging`].
+    #[must_use]
+    pub fn logs_dir(&self) -> PathBuf {
+        self.workspace.logs_dir()
+    }
+
     /// The database: jobs, ledger, cache, uploads. Cloning it is cheap; its calls are short and
     /// synchronous (use `spawn_blocking` for several in a row).
     #[must_use]
