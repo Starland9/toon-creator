@@ -291,6 +291,13 @@ pub struct VoiceAssignment {
     /// Synthesis settings.
     #[serde(default)]
     pub settings: VoiceSettings,
+    /// The catalog model (`modelId`, of `provider`) this voice is bound to. `None` means any
+    /// voice model of the provider (ElevenLabs). A service with several engines whose voices are
+    /// not interchangeable (the local `voix` service: `voxtral` and `ming`) sets it, and the
+    /// voice is then only ever sent to that model. Files written before this field existed read
+    /// as `None`, and `None` is not written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
 }
 
 impl VoiceAssignment {
@@ -306,11 +313,23 @@ impl VoiceAssignment {
             voice_name: voice_name.into(),
             origin: VoiceOrigin::Library,
             settings: VoiceSettings::default(),
+            model: None,
         }
+    }
+
+    /// The same voice, bound to the catalog model `model_id` of its provider (see
+    /// [`model`](Self::model)).
+    #[must_use]
+    pub fn with_model(mut self, model_id: impl Into<String>) -> Self {
+        self.model = Some(model_id.into());
+        self
     }
 
     fn check(&self, base: &str, out: &mut Vec<ValidationError>) {
         check_text(out, base, "voiceId", &self.voice_id, true, usize::MAX);
+        if let Some(model) = &self.model {
+            check_text(out, base, "model", model, true, usize::MAX);
+        }
         self.origin.check(&join(base, "origin"), out);
         self.settings.check(&join(base, "settings"), out);
     }
@@ -1214,6 +1233,63 @@ mod tests {
             serde_json::from_value::<VoiceOrigin>(json).unwrap(),
             VoiceOrigin::Cloned { consent }
         );
+    }
+
+    #[test]
+    fn a_voice_without_a_model_reads_as_any_model_and_is_written_unchanged() {
+        // A file written before the field existed (and ElevenLabs voices today).
+        let old = json!({
+            "provider": "elevenlabs",
+            "voiceId": "voice-123",
+            "voiceName": "Roger",
+            "origin": {"kind": "Library"},
+            "settings": {"stability": 0.5, "similarity": 0.75, "style": 0.0, "speed": 1.0}
+        });
+        let voice: VoiceAssignment = serde_json::from_value(old.clone()).unwrap();
+        assert_eq!(voice.model, None);
+        assert_eq!(serde_json::to_value(&voice).unwrap(), old);
+
+        let library = VoiceAssignment::library(ProviderId::new("elevenlabs").unwrap(), "v", "R");
+        assert_eq!(library.model, None);
+        assert!(
+            serde_json::to_value(&library)
+                .unwrap()
+                .get("model")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn a_voice_bound_to_a_model_round_trips() {
+        let provider = ProviderId::new("voix").unwrap();
+        let voice = VoiceAssignment::library(provider, "voxtral:fr_female", "Voxtral")
+            .with_model("voxtral");
+        assert_eq!(voice.model.as_deref(), Some("voxtral"));
+        let json = serde_json::to_value(&voice).unwrap();
+        assert_eq!(json["model"], "voxtral");
+        assert_eq!(
+            serde_json::from_value::<VoiceAssignment>(json).unwrap(),
+            voice
+        );
+    }
+
+    #[test]
+    fn a_voice_model_cannot_be_empty() {
+        let provider = ProviderId::new("voix").unwrap();
+        for bad in ["", "   "] {
+            let mut s = valid_series();
+            s.characters[0].voice = Some(
+                VoiceAssignment::library(provider.clone(), "ming:style:x", "Ming").with_model(bad),
+            );
+            assert!(
+                has(s.validate(), "characters[0].voice.model", "model.empty"),
+                "{bad:?}"
+            );
+        }
+        let mut s = valid_series();
+        s.characters[0].voice =
+            Some(VoiceAssignment::library(provider, "ming:style:x", "Ming").with_model("ming"));
+        assert_eq!(s.validate(), Ok(()));
     }
 
     #[test]

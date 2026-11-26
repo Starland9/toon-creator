@@ -2075,6 +2075,125 @@ async fn a_voice_preview_shows_its_cost_first_then_leaves_an_audio_file() {
         .unwrap_or_else(|findings| panic!("keys found on disk: {findings:?}"));
 }
 
+/// The `model_id` of the paid text-to-speech calls ElevenLabs received.
+async fn spoken_models(env: &Env) -> Vec<String> {
+    env.mocks
+        .server(MockProvider::ElevenLabs)
+        .received_requests()
+        .await
+        .unwrap()
+        .iter()
+        .filter(|request| request.url.path().ends_with("/with-timestamps"))
+        .map(|request| {
+            let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+            body["model_id"].as_str().unwrap().to_owned()
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_voice_preview_uses_the_model_the_voice_is_bound_to() {
+    require_ffmpeg!();
+    let env = Env::new().await;
+    env.connect_elevenlabs().await;
+    let voice = "21m00Tcm4TlvDq8ikWAM";
+    let text = "Quoi ? Vous n'avez jamais vu un homme assumer le rose ?";
+    let audio = std::fs::read(make_audio(&env.imports(), "voice", 2.0, AudioFormat::Mp3)).unwrap();
+    env.mocks.mount_elevenlabs_tts_ok(voice, &audio, text).await;
+    let bound = "eleven_flash_v2_5";
+    let default_model = env.engine.default_model(Capability::Voice).unwrap();
+    assert_ne!(default_model.model, bound, "the test needs two models");
+    let chars = u32::try_from(text.chars().count()).unwrap();
+    let price = |model: &str| {
+        let spec = env
+            .engine
+            .catalog()
+            .get(&tc_domain::ModelRef::new(eleven(), model))
+            .unwrap();
+        tc_catalog::estimate(spec, &tc_catalog::EstimateInput::for_chars(chars))
+    };
+
+    // The cost shown first is the one of the model of the voice.
+    let estimate = env
+        .engine
+        .estimate_voice_preview_with_model(&eleven(), Some(bound), text)
+        .await
+        .unwrap();
+    assert_eq!(estimate, price(bound));
+    assert_ne!(estimate, price(&default_model.model));
+    assert_eq!(
+        env.engine
+            .estimate_voice_preview(&eleven(), text)
+            .await
+            .unwrap(),
+        price(&default_model.model),
+        "without a model, the default one, as before"
+    );
+
+    let settings = VoiceSettings::default();
+    let preview = env
+        .engine
+        .voice_preview_with_model(&eleven(), Some(bound), voice, text, settings)
+        .await
+        .unwrap();
+    assert!(!preview.cached);
+    assert_eq!(preview.cost, estimate);
+    assert_eq!(spoken_models(&env).await, [bound]);
+
+    // The same request is served by the cache; the same voice on another model is another
+    // request (another take, paid), not the first one served again.
+    let again = env
+        .engine
+        .voice_preview_with_model(&eleven(), Some(bound), voice, text, settings)
+        .await
+        .unwrap();
+    assert!(again.cached);
+    assert_eq!(again.audio_path, preview.audio_path);
+    let unbound = env
+        .engine
+        .voice_preview(&eleven(), voice, text, settings)
+        .await
+        .unwrap();
+    assert!(!unbound.cached);
+    assert_ne!(unbound.audio_path, preview.audio_path);
+    assert_eq!(
+        spoken_models(&env).await,
+        [bound.to_owned(), default_model.model]
+    );
+}
+
+#[tokio::test]
+async fn a_voice_preview_refuses_a_model_that_is_not_a_voice_model_of_the_provider() {
+    let env = Env::new().await;
+    env.connect_elevenlabs().await;
+    let settings = VoiceSettings::default();
+    // Not in the catalog, a model of another step, and a voice model of another service.
+    for model in ["no-such-model", "music_v2_5", "fal-ai/nano-banana-pro/edit"] {
+        let error = env
+            .engine
+            .estimate_voice_preview_with_model(&eleven(), Some(model), "Bonjour")
+            .await
+            .unwrap_err();
+        assert_eq!(error.kind, AppErrorKind::Validation, "{model}");
+        assert_eq!(error.i18n_key, "errors.noVoiceModel", "{model}");
+        assert_eq!(error.params["provider"], "elevenlabs");
+        assert_eq!(error.params["model"], model);
+        let error = env
+            .engine
+            .voice_preview_with_model(&eleven(), Some(model), "voice", "Bonjour", settings)
+            .await
+            .unwrap_err();
+        assert_eq!(error.i18n_key, "errors.noVoiceModel", "{model}");
+    }
+    assert_eq!(
+        env.mocks
+            .received_count(MockProvider::ElevenLabs, "POST", "text-to-speech")
+            .await,
+        0,
+        "nothing was sent"
+    );
+}
+
 #[tokio::test]
 async fn a_voice_preview_is_checked_before_anything_is_paid() {
     let env = Env::new().await;

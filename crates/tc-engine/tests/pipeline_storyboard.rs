@@ -313,6 +313,27 @@ impl Env {
         texts
     }
 
+    /// The model ElevenLabs was asked for, by spoken text.
+    async fn spoken_with(&self) -> Vec<(String, String)> {
+        let requests = self
+            .mocks
+            .server(MockProvider::ElevenLabs)
+            .received_requests()
+            .await
+            .unwrap();
+        requests
+            .iter()
+            .filter(|request| request.url.path().ends_with("/with-timestamps"))
+            .map(|request| {
+                let body: Value = serde_json::from_slice(&request.body).unwrap();
+                (
+                    body["text"].as_str().unwrap().to_owned(),
+                    body["model_id"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect()
+    }
+
     fn model(&self, capability: Capability) -> tc_catalog::ModelSpec {
         let model = self.engine.default_model(capability).unwrap();
         self.engine.catalog().get(&model).unwrap().clone()
@@ -1723,4 +1744,243 @@ async fn a_stale_element_is_the_only_one_generated_again() {
         after.shot(shot0).unwrap().active.get(TakeKind::Keyframe),
         shot_of(&episode, 0).active.get(TakeKind::Keyframe)
     );
+}
+
+// ------------------------------------------------ a voice bound to its model (FR-040, T077)
+
+/// A voice model of ElevenLabs that is not the default one.
+const BOUND_MODEL: &str = "eleven_flash_v2_5";
+/// Another one, for the model of the episode.
+const EPISODE_MODEL: &str = "eleven_v3";
+
+fn eleven_model(model_id: &str) -> ModelRef {
+    ModelRef::new(provider("elevenlabs"), model_id)
+}
+
+/// Binds the voice of the character `name` to the catalog model `model_id` of its provider.
+fn bind_voice(series: &mut Series, name: &str, model_id: &str) {
+    let voice = series
+        .characters
+        .iter_mut()
+        .find(|character| character.name == name)
+        .and_then(|character| character.voice.as_mut())
+        .unwrap_or_else(|| panic!("{name} has no voice"));
+    voice.model = Some(model_id.to_owned());
+}
+
+/// The text of the line of the shot `index`.
+fn line_of(episode: &Episode, index: usize) -> String {
+    shot_of(episode, index).line.as_ref().unwrap().text.clone()
+}
+
+#[tokio::test]
+async fn a_voice_bound_to_a_model_is_always_spoken_by_that_model_whatever_the_episode_chose() {
+    let env = Env::build(|series| bind_voice(series, "Bleu", BOUND_MODEL)).await;
+    // The episode chose another voice model: it holds for the voices that are not bound.
+    let mut draft = TestEpisode::script_draft(&env.series, 4).episode;
+    draft
+        .stage_models
+        .insert(Capability::Voice, eleven_model(EPISODE_MODEL));
+    let draft = env.store(draft);
+    env.say_lines(&draft, &[2.0, 3.0, 5.0]).await;
+
+    let validation = env
+        .engine
+        .script_validate(env.series.id, draft.id)
+        .await
+        .unwrap();
+    assert!(validation.next_step.is_ok(), "{:?}", validation.next_step);
+    env.wait_for_storyboard(draft.id).await;
+
+    let spoken = env.spoken_with().await;
+    assert_eq!(spoken.len(), 3, "{spoken:?}");
+    // Shot 0 is Mr Lonely (not bound): the model of the episode. Shots 1 and 3 are Bleu.
+    for (index, model) in [(0, EPISODE_MODEL), (1, BOUND_MODEL), (3, BOUND_MODEL)] {
+        assert!(
+            spoken.contains(&(line_of(&draft, index), model.to_owned())),
+            "shot {index} should be spoken by {model}: {spoken:?}"
+        );
+    }
+    let jobs = env.jobs_of(draft.id);
+    let voice_models: Vec<&str> = jobs
+        .iter()
+        .filter(|job| job.capability == Capability::Voice)
+        .map(|job| job.model.as_str())
+        .collect();
+    assert_eq!(
+        voice_models.iter().filter(|m| **m == BOUND_MODEL).count(),
+        2
+    );
+    assert_eq!(
+        voice_models.iter().filter(|m| **m == EPISODE_MODEL).count(),
+        1
+    );
+}
+
+#[tokio::test]
+async fn a_model_asked_for_that_is_not_the_one_of_the_voice_is_refused_before_anything_is_paid() {
+    let env = Env::build(|series| bind_voice(series, "Bleu", BOUND_MODEL)).await;
+    let episode = env.validated(4);
+    let (mr_lonely_shot, bleu_shot) = (shot_of(&episode, 0).id, shot_of(&episode, 1).id);
+    let default_model = env.engine.default_model(Capability::Voice).unwrap();
+    assert_ne!(
+        default_model.model, BOUND_MODEL,
+        "the test needs two models"
+    );
+
+    // Bleu is bound to the Flash model: the default model, or any other, does not fit.
+    for other in [default_model.clone(), eleven_model(EPISODE_MODEL)] {
+        let error = env
+            .engine
+            .element_regenerate(
+                env.series.id,
+                episode.id,
+                bleu_shot,
+                TakeKind::Voice,
+                None,
+                Some(other.clone()),
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(error.kind, AppErrorKind::Validation, "{error:?}");
+        assert_eq!(error.i18n_key, "errors.voiceModelMismatch");
+        assert_eq!(error.params["model"], format!("elevenlabs/{}", other.model));
+        assert_eq!(error.params["provider"], "elevenlabs");
+    }
+    assert!(env.jobs_of(episode.id).is_empty(), "nothing was queued");
+    assert!(env.ledger(episode.id).is_empty(), "nothing was paid");
+    assert!(env.spoken().await.is_empty(), "nothing was sent");
+
+    // The bound model itself is accepted, and is the one that speaks.
+    let bleu_text = line_of(&episode, 1);
+    env.say(&bleu_text, 2.0).await;
+    let outcome = env
+        .engine
+        .element_regenerate(
+            env.series.id,
+            episode.id,
+            bleu_shot,
+            TakeKind::Voice,
+            None,
+            Some(eleven_model(BOUND_MODEL)),
+        )
+        .await
+        .unwrap();
+    assert!(outcome.job_id.is_some());
+    env.wait_for_idle(episode.id).await;
+    assert_eq!(
+        env.spoken_with().await,
+        [(bleu_text, BOUND_MODEL.to_owned())]
+    );
+
+    // A voice that is not bound keeps today's rule: any voice model of its provider.
+    let lonely_text = line_of(&episode, 0);
+    env.say(&lonely_text, 2.0).await;
+    env.engine
+        .element_regenerate(
+            env.series.id,
+            episode.id,
+            mr_lonely_shot,
+            TakeKind::Voice,
+            None,
+            Some(eleven_model(EPISODE_MODEL)),
+        )
+        .await
+        .unwrap();
+    env.wait_for_idle(episode.id).await;
+    assert!(
+        env.spoken_with()
+            .await
+            .contains(&(lonely_text.clone(), EPISODE_MODEL.to_owned()))
+    );
+    // Without a request, the default model of the step speaks for a voice that is not bound.
+    let again = format!("{lonely_text} Vraiment.");
+    env.say(&again, 2.0).await;
+    env.engine
+        .element_regenerate(
+            env.series.id,
+            episode.id,
+            mr_lonely_shot,
+            TakeKind::Voice,
+            Some(again.clone()),
+            None,
+        )
+        .await
+        .unwrap();
+    env.wait_for_idle(episode.id).await;
+    assert!(
+        env.spoken_with()
+            .await
+            .contains(&(again, default_model.model.clone()))
+    );
+}
+
+#[tokio::test]
+async fn a_voice_bound_to_a_model_the_catalog_does_not_have_is_refused_clearly() {
+    for unknown in ["no-such-model", "music_v2_5"] {
+        // The second one exists, but it is not a voice model.
+        let env = Env::build(|series| bind_voice(series, "Bleu", unknown)).await;
+        let episode = env.validated(4);
+
+        let error = env
+            .engine
+            .element_regenerate(
+                env.series.id,
+                episode.id,
+                shot_of(&episode, 1).id,
+                TakeKind::Voice,
+                None,
+                None,
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(error.kind, AppErrorKind::Validation, "{unknown}: {error:?}");
+        assert_eq!(error.i18n_key, "errors.noVoiceModel", "{unknown}");
+        assert_eq!(error.params["provider"], "elevenlabs");
+        assert_eq!(error.params["model"], unknown);
+        assert!(env.jobs_of(episode.id).is_empty(), "nothing was queued");
+
+        // Launching the storyboard names the problem too, and starts nothing: the voice of
+        // Mr Lonely (shot 0, which comes first) is not paid for when Bleu's cannot be made.
+        let error = env
+            .engine
+            .storyboard_generate(env.series.id, episode.id)
+            .await
+            .unwrap_err();
+        assert_eq!(error.i18n_key, "errors.noVoiceModel", "{unknown}");
+        assert!(
+            env.jobs_of(episode.id).is_empty(),
+            "{unknown}: nothing queued"
+        );
+        assert!(env.spoken().await.is_empty());
+    }
+}
+
+#[tokio::test]
+async fn the_estimate_prices_a_bound_voice_with_its_own_model() {
+    let env = Env::build(|series| bind_voice(series, "Bleu", BOUND_MODEL)).await;
+    let episode = env.validated(4);
+
+    let estimated = env
+        .engine
+        .episode_estimate(env.series.id, episode.id)
+        .await
+        .unwrap()
+        .by_capability[&Capability::Voice];
+
+    let price = |model: &ModelRef, text: &str| {
+        let spec = env.engine.catalog().get(model).unwrap();
+        let chars = u32::try_from(text.chars().count()).unwrap();
+        estimate(spec, &EstimateInput::for_chars(chars))
+    };
+    let default_model = env.engine.default_model(Capability::Voice).unwrap();
+    let expected = price(&default_model, &line_of(&episode, 0))
+        .saturating_add(price(&eleven_model(BOUND_MODEL), &line_of(&episode, 1)))
+        .saturating_add(price(&eleven_model(BOUND_MODEL), &line_of(&episode, 3)));
+    assert_eq!(estimated, expected);
+    let all_default = [0, 1, 3]
+        .into_iter()
+        .map(|index| price(&default_model, &line_of(&episode, index)))
+        .fold(UsdMicros::ZERO, UsdMicros::saturating_add);
+    assert!(estimated < all_default, "Flash is cheaper than the default");
 }

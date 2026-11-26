@@ -477,6 +477,7 @@ async fn keeping_a_designed_voice_saves_it_at_the_service_and_assigns_it() {
             description: DESCRIPTION.to_owned(),
         },
         settings: VoiceSettings::default(),
+        model: None,
     };
     assert_eq!(updated.characters[0].voice.as_ref(), Some(&expected));
     assert_eq!(
@@ -971,6 +972,7 @@ async fn the_character_update_still_cannot_fake_a_designed_or_cloned_voice() {
             description: DESCRIPTION.into(),
         },
         settings: VoiceSettings::default(),
+        model: None,
     };
     let error = env
         .engine

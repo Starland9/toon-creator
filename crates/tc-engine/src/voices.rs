@@ -138,7 +138,7 @@ impl Engine {
         if !violations.is_empty() {
             return Err(violations.into());
         }
-        let model = self.voice_preview_model(provider)?;
+        let model = self.voice_preview_model(provider, None)?;
         Ok(design_cost(&model, sample_text))
     }
 
@@ -170,7 +170,7 @@ impl Engine {
             return Err(violations.into());
         }
         let designer = self.voice_designer(provider)?;
-        let model = self.voice_preview_model(provider)?;
+        let model = self.voice_preview_model(provider, None)?;
         let cost_estimate = design_cost(&model, sample_text);
         let key = self.provider_key(provider).await?;
 
@@ -283,6 +283,7 @@ impl Engine {
                 description: description.to_owned(),
             },
             settings: VoiceSettings::default(),
+            model: None,
         };
         self.assign_voice(series_id, character_id, voice)
             .await
@@ -394,6 +395,7 @@ impl Engine {
                 },
             },
             settings: VoiceSettings::default(),
+            model: None,
         };
         match self.assign_voice(series_id, character_id, voice).await {
             Ok(series) => Ok(series),

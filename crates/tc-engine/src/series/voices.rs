@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tc_catalog::{EstimateInput, ModelSpec};
 use tc_domain::{
-    AssetPath, Capability, Fingerprint, LanguageTag, MediaMeta, ProviderId, UsdMicros,
+    AssetPath, Capability, Fingerprint, LanguageTag, MediaMeta, ModelRef, ProviderId, UsdMicros,
     ValidationError, VoiceSettings,
 };
 use tc_providers::types::sniff_mime;
@@ -90,12 +90,30 @@ impl Engine {
         provider: &ProviderId,
         text: &str,
     ) -> Result<UsdMicros, AppError> {
+        self.estimate_voice_preview_with_model(provider, None, text)
+            .await
+    }
+
+    /// Like [`estimate_voice_preview`](Self::estimate_voice_preview), priced with the model the
+    /// voice is bound to (`model`, see [`tc_domain::VoiceAssignment::model`]); `None` = the voice
+    /// model chosen for the provider.
+    ///
+    /// # Errors
+    ///
+    /// `Validation` (the text, or `errors.noVoiceModel` when `model` is not a voice model of the
+    /// provider).
+    pub async fn estimate_voice_preview_with_model(
+        &self,
+        provider: &ProviderId,
+        model: Option<&str>,
+        text: &str,
+    ) -> Result<UsdMicros, AppError> {
         let mut violations = Vec::new();
         check_text(text, &mut violations);
         if !violations.is_empty() {
             return Err(violations.into());
         }
-        let model = self.voice_preview_model(provider)?;
+        let model = self.voice_preview_model(provider, model)?;
         Ok(tc_catalog::estimate(&model, &estimate_input(text)))
     }
 
@@ -119,6 +137,27 @@ impl Engine {
         text: &str,
         settings: VoiceSettings,
     ) -> Result<VoicePreview, AppError> {
+        self.voice_preview_with_model(provider, None, voice_id, text, settings)
+            .await
+    }
+
+    /// Like [`voice_preview`](Self::voice_preview), spoken by the model the voice is bound to
+    /// (`model`, see [`tc_domain::VoiceAssignment::model`]) instead of the voice model chosen
+    /// for the provider: a voice of the local service only works with its own engine. The model
+    /// is part of the cache key, so the same voice and text on two models are two previews.
+    ///
+    /// # Errors
+    ///
+    /// As [`voice_preview`](Self::voice_preview); `Validation` (`errors.noVoiceModel`) when
+    /// `model` is not a voice model of the provider, before anything is sent.
+    pub async fn voice_preview_with_model(
+        &self,
+        provider: &ProviderId,
+        model: Option<&str>,
+        voice_id: &str,
+        text: &str,
+        settings: VoiceSettings,
+    ) -> Result<VoicePreview, AppError> {
         let mut violations = Vec::new();
         check_text(text, &mut violations);
         if voice_id.trim().is_empty() {
@@ -134,7 +173,7 @@ impl Engine {
             return Err(violations.into());
         }
 
-        let model = self.voice_preview_model(provider)?;
+        let model = self.voice_preview_model(provider, model)?;
         let request = VoiceRequest {
             voice_id: voice_id.trim().to_owned(),
             text: text.to_owned(),
@@ -220,9 +259,23 @@ impl Engine {
         })
     }
 
-    /// The voice model that previews of `provider` use: the user's default voice model when it
-    /// belongs to the provider, else the catalog's first current voice model of the provider.
-    pub(crate) fn voice_preview_model(&self, provider: &ProviderId) -> Result<ModelSpec, AppError> {
+    /// The voice model that previews of `provider` use: the model the voice is bound to when
+    /// there is one (`bound`, see [`VoiceAssignment::model`](tc_domain::VoiceAssignment)), else
+    /// the user's default voice model when it belongs to the provider, else the catalog's first
+    /// current voice model of the provider.
+    ///
+    /// # Errors
+    ///
+    /// `Validation` (`errors.noVoiceModel`) when the provider has no voice model, or `bound` is
+    /// not one of its voice models.
+    pub(crate) fn voice_preview_model(
+        &self,
+        provider: &ProviderId,
+        bound: Option<&str>,
+    ) -> Result<ModelSpec, AppError> {
+        if let Some(bound) = bound {
+            return self.bound_voice_model(provider, bound);
+        }
         let catalog = self.catalog();
         self.default_model(Capability::Voice)
             .filter(|model| &model.provider == provider)
@@ -240,6 +293,33 @@ impl Engine {
                     "errors.noVoiceModel",
                 )
                 .with_param("provider", provider.as_str())
+            })
+    }
+
+    /// The voice model `model_id` of `provider`, the one a voice is bound to. A model that
+    /// became deprecated is still the voice's: the voice does not work with another.
+    ///
+    /// # Errors
+    ///
+    /// `Validation` (`errors.noVoiceModel`, with `provider` and `model`) when the catalog has no
+    /// such model, or it is not a voice model.
+    pub(crate) fn bound_voice_model(
+        &self,
+        provider: &ProviderId,
+        model_id: &str,
+    ) -> Result<ModelSpec, AppError> {
+        self.catalog()
+            .get(&ModelRef::new(provider.clone(), model_id))
+            .filter(|model| model.capability == Capability::Voice)
+            .cloned()
+            .ok_or_else(|| {
+                AppError::new(
+                    AppErrorKind::Validation,
+                    format!("the catalog has no voice model {provider}/{model_id}"),
+                    "errors.noVoiceModel",
+                )
+                .with_param("provider", provider.as_str())
+                .with_param("model", model_id)
             })
     }
 }

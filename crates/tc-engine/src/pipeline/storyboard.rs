@@ -357,8 +357,14 @@ impl Engine {
         Ok(Some(spec.clone()))
     }
 
-    /// The voice model for a character: the one asked for, else the one of the episode, else the
-    /// first of the catalog; always one of the service that holds the voice.
+    /// The voice model for a character: the one the voice is bound to, else the one asked for,
+    /// else the one of the episode, else the first of the catalog; always one of the service that
+    /// holds the voice.
+    ///
+    /// A voice bound to a model ([`VoiceAssignment::model`]: the engines of the local voice
+    /// service, whose voices are not interchangeable) is only ever spoken by that model: the
+    /// default of the episode is set aside, and a model asked for that is another one is refused
+    /// (`errors.voiceModelMismatch`). A model the catalog no longer has is `errors.noVoiceModel`.
     fn voice_model(
         &self,
         episode: &Episode,
@@ -366,17 +372,34 @@ impl Engine {
         requested: Option<ModelSpec>,
     ) -> Result<ModelSpec, AppError> {
         let wrong_service = |spec: &ModelSpec| {
-            invalid(
+            let error = invalid(
                 format!(
-                    "{} cannot speak with a voice of {}",
+                    "{} cannot speak with a voice of {}{}",
                     spec.key(),
-                    voice.provider
+                    voice.provider,
+                    voice
+                        .model
+                        .as_deref()
+                        .map_or_else(String::new, |bound| format!(" (bound to {bound})"))
                 ),
                 "errors.voiceModelMismatch",
             )
             .with_param("model", spec.key())
-            .with_param("provider", voice.provider.as_str())
+            .with_param("provider", voice.provider.as_str());
+            match &voice.model {
+                Some(bound) => error.with_param("voiceModel", bound.clone()),
+                None => error,
+            }
         };
+        if let Some(bound) = voice.model.as_deref() {
+            if let Some(spec) = requested
+                .as_ref()
+                .filter(|spec| spec.provider != voice.provider || spec.model_id != bound)
+            {
+                return Err(wrong_service(spec));
+            }
+            return self.bound_voice_model(&voice.provider, bound);
+        }
         if let Some(spec) = requested {
             return if spec.provider == voice.provider {
                 Ok(spec)
@@ -579,9 +602,14 @@ impl Engine {
         if !speaking_without_voice.is_empty() {
             return Err(voice_missing(&loaded.series, speaking_without_voice));
         }
+        // Every voice has its model before the first job is queued (a voice bound to a model the
+        // catalog does not have must not leave the voices before it paid for nothing).
+        let specs = wanted
+            .iter()
+            .map(|shot| self.voice_job(&loaded, shot, None, None))
+            .collect::<Result<Vec<_>, _>>()?;
         let mut jobs = Vec::new();
-        for shot in wanted {
-            let spec = self.voice_job(&loaded, shot, None, None)?;
+        for spec in specs {
             jobs.extend(self.enqueue(spec).await?.job_id);
         }
 

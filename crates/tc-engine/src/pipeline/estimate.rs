@@ -25,7 +25,9 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use tc_catalog::{EstimateInput, ModelSpec, estimate};
-use tc_domain::{Capability, Episode, EpisodeId, SeriesId, Shot, ShotId, TakeKind, UsdMicros};
+use tc_domain::{
+    Capability, CharacterId, Episode, EpisodeId, SeriesId, Shot, ShotId, TakeKind, UsdMicros,
+};
 use tc_providers::params::effective_duration_s;
 use tc_store::db::{JobFilter, JobRecord, JobState};
 use tc_store::{EpisodeRepo, SeriesRepo};
@@ -163,7 +165,7 @@ impl Engine {
 
         let steps = Steps::new(self, &episode);
         for shot in episode.shots() {
-            for (capability, cost) in steps.shot_costs(&series, &episode, shot, &pending) {
+            for (capability, cost) in steps.shot_costs(self, &series, &episode, shot, &pending) {
                 let total = by_capability.entry(capability).or_insert(UsdMicros::ZERO);
                 *total = total.saturating_add(cost);
             }
@@ -213,9 +215,33 @@ impl Steps {
         }
     }
 
+    /// The model that will speak for `speaker`: the one its voice is bound to, else the one of
+    /// the episode. A bound model the catalog does not have cannot be priced: the model of the
+    /// episode stands in (the launch itself refuses that voice, `errors.noVoiceModel`).
+    fn voice_spec(
+        &self,
+        engine: &Engine,
+        series: &tc_domain::Series,
+        speaker: CharacterId,
+    ) -> Option<ModelSpec> {
+        let voice = series
+            .character(speaker)
+            .and_then(|character| character.voice.as_ref());
+        if let Some(voice) = voice
+            && let Some(bound) = voice.model.as_deref()
+        {
+            match engine.bound_voice_model(&voice.provider, bound) {
+                Ok(spec) => return Some(spec),
+                Err(error) => tracing::debug!(%error, "the bound voice model cannot be priced"),
+            }
+        }
+        self.voice.clone()
+    }
+
     /// What each step still has to bill for `shot`.
     fn shot_costs(
         &self,
+        engine: &Engine,
         series: &tc_domain::Series,
         episode: &Episode,
         shot: &Shot,
@@ -223,13 +249,14 @@ impl Steps {
     ) -> Vec<(Capability, UsdMicros)> {
         let mut costs = Vec::new();
 
-        if let (Some(spec), Some(line)) = (&self.voice, &shot.line)
+        if let Some(line) = &shot.line
             && pending.needs(shot, TakeKind::Voice)
+            && let Some(spec) = self.voice_spec(engine, series, line.speaker)
         {
             let chars = u32::try_from(line.text.chars().count()).unwrap_or(u32::MAX);
             costs.push((
                 Capability::Voice,
-                estimate(spec, &EstimateInput::for_chars(chars)),
+                estimate(&spec, &EstimateInput::for_chars(chars)),
             ));
         }
 

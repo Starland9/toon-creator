@@ -396,3 +396,24 @@ async fn two_voices_saying_the_same_line_do_not_share_a_fingerprint() {
     assert_ne!(a, b, "a different voice must give a different fingerprint");
     assert_eq!(a, env.engine.job_fingerprint(&first).unwrap());
 }
+
+/// A service with several voice models (ElevenLabs today, the two engines of the local `voix`
+/// service): the same voice and the same line asked of two models are two requests. A voice
+/// bound to a model must never be served the take of another model from the cache.
+#[tokio::test]
+async fn the_same_line_and_voice_on_two_models_of_a_service_do_not_share_a_fingerprint() {
+    let env = JobEnv::new().await;
+    let first = env.voice_spec(0, "Quoi ? Vous n'avez jamais vu un homme assumer le rose ?");
+    let other = env
+        .engine
+        .catalog()
+        .for_capability(Capability::Voice)
+        .map(tc_catalog::ModelSpec::model_ref)
+        .find(|model| model.provider == first.model.provider && *model != first.model)
+        .expect("the catalog has several voice models for the provider");
+    let mut second = first.clone();
+    second.model = other;
+    let a = env.engine.job_fingerprint(&first).unwrap();
+    let b = env.engine.job_fingerprint(&second).unwrap();
+    assert_ne!(a, b, "another model must give another fingerprint");
+}
