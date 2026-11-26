@@ -37,7 +37,16 @@
     }
   },
   "bundle": {
-    "active": false,
+    "active": true,
+    "targets": "all",
+    "category": "Video",
+    "shortDescription": "Studio de dessins animés IA pour TikTok",
+    "longDescription": "Toon Creator écrit, illustre, anime, double et monte des épisodes de dessin animé verticaux pour TikTok en orchestrant des services d'IA avec vos propres clés.",
+    "linux": {
+      "deb": {
+        "depends": ["ffmpeg"]
+      }
+    },
     "resources": {
       "resources/fonts/*": "fonts/"
     },

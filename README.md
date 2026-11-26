@@ -129,6 +129,28 @@ marqués `#[ignore]` et ne tournent qu'avec `TOON_LIVE_TESTS=1` (jamais en CI). 
 ou les exports. Le scénario de validation complet est dans
 [`quickstart.md`](specs/001-ai-cartoon-studio/quickstart.md).
 
+## Publier une version
+
+Chaque **push sur la branche `stable`** publie une version (workflow
+[`.github/workflows/release.yml`](.github/workflows/release.yml)) :
+
+1. **Numéro** : la base `MAJEUR.MINEUR` vient des fichiers (`0.1` aujourd'hui), le dernier chiffre
+   est le suivant libre parmi les tags : `v0.1.0`, puis `v0.1.1`, `v0.1.2`… Le tag est posé sur le
+   commit poussé et le numéro est écrit dans l'application au moment de compiler.
+2. **Compilation** : Linux (`.deb` qui installe aussi ffmpeg, `.rpm`, `.AppImage`), Windows (`.msi`,
+   `-setup.exe`), macOS Apple Silicon et Intel (`.dmg`).
+3. **Release GitHub** : brouillon pendant la compilation, publiée seulement si toutes les
+   plateformes ont réussi (sinon elle reste en brouillon pour voir ce qui a échoué).
+
+```bash
+git push origin main:stable                 # publier l'état de main
+python3 scripts/set_version.py 0.2.0        # changer de base (0.2.x), puis commit + push
+```
+
+**Essai à blanc** : onglet *Actions* → *Release* → *Run workflow* compile toutes les plateformes sans
+tag ni release ; les installateurs sont joints à l'exécution. Les installateurs ne sont pas encore
+signés (avertissement Windows SmartScreen, clic droit → Ouvrir sur macOS).
+
 ## Dépannage (Linux)
 
 - **Fenêtre vide ou noire** (pilote graphique et WebKitGTK) : relancez avec

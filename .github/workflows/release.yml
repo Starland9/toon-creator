@@ -1,0 +1,200 @@
+# Release pipeline: every push to the `stable` branch publishes a new version.
+#
+#   push to stable
+#     -> prepare: next version = MAJOR.MINOR of the repo files + next free PATCH among the tags
+#                 (v0.1.0, v0.1.1, ...), annotated tag on the pushed commit, draft GitHub release
+#     -> build:   Linux (deb, rpm, AppImage), Windows (msi, exe), macOS Apple Silicon and Intel (dmg),
+#                 each uploaded to the draft release
+#     -> publish: the release is published only when every platform succeeded
+#
+# Manual run (Actions tab > Release > Run workflow): builds every platform without tagging or
+# publishing anything; the installers are attached to the run as artifacts (dry run).
+#
+# To move the base version (0.2.x, 1.0.x): `python3 scripts/set_version.py 0.2.0`, commit, push.
+
+name: Release
+
+on:
+  push:
+    branches: [stable]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# One release at a time, never cancelled: two quick pushes get two consecutive versions.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' }}
+
+jobs:
+  prepare:
+    name: Version, tag and draft release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      release_id: ${{ steps.release.outputs.release_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute the next version
+        id: version
+        run: |
+          base=$(python3 -c "import json; print(json.load(open('app/src-tauri/tauri.conf.json'))['version'])")
+          major_minor=${base%.*}
+          file_patch=${base##*.}
+          git fetch --tags --force --quiet
+          last=$(git tag --list "v${major_minor}.*" | sed "s/^v${major_minor}\.//" | grep -E '^[0-9]+$' | sort -n | tail -1)
+          if [ -z "$last" ]; then patch=$file_patch; else patch=$((last + 1)); fi
+          version="${major_minor}.${patch}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "Version: $version (base $base, last tag of ${major_minor}.x: ${last:-none})"
+
+      - name: Create the tag
+        if: env.DRY_RUN != 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${{ steps.version.outputs.tag }}" -m "Toon Creator ${{ steps.version.outputs.version }}" "$GITHUB_SHA"
+          git push origin "${{ steps.version.outputs.tag }}"
+
+      - name: Create the draft release
+        id: release
+        if: env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'EOF'
+          ## Installation
+
+          - **Linux** : `.deb` (Ubuntu, Mint, Debian : installe aussi ffmpeg), `.rpm` ou `.AppImage`.
+          - **Windows** : `.msi` ou `-setup.exe`.
+          - **macOS** : `.dmg` (`aarch64` = puces Apple M1/M2/M3…, `x64` = Mac Intel).
+
+          **ffmpeg (≥ 6, avec le filtre `ass`) est nécessaire** pour le montage et l'export : installé
+          avec le `.deb` ; ailleurs, installez-le (il doit être dans le PATH) puis vérifiez-le au
+          démarrage de l'application ou dans les Réglages.
+
+          Les installateurs ne sont pas encore signés : Windows peut afficher « Windows a protégé votre
+          ordinateur » (Informations complémentaires → Exécuter quand même) ; sur macOS, ouvrez
+          l'application une première fois par clic droit → Ouvrir.
+
+          EOF
+          gh release create "${{ steps.version.outputs.tag }}" \
+            --draft \
+            --title "Toon Creator ${{ steps.version.outputs.version }}" \
+            --notes-file notes.md \
+            --generate-notes \
+            --target "$GITHUB_SHA"
+          id=$(gh api "repos/${{ github.repository }}/releases" --jq '.[] | select(.tag_name == "${{ steps.version.outputs.tag }}") | .id' | head -1)
+          echo "release_id=$id" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x64
+            runner: ubuntu-22.04
+            args: ""
+          - name: Windows x64
+            runner: windows-latest
+            args: ""
+          - name: macOS Apple Silicon
+            runner: macos-latest
+            args: "--target aarch64-apple-darwin"
+            rust_targets: aarch64-apple-darwin
+          - name: macOS Intel
+            runner: macos-latest
+            args: "--target x86_64-apple-darwin"
+            rust_targets: x86_64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Write the version into the app
+        run: python scripts/set_version.py ${{ needs.prepare.outputs.version }}
+
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: app/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.name }}
+
+      - name: Install the frontend dependencies
+        run: pnpm -C app install --frozen-lockfile
+
+      - name: Build and upload to the release
+        if: env.DRY_RUN != 'true'
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          projectPath: app
+          tauriScript: pnpm tauri
+          releaseId: ${{ needs.prepare.outputs.release_id }}
+          args: ${{ matrix.args }}
+
+      - name: Build only (dry run)
+        if: env.DRY_RUN == 'true'
+        uses: tauri-apps/tauri-action@v0
+        with:
+          projectPath: app
+          tauriScript: pnpm tauri
+          args: ${{ matrix.args }}
+
+      - name: Keep the installers of the dry run
+        if: env.DRY_RUN == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: toon-creator-${{ needs.prepare.outputs.version }}-${{ matrix.name }}
+          path: |
+            target/**/release/bundle/**/*.deb
+            target/**/release/bundle/**/*.rpm
+            target/**/release/bundle/**/*.AppImage
+            target/**/release/bundle/**/*.msi
+            target/**/release/bundle/**/*.exe
+            target/**/release/bundle/**/*.dmg
+          if-no-files-found: warn
+
+  publish:
+    name: Publish the release
+    needs: [prepare, build]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "${{ needs.prepare.outputs.tag }}" --repo "${{ github.repository }}" --draft=false --latest
