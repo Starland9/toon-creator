@@ -56,9 +56,11 @@ travail (séries, épisodes, base SQLite, journaux) est `~/ToonCreator` ; en lig
      ou voix clonée à partir d'enregistrements (avec la confirmation explicite de l'accord de la
      personne enregistrée) ; chaque voix s'écoute avant d'être retenue ;
    - **Décors** : images de référence du ou des décors récurrents ;
-   - **Habillage** : logo en filigrane, **générique d'ouverture** (une image et un extrait court d'un
-     fichier audio, par exemple la chanson de la chaîne) et carton de fin ; la musique de fond de
-     la série (1 à 5 pistes) se règle aussi ici.
+   - **Habillage** : logo en filigrane, **générique d'ouverture** (une image ou une courte vidéo,
+     par exemple l'affiche animée de la chaîne, et un extrait court d'un fichier audio, par exemple
+     la chanson de la chaîne) et carton de fin (image ou vidéo) ; le son propre d'une vidéo
+     d'habillage est toujours retiré. La musique de fond de la série (1 à 5 pistes) se règle aussi
+     ici.
 3. **Épisodes → Nouvel épisode** : une idée de quelques phrases, le ton, la durée cible, les
    personnages présents et le plafond de dépense. Générez le script, relisez-le et validez ; écoutez
    les voix et regardez les images clés (vous pouvez en régénérer une), puis validez en confirmant
