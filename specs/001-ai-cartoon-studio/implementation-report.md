@@ -47,6 +47,8 @@ L'orchestrateur vérifie chaque tâche (tests, clippy) avant de la cocher et de 
 | T059 Montage + export (moteur) | ✅ | 3678ba5 | 32 tests sur vrais rendus ffmpeg ; export = vidéo + couverture + publication dans un dossier daté jamais écrasé ; aucun appel payant |
 | T051 Vidéo + lip-sync | ✅ | 234160c | 24 tests ; reprise après redémarrage : 3 jobs repris, 0 nouvel envoi ; plafond atteint en cours : les plans lancés se terminent |
 | Correctif budget réservé | ✅ | f5eaa01 | bug trouvé par un agent : un job facturé était compté 2 fois quelques instants → lip-sync refusés à tort ; corrigé + test |
+| T063/T065 (moteur) Dépenses + catalogue | ✅ partiel | 60f729c | 24 tests ; commandes Tauri à ajouter avec l'écran Dépenses |
+| T042–T043 Épisode + script (US3 terminé ✅) | ✅ | 7161a64, 9016c2b | 117 tests Rust app + 222 Vitest ; bouton « Scinder » pour les répliques trop longues (FR-012) |
 | T026–T028 Vérification des clés | ✅ | 86d7179, 70c8b30, 3088621 | 157 tests fournisseurs (TDD) ; les clés collées sont nettoyées (retours à la ligne) |
 
 ## Écarts de méthode
@@ -62,7 +64,7 @@ Aucune pour l'instant.
 ## Points à vérifier avec toi (vraies clés, choix produit)
 
 - Une vidéo régénérée avec la même consigne et le même modèle est servie gratuitement depuis le cache (même résultat). Pour obtenir un autre clip, il faut changer la consigne ou le modèle (l'interface l'indique).
-- Découpage d'une réplique trop longue (FR-012) : le logiciel la **signale** (avertissement « trop longue »), mais ne propose pas encore de découpage automatique ; tu peux la scinder à la main dans l'éditeur.
+- Le coût du script n'est affiché qu'une fois l'épisode créé (avant « Générer le script » / « Relancer ») : il n'existe pas d'estimation avant la création (≈ 0,05 $).
 - Clonage de voix : ElevenLabs ne documente pas le plan requis ; le message « plan insuffisant » repose sur des retours d'utilisateurs. À vérifier avec ta vraie clé.
 
 - Un dossier vide `~/ToonCreator` (logs/, series/, toon.db) a été créé par erreur par un test de T024 à 23:58 (bug corrigé : les tests utilisent maintenant des dossiers temporaires). L'agent n'a pas pu le supprimer et je ne l'ai pas supprimé à ta place : c'est aussi l'emplacement par défaut du workspace. Supprime-le si tu veux repartir de zéro (`rm -rf ~/ToonCreator`).

@@ -40,3 +40,5 @@ Variables d'environnement (tests et développement uniquement) :
 | `TOON_FAL_BASE_URL`, `TOON_OPENROUTER_BASE_URL`, `TOON_ELEVENLABS_BASE_URL` | redirige un adaptateur vers un faux serveur |
 | `TOON_SECRET_STORE=memory` | trousseau en mémoire (CI sans Secret Service) ; clés lues depuis `TOON_TEST_KEY_<PROVIDER>` |
 | `TOON_LIVE_TESTS=1` | active les tests réels (payants) marqués `#[ignore]` — jamais en CI |
+| `TOON_JOB_POLL_MS` | intervalle de suivi des travaux (tests : 20 ms) — ajouté en implémentation |
+| `TOON_FONTS_DIR` | dossier des polices cartoon pour les sous-titres et la couverture — ajouté en implémentation |

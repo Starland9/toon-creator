@@ -12,21 +12,24 @@ workspace = true
 [dependencies]
 tc-domain = { workspace = true }
 tc-catalog = { workspace = true }
+tc-secrets = { workspace = true }
+tc-providers = { workspace = true }
 tc-store = { workspace = true }
 tc-render = { workspace = true }
 tc-engine = { workspace = true }
-anyhow = { workspace = true }
 clap = { workspace = true }
+serde = { workspace = true }
 serde_json = { workspace = true }
-tokio = { workspace = true }
+# `signal`: Ctrl-C cancels a render cleanly (an export is complete or does not exist).
+tokio = { workspace = true, features = ["signal"] }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 
 [dev-dependencies]
 tc-testkit = { workspace = true }
 assert_cmd = { workspace = true }
-insta = { workspace = true }
 tempfile = { workspace = true }
+wiremock = { workspace = true }
 
 [[bin]]
 name = "toon"
