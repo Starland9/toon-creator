@@ -18,7 +18,8 @@ import { Field } from "@/features/series/parts";
 import { errorMessage, queryKeys, useCommandMutation, useCommandQuery } from "@/lib/ipc";
 import { useFormatUsd } from "@/lib/money";
 import { StoryboardError } from "./StoryboardError";
-import { capabilityOf, type ElementKind } from "./storyboard";
+import { capabilityOf, type ElementKind, type VideoElementKind } from "./storyboard";
+import { needsLipSync } from "./video";
 
 /** How long the user stops typing before the estimate is asked again. */
 const ESTIMATE_DEBOUNCE_MS = 300;
@@ -46,8 +47,11 @@ interface RegenerateDialogProps {
   shot: Shot;
   /** The position of the shot in the script, from 1. */
   number: number;
-  /** The element to make again. */
-  kind: ElementKind;
+  /**
+   * The element to make again: a voice or a key image (storyboard), a clip or a lip-sync (video).
+   * A new clip or lip-sync **replaces** the one in use (the old one stays among the takes).
+   */
+  kind: ElementKind | VideoElementKind;
   /** For a voice: the service the voice of the speaker belongs to (a model must be one of it). */
   voiceProvider?: string | null;
 }
@@ -100,6 +104,15 @@ export function RegenerateDialog({
     { enabled: open, staleTime: 0 },
   );
   const estimateIsCurrent = settledText === typed;
+  // A new clip brings the lip-sync of its shot back with it: it is made again from the new clip
+  // and billed in addition, so its price is shown with the clip's (FR-021).
+  const lipsyncFollows = kind === "Video" && needsLipSync(shot);
+  const lipsyncEstimate = useCommandQuery(
+    ["elementEstimate", episodeId, shot.id, "LipSync", null, null],
+    () => commands.elementEstimate(seriesId, episodeId, shot.id, "LipSync", null, null),
+    { enabled: open && lipsyncFollows, staleTime: 0 },
+  );
+  const isClip = kind === "Video" || kind === "LipSync";
 
   const regenerate = useCommandMutation(
     () =>
@@ -124,30 +137,49 @@ export function RegenerateDialog({
           <DialogTitle>{t(`episode.storyboard.regenerate.title.${kind}`)}</DialogTitle>
           <DialogDescription>
             {t("episode.script.shot", { number })} ·{" "}
-            {t("episode.storyboard.regenerate.description")}
+            {t(
+              isClip
+                ? "episode.storyboard.regenerate.descriptionClip"
+                : "episode.storyboard.regenerate.description",
+            )}
           </DialogDescription>
         </DialogHeader>
 
         {outcome ? (
           <p role="status" className="rounded-lg bg-muted/40 p-3 text-sm">
             {outcome.cacheHitTake
-              ? t("episode.storyboard.regenerate.cacheHit")
-              : t("episode.storyboard.regenerate.launched", { cost: formatUsd(outcome.estimate) })}
+              ? t(
+                  isClip
+                    ? "episode.storyboard.regenerate.cacheHitClip"
+                    : "episode.storyboard.regenerate.cacheHit",
+                )
+              : t(
+                  isClip
+                    ? "episode.storyboard.regenerate.launchedClip"
+                    : "episode.storyboard.regenerate.launched",
+                  { cost: formatUsd(outcome.estimate) },
+                )}
           </p>
         ) : (
           <>
-            <Field
-              label={t(`episode.storyboard.regenerate.prompt.${kind}`)}
-              htmlFor={promptId}
-              hint={t("episode.storyboard.regenerate.promptHint")}
-            >
-              <Textarea
-                id={promptId}
-                value={prompt}
-                rows={3}
-                onChange={(event) => setPrompt(event.target.value)}
-              />
-            </Field>
+            {kind === "LipSync" ? (
+              <p className="text-sm text-muted-foreground">
+                {t("episode.storyboard.regenerate.lipsyncHint")}
+              </p>
+            ) : (
+              <Field
+                label={t(`episode.storyboard.regenerate.prompt.${kind}`)}
+                htmlFor={promptId}
+                hint={t("episode.storyboard.regenerate.promptHint")}
+              >
+                <Textarea
+                  id={promptId}
+                  value={prompt}
+                  rows={3}
+                  onChange={(event) => setPrompt(event.target.value)}
+                />
+              </Field>
+            )}
             <Field label={t("episode.storyboard.regenerate.model")} htmlFor={modelId}>
               <NativeSelect
                 id={modelId}
@@ -180,6 +212,21 @@ export function RegenerateDialog({
                 </span>
               )}
             </div>
+            {lipsyncFollows ? (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-muted-foreground">
+                  {t("episode.storyboard.regenerate.lipsyncFollows")}
+                </span>
+                {lipsyncEstimate.data !== undefined ? (
+                  <CostBadge micros={lipsyncEstimate.data} />
+                ) : lipsyncEstimate.error ? null : (
+                  <Loader2
+                    className="size-4 animate-spin text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                )}
+              </div>
+            ) : null}
             <StoryboardError error={regenerate.error} seriesId={seriesId} />
           </>
         )}

@@ -9,6 +9,12 @@ export type ElementKind = Extract<TakeKind, "Voice" | "Keyframe">;
 
 export const ELEMENT_KINDS: readonly ElementKind[] = ["Voice", "Keyframe"];
 
+/**
+ * What the video step makes, shot by shot: a clip, then the lip-sync of it for a line spoken on
+ * screen (`features/episode/video.ts`).
+ */
+export type VideoElementKind = Extract<TakeKind, "Video" | "LipSync">;
+
 /** The name of the list of takes of a kind in `Shot.takes`, `Shot.active` and `Shot.stale`. */
 const LIST_KEYS = {
   Voice: "voice",
@@ -136,7 +142,7 @@ function newestFirst(a: JobDto, b: JobDto): number {
 export function elementJob(
   jobs: readonly JobDto[],
   shot: Shot,
-  kind: ElementKind,
+  kind: ElementKind | VideoElementKind,
 ): JobDto | undefined {
   const capability = capabilityOf(kind);
   const mine = jobs.filter((job) => job.shotId === shot.id && job.capability === capability);

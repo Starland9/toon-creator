@@ -1072,7 +1072,7 @@ describe("ConfirmCostDialog: the second pause", () => {
     expect(notice).toHaveTextContent("L'étape vidéo n'a pas pu démarrer");
     expect(notice).toHaveTextContent("image de départ");
     // The storyboard is validated: the page moved on to the video step.
-    expect(await screen.findByText(/bientôt/i)).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Étape vidéo" })).toBeInTheDocument();
   });
 });
 
