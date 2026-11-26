@@ -182,10 +182,13 @@ concurrence du service forcée à 1. Modèles du catalogue : `voxtral` (licence 
 | État (vérification) | `GET /etat` → 200 = connecté ; connexion refusée → `Unreachable` (message : lancer `voix api on`) |
 | Voix (liste) | `GET /voix` → `moteurs.voxtral.parametres.voix[]` → voix `voxtral:<voix>` ; `moteurs.ming.parametres.style[]` → `ming:style:<style>` |
 | TTS | `POST /synthese` JSON (`Content-Type: application/json`, **sans** `sortie` → la réponse est l'audio, durée dans l'en-tête `X-Duree`) : `{texte, moteur, format:"wav", vitesse: settings.speed}` + `voix` (Voxtral) ou `style` / `description` + `langue` (Ming, langue de la série) → `MediaPayload::Bytes` (wav), `word_timings: None` (sous-titres : mots répartis régulièrement, déjà géré), coût 0 |
-| Voix décrite (Ming) | écoute = `POST /synthese` avec `description` (gratuite) ; enregistrement = `VoiceAssignment { voiceId: "ming:description", model: Some("ming"), origin: Designed{description} }` sans appel |
+| Voix décrite (Ming) | écoute = `POST /synthese` avec `description` (gratuite) ; enregistrement = `VoiceAssignment { voiceId: "ming:description", model: Some("ming"), origin: Designed{description} }` sans appel ; **à l'appel**, le moteur passe `voiceId = request_voice_id("ming:description", Some(description))` = `ming:description:<texte>` (choix de T078 : `VoiceRequest` inchangé) |
 
-Erreurs (`{"erreur": "…"}`) : 400/403/415 → `InvalidRequest` (message du service) ; 500 →
-`Transient` (une relance) ; connexion refusée / délai → `Unreachable`/`Transient`. Délai de
+Erreurs (`{"erreur": "…"}`) : 400/403/404/405/409/413/415/422 → `InvalidRequest` (message du
+service) ; 500/502/503/504 → `Transient` (une relance par la file) ; 429 → `RateLimited` ; 401/402 →
+`Unknown` (jamais `InvalidKey`/`NoCredit` : pas de clé) ; connexion refusée / délai → `Transient` avec
+l'indication `voix api on` (il n'existe pas de `ProviderErrorKind::Unreachable` ; l'état de connexion
+devient `Unreachable`). Appels « gratuits » (`CallKind::Free`) : jamais d'état `Ambiguous`. Délai de
 requête 180 s (chargement du moteur, changement de moteur). Un `voiceId` dont le moteur ne
 correspond pas au modèle → `InvalidRequest` avant tout appel. Tests : faux serveur wiremock.
 
