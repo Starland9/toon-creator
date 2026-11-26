@@ -1,6 +1,6 @@
-import { type UseQueryResult, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, type UseQueryResult, useQueryClient } from "@tanstack/react-query";
 import { type AppError, commands, type JobDto, type JobState } from "@/bindings";
-import { type JobFilter, queryKeys } from "@/lib/ipc";
+import { type JobFilter, queryKeys, useCommandQuery } from "@/lib/ipc";
 
 /** The states in which a job is still going: it can be cancelled and it holds reserved money. */
 export const ACTIVE_JOB_STATES: readonly JobState[] = [
@@ -78,22 +78,44 @@ export function jobErrorKey(errorKind: string | null): string | null {
 }
 
 /**
- * The jobs of `filter`, most recent first.
- *
- * Until the `jobs_list` command exists (T048) the list is fed only by the `job://updated`
- * events (`lib/events.ts` writes them into this very query), so it holds the jobs seen since the
- * app started. T048: replace `initialData` by `queryFn: () => commands.jobsList(filter)`, and
- * drop `staleTime`.
+ * What an unfiltered list of jobs may go without a reload: the `job://updated` events keep it
+ * up to date (`rememberJob`), the reload only heals what an event could not (a missed one).
+ */
+const ALL_JOBS_STALE_MS = 30_000;
+
+/**
+ * The jobs of `filter` (`jobs_list`), most recent first. The first load comes from the shell; the
+ * unfiltered list is then kept up to date by the `job://updated` events (which write into it),
+ * and a filtered one is reloaded by each of them (`lib/events.ts`).
  */
 export function useJobs(filter: JobFilter = {}): UseQueryResult<JobDto[], AppError> {
-  const client = useQueryClient();
-  const queryKey = queryKeys.jobs(filter);
-  return useQuery<JobDto[], AppError>({
-    queryKey,
-    queryFn: () => client.getQueryData<JobDto[]>(queryKey) ?? [],
-    initialData: [],
-    staleTime: Number.POSITIVE_INFINITY,
+  const unfiltered = filter.episodeId === undefined && (filter.states ?? []).length === 0;
+  return useCommandQuery<JobDto[]>(
+    queryKeys.jobs(filter),
+    async () =>
+      sortedByUpdate(await commands.jobsList(filter.episodeId ?? null, filter.states ?? null)),
+    { staleTime: unfiltered ? ALL_JOBS_STALE_MS : 0 },
+  );
+}
+
+/** `jobs` most recently changed first (the shell lists them oldest first). */
+function sortedByUpdate(jobs: readonly JobDto[]): JobDto[] {
+  return [...jobs].sort((a, b) => timeOf(b.updatedAt) - timeOf(a.updatedAt));
+}
+
+/**
+ * What the app does when it learns that a job changed (an event, or the answer of a job
+ * command): the job joins the unfiltered list, the filtered lists reload, and so does its episode
+ * (a new take, a new cost).
+ */
+export function rememberJob(queryClient: QueryClient, job: JobDto): void {
+  queryClient.setQueryData<JobDto[]>(queryKeys.jobs(), (jobs) => upsertJob(jobs, job));
+  // Filtered lists (`{ episodeId }`...) cannot be patched without knowing the filter: reload them.
+  void queryClient.invalidateQueries({
+    queryKey: ["jobs"],
+    predicate: (query) => JSON.stringify(query.queryKey) !== JSON.stringify(queryKeys.jobs()),
   });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.episode(job.episodeId) });
 }
 
 /** How many jobs are going right now (the badge of the top bar). */
@@ -102,33 +124,27 @@ export function useActiveJobCount(): number {
   return (data ?? []).filter(isActiveJob).length;
 }
 
-/** What the user may do to a job; an action is `undefined` while its command does not exist. */
+/** What the user may do to a job. Each answers with the job as it is afterwards. */
 export interface JobActions {
   /** `job_cancel`. */
-  cancel?: (jobId: string) => Promise<unknown>;
+  cancel: (jobId: string) => Promise<JobDto>;
   /** `job_resolve_ambiguous`: `retry` risks paying twice, the caller confirms it first. */
-  resolveAmbiguous?: (jobId: string, action: "retry" | "abandon") => Promise<unknown>;
-}
-
-/** The commands of T048, looked up at run time because `bindings.ts` does not have them yet. */
-interface PendingJobCommands {
-  jobCancel?: (jobId: string) => Promise<unknown>;
-  jobResolveAmbiguous?: (jobId: string, action: "retry" | "abandon") => Promise<unknown>;
+  resolveAmbiguous: (jobId: string, action: "retry" | "abandon") => Promise<JobDto>;
 }
 
 /**
- * The job actions the shell offers. T048: once `jobCancel` and `jobResolveAmbiguous` are in
- * `bindings.ts`, call `commands.jobCancel(jobId)` / `commands.jobResolveAmbiguous(jobId, action)`
- * directly here and drop the run-time lookup: the drawer needs no other change.
+ * The job commands of the shell. The job each one answers with is remembered at once
+ * (`rememberJob`), without waiting for its `job://updated` event.
  */
 export function useJobActions(): JobActions {
-  const pending = commands as unknown as PendingJobCommands;
-  const { jobCancel, jobResolveAmbiguous } = pending;
+  const queryClient = useQueryClient();
+  const remember = async (answer: Promise<JobDto>) => {
+    const job = await answer;
+    rememberJob(queryClient, job);
+    return job;
+  };
   return {
-    cancel: typeof jobCancel === "function" ? (jobId) => jobCancel.call(pending, jobId) : undefined,
-    resolveAmbiguous:
-      typeof jobResolveAmbiguous === "function"
-        ? (jobId, action) => jobResolveAmbiguous.call(pending, jobId, action)
-        : undefined,
+    cancel: (jobId) => remember(commands.jobCancel(jobId)),
+    resolveAmbiguous: (jobId, action) => remember(commands.jobResolveAmbiguous(jobId, action)),
   };
 }

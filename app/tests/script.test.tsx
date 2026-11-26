@@ -21,6 +21,8 @@ const mocks = vi.hoisted(() => ({
     mediaBaseUrl: vi.fn(),
     seriesGet: vi.fn(),
     seriesFolder: vi.fn(),
+    episodeFolder: vi.fn(),
+    jobsList: vi.fn(),
     episodeList: vi.fn(),
     episodeCreate: vi.fn(),
     episodeGet: vi.fn(),
@@ -322,6 +324,8 @@ beforeEach(() => {
   for (const command of Object.values(commands)) command.mockReset();
   commands.mediaBaseUrl.mockResolvedValue(BASE);
   commands.seriesFolder.mockResolvedValue(FOLDER);
+  commands.episodeFolder.mockResolvedValue(`${FOLDER}/episodes/le-telephone-rose-0193b2c4`);
+  commands.jobsList.mockResolvedValue([]);
   commands.seriesGet.mockResolvedValue(makeSeries());
   commands.episodeList.mockResolvedValue([]);
   commands.episodeEstimate.mockResolvedValue(ESTIMATE);
@@ -661,13 +665,13 @@ describe("EpisodePage: the steps and the budget", () => {
 
   it("leaves the steps that are not there yet as a placeholder, as the stage moves on", async () => {
     const user = userEvent.setup();
-    renderEpisode(makeEpisode({ stage: "ScriptValidated" }));
+    renderEpisode(makeEpisode({ stage: "StoryboardValidated" }));
 
     const steps = await screen.findByRole("navigation", { name: "Étapes de l'épisode" });
-    expect(within(steps).getByRole("button", { current: "step" })).toHaveTextContent("Storyboard");
+    expect(within(steps).getByRole("button", { current: "step" })).toHaveTextContent("Vidéo");
     expect(await screen.findByText(/bientôt/i)).toBeInTheDocument();
     // What is ahead cannot be opened; what is behind can.
-    expect(within(steps).getByRole("button", { name: /Vidéo/ })).toBeDisabled();
+    expect(within(steps).getByRole("button", { name: /Montage/ })).toBeDisabled();
     await user.click(within(steps).getByRole("button", { name: /Script/ }));
     expect(await screen.findByText("Script validé")).toBeInTheDocument();
   });
@@ -1165,8 +1169,8 @@ describe("ScriptEditor: validating the script", () => {
     await user.click(within(dialog).getByRole("button", { name: "Valider" }));
 
     await waitFor(() => expect(commands.scriptValidate).toHaveBeenCalledWith("s1", "e1"));
-    // The script is frozen: the editor gives way to the next step.
-    expect(await screen.findByText(/bientôt/i)).toBeInTheDocument();
+    // The script is frozen: the editor gives way to the next step, the storyboard.
+    expect(await screen.findByRole("region", { name: "Storyboard" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Valider le script" })).not.toBeInTheDocument();
     expect(screen.queryByText("Le storyboard n'a pas pu démarrer")).not.toBeInTheDocument();
   });

@@ -146,13 +146,7 @@ describe("JobsDrawer", () => {
     expect(screen.getByRole("region", { name: "In progress" })).toBeInTheDocument();
   });
 
-  it("hides the cancel button while the command does not exist", () => {
-    renderDrawer([makeJob({ state: "running" })]);
-
-    expect(screen.queryByRole("button", { name: "Annuler" })).not.toBeInTheDocument();
-  });
-
-  it("shows a cancel button on jobs in progress once the command exists, and calls it", async () => {
+  it("shows a cancel button on the jobs in progress only, and calls the command", async () => {
     const jobCancel = vi.fn().mockResolvedValue(makeJob({ state: "cancelled" }));
     mocks.commands.jobCancel = jobCancel;
     const running = makeJob({ id: "run-1", state: "running" });

@@ -8,21 +8,29 @@ import { isTauri } from "@/lib/events";
 export const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "webp"];
 /** What the engine accepts as an audio file. */
 export const AUDIO_EXTENSIONS = ["mp3", "wav", "m4a"];
+/** What the engine accepts as a video clip (a shot's own clip, FR-019a). */
+export const VIDEO_EXTENSIONS = ["mp4", "mov", "webm"];
+
+/** The kinds of file the dialog can ask for, with the extensions and the name of the filter. */
+const FILE_KINDS = {
+  image: { extensions: IMAGE_EXTENSIONS, name: "series.files.images" },
+  audio: { extensions: AUDIO_EXTENSIONS, name: "series.files.audio" },
+  video: { extensions: VIDEO_EXTENSIONS, name: "series.files.videos" },
+} as const;
 
 /**
  * Asks the user for files with the native dialog. The paths are absolute: the engine copies the
  * files into the series. Cancelling gives `[]`.
  */
-export async function pickFiles(kind: "image" | "audio", multiple: boolean): Promise<string[]> {
+export async function pickFiles(
+  kind: "image" | "audio" | "video",
+  multiple: boolean,
+): Promise<string[]> {
+  const { name, extensions } = FILE_KINDS[kind];
   const picked = await open({
     multiple,
     directory: false,
-    filters: [
-      {
-        name: i18n.t(kind === "image" ? "series.files.images" : "series.files.audio"),
-        extensions: kind === "image" ? IMAGE_EXTENSIONS : AUDIO_EXTENSIONS,
-      },
-    ],
+    filters: [{ name: i18n.t(name), extensions: [...extensions] }],
   });
   if (picked === null) return [];
   return Array.isArray(picked) ? picked : [picked];

@@ -7,6 +7,7 @@ import {
 } from "@/bindings";
 import { queryKeys, useCommandQuery } from "@/lib/ipc";
 import { useJobs } from "@/lib/jobs";
+import { mediaUrl, useMediaBaseUrl } from "@/lib/media";
 
 /**
  * The query keys of the episode screens. They all start with `queryKeys.episode(id)` (or with the
@@ -53,4 +54,40 @@ export function useEpisodes(seriesId: string) {
 export function useScriptJobs(episodeId: string): JobDto[] {
   const { data: jobs = [] } = useJobs();
   return jobs.filter((job) => job.episodeId === episodeId && job.capability === "Text");
+}
+
+const NO_JOBS: JobDto[] = [];
+
+/**
+ * Every job of an episode (`jobs_list`), most recently changed first: what the storyboard shows
+ * per element. A `job://updated` event reloads it.
+ */
+export function useEpisodeJobs(episodeId: string): JobDto[] {
+  return useJobs({ episodeId }).data ?? NO_JOBS;
+}
+
+/**
+ * The folder of an episode relative to the workspace (`series/<slug>/episodes/<slug>`): the files
+ * of its takes (`takes/<shotId>/keyframe-<id>.png`) are relative to it. Never changes during a
+ * session.
+ */
+export function useEpisodeFolder(seriesId: string, episodeId: string): string | undefined {
+  return useCommandQuery(
+    ["episodeFolder", episodeId],
+    () => commands.episodeFolder(seriesId, episodeId),
+    { staleTime: Number.POSITIVE_INFINITY },
+  ).data;
+}
+
+/**
+ * Gives the URL of a file of a take (`takes/<shotId>/voice-<id>.mp3`) for an `<img>` or an
+ * `<audio>`; `undefined` until the folder of the episode and the media server are known.
+ */
+export function useTakeUrl(
+  seriesId: string,
+  episodeId: string,
+): (file: string | null | undefined) => string | undefined {
+  const folder = useEpisodeFolder(seriesId, episodeId);
+  const base = useMediaBaseUrl();
+  return (file) => (base && folder && file ? mediaUrl(base, `${folder}/${file}`) : undefined);
 }

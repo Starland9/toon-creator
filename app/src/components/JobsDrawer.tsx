@@ -59,8 +59,10 @@ interface JobsDrawerProps {
 
 /**
  * The side drawer of the generation jobs, grouped by state: what needs the user first, then what
- * is running, failed, done and cancelled. It shows the jobs of `useJobs` (fed by `job://updated`);
- * the buttons appear as the shell offers the commands (`useJobActions`).
+ * is running, failed, done and cancelled. It shows the jobs of `useJobs` (loaded by `jobs_list`,
+ * then fed by `job://updated`). A job that is going can be cancelled; one whose billing is
+ * uncertain is either abandoned (its reservation is released) or retried after a warning that
+ * the provider may bill it twice (FR-027): the engine never retries it by itself.
  */
 export function JobsDrawer({ open, onOpenChange }: JobsDrawerProps) {
   const { t } = useTranslation();
@@ -119,8 +121,7 @@ export function JobsDrawer({ open, onOpenChange }: JobsDrawerProps) {
               onClick={() => {
                 const job = retrying;
                 setRetrying(null);
-                const resolve = actions.resolveAmbiguous;
-                if (job && resolve) void run(() => resolve(job.id, "retry"));
+                if (job) void run(() => actions.resolveAmbiguous(job.id, "retry"));
               }}
             >
               {t("jobs.retryConfirm.confirm")}
@@ -215,14 +216,14 @@ function JobRow({ job, actions, onRun, onRetry }: JobRowProps) {
         </p>
       ) : null}
 
-      {isActiveJob(job) && cancel ? (
+      {isActiveJob(job) ? (
         <div className="flex justify-end">
           <Button size="sm" variant="outline" onClick={() => void onRun(() => cancel(job.id))}>
             {t("jobs.cancel")}
           </Button>
         </div>
       ) : null}
-      {job.state === "needs_attention" && resolveAmbiguous ? (
+      {job.state === "needs_attention" ? (
         <div className="flex justify-end gap-2">
           <Button
             size="sm"
