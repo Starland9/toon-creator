@@ -1,84 +1,130 @@
 # Rapport d'implémentation — exécution de nuit (2026-11-25 → 26)
 
-Règles appliquées : 3 sous-agents maximum en parallèle, modèle Sonnet (Opus seulement si justifié
-ci-dessous), aucun appel payant (faux serveurs uniquement), un commit local par tâche, aucun push.
-L'orchestrateur vérifie chaque tâche (tests, clippy) avant de la cocher et de la commiter.
+## En bref
 
-## Avancement
+- **Les 69 tâches sont terminées et commitées** (un commit local par tâche, aucun push).
+- **Tous les tests passent** : 1 622 tests Rust (1 ignoré : le test du vrai trousseau, lancé à
+  part et passé), 442 tests de l'interface. Clippy `-D warnings` propre, formatage propre,
+  `cargo deny` : licences, interdictions et sources OK.
+- **L'application se lance** : vérifié dans une vraie fenêtre (écran virtuel). Le moteur, le
+  serveur média et les journaux démarrent ; capture : [app-home.png](./app-home.png).
+- **Aucun appel payant** n'a été fait : tous les services sont simulés par de faux serveurs.
+- **Le parcours complet est prouvé par un test de bout en bout** (`crates/tc-cli/tests/e2e_pipeline.rs`) :
+  idée → script → voix + images clés → vidéos + lip-sync → montage → MP4 1080×1920 + couverture +
+  texte de publication. Il inclut un plantage forcé pendant la génération vidéo, suivi d'une
+  reprise : **4 clips facturés, pas un de plus**. Une relance n'achète rien, et l'audit ne trouve
+  **aucune clé** dans le workspace, les journaux, les exports ni les sorties.
+- **Règles respectées** : au maximum 3 agents en parallèle, **Sonnet pour toutes les tâches**
+  (aucune escalade vers Opus n'a été nécessaire).
 
-| Tâche | État | Commit | Remarques |
-|-------|------|--------|-----------|
-| T001 Workspace Cargo | ✅ | d98370d | `deny.toml` : 2 licences permissives ajoutées (LLVM-exception, CDLA-Permissive-2.0) requises par tauri/rustls |
-| T002 Squelette des crates | ✅ | 1ecb39a | 9 crates, dépendances internes acycliques |
-| T003 Application Tauri | ✅ | 76995ed (front) + 42f859b | React 19 / Vite 8 / TS 6 / Tailwind 4 / shadcn ; shell Tauri 2.12 + tauri-specta ; `tauri build --debug` OK |
-| T004 Outillage frontend | ✅ | (avec 76995ed) | Biome, Vitest |
-| T005 Médias factices | ✅ | 70dcf07 | 7 tests |
-| T006–T009 Domaine | ✅ | 884cc1b, b987056, 1939b48, dfd21a3 | 112 tests ; machine à états complète ; validations avec codes traduisibles |
-| T010–T011 Catalogue + coûts | ✅ | aa1e962, 6ffbc64 | 30 tests ; arrondi au micro-dollar supérieur, calcul entier sans bruit flottant |
-| T015, T017 Workspace + SQLite | ✅ | 432c2eb, 6f3ed0b | 99 tests ; WAL, garde d'état optimiste sur les jobs, tables STRICT |
-| T018 Sonde ffprobe | ✅ | 4a84c0d | 22 tests sur ffmpeg 6.1.1 réel (libass détecté) |
-| T012 Secrets | ✅ | 2007fc0 | 8 tests + test trousseau réel (gnome-keyring) passé |
-| T013 HTTP + erreurs | ✅ | 6b0e22d | 32 tests ; redirections limitées à la même origine (une clé ne part jamais ailleurs) |
-| T014 Interface fournisseurs | ✅ | dff3969 | 82 tests ; correspondance des paramètres testée sur les vraies entrées du catalogue |
-| T054–T055 Timeline + ASS | ✅ | 0974fe5, 9f01599 | 84 tests (TDD) ; logo masqué sur générique/carton de fin |
-| T016 Séries/épisodes sur disque | ✅ | f140860 | 150 tests stockage (TDD) ; import par signature réelle, chemins hors workspace refusés |
-| T019 Kit de test | ✅ | 58fd450 | 65 tests ; faux serveurs stricts (auth exigée, URLs fal non reconstruites) |
-| T056 Rendu ffmpeg | ✅ | bbbc4d0 | 145 tests rendu ; sortie vérifiée : 1080×1920 H.264/AAC, −14,0 LUFS, logo et sous-titres en zone sûre |
-| T020–T022 Moteur, cache, budget | ✅ | 0a28025, 1b46798, 5772f11 | 76 tests (TDD) ; 6 demandes concurrentes contre un plafond qui en permet 2 → exactement 2 admises |
-| T032, T039 Voix + script (fournisseurs) | ✅ | 8262493, a4f8844 | horodatage mot à mot ; JSON strict ; coût réel OpenRouter |
-| T044, T045, T050 fal | ✅ | a710822, b9df28d, 22d8185 (+ audio fal 4fb6c94) | 287 tests fournisseurs ; un job payant n'est jamais abandonné sur une erreur passagère |
-| T023 File des travaux | ✅ | 8047388 | 64 tests de scénarios (TDD) : reprise après redémarrage sans nouvel envoi, ambigu → à vérifier, budget, cache, concurrence ; moteur : 202 tests |
-| T024 Shell Tauri | ✅ | b64fb66 | 55 tests ; serveur média local (Range, jeton, refus hors workspace) ; fenêtre testée sous xvfb |
-| T040, T046 Prompts | ✅ | fa58b5b, c688f72 | 52 tests (TDD, snapshots relus) ; prompts dans la langue de la série |
-| (étape ajoutée) Types TS | ✅ | 89854d4 | feature `specta` sur domaine/catalogue, DTO d'événements côté shell |
-| T025 Coquille de l'interface | ✅ | d52b473 | 86 tests Vitest ; navigation, i18n FR/EN, événements, tiroir des travaux |
-| T029 Service des fournisseurs | ✅ | 8ce8f1c | 36 tests ; audit des secrets du workspace : 0 clé trouvée (SC-006) |
-| T057 Publication + couverture | ✅ | 892347b | couverture 1080×1920 vérifiée sur ffmpeg réel, titre dans la zone sûre |
-| T058 Musique + bruitages | ✅ | 4fb6c94 + 7c2e001 | fal + ElevenLabs |
-| T033 Service des séries | ✅ | 53724d8 | 25 tests ; écoutes de voix non comptées dans le registre des dépenses (pas d'épisode associé), plafonnées à 500 caractères et mises en cache |
-| Correctif empreinte voix | ✅ | e849ba8 | bug trouvé par un agent : deux voix sur la même réplique partageaient le cache ; corrigé + test de régression (vérifié par mutation) |
-| T030–T031 Réglages (US1 terminé ✅) | ✅ | 53f0d9c, 2a1fef6 | 86 tests Rust app + 122 tests Vitest ; le premier récit fonctionne de bout en bout |
-| T041 Pipeline du script | ✅ | b7cfdec | 27 tests ; création → génération automatique ; estimation = ce qui reste à générer |
-| Correctif dossiers | ✅ | b3d1d89 | bug trouvé par un agent : l'id court venait de l'horodatage UUID v7 (collisions de dossiers) ; corrigé |
-| T036 Création + clonage de voix | ✅ | 7234f64 | endpoints vérifiés dans la doc officielle ; erreur « plan insuffisant » non documentée par ElevenLabs (déduite de retours tiers) |
-| T037 (moteur) Voix créées/clonées + musiques de série | ✅ partiel | 38889a6 | 21 tests ; consentement obligatoire avant toute copie ou appel ; commandes Tauri à faire avec T038 |
-| T047 Storyboard | ✅ | 50e0b79 | 25 tests d'intégration ; une régénération à l'identique d'une voix = cache gratuit ; double-clic sur « régénérer » refusé (pas de double facturation) |
-| T034–T035 Séries (UI) | ✅ | e08a1b3, 0666146 | 103 tests Rust app + 168 Vitest ; non vérifié visuellement dans la vraie fenêtre |
-| T059 Montage + export (moteur) | ✅ | 3678ba5 | 32 tests sur vrais rendus ffmpeg ; export = vidéo + couverture + publication dans un dossier daté jamais écrasé ; aucun appel payant |
-| T051 Vidéo + lip-sync | ✅ | 234160c | 24 tests ; reprise après redémarrage : 3 jobs repris, 0 nouvel envoi ; plafond atteint en cours : les plans lancés se terminent |
-| Correctif budget réservé | ✅ | f5eaa01 | bug trouvé par un agent : un job facturé était compté 2 fois quelques instants → lip-sync refusés à tort ; corrigé + test |
-| T063/T065 (moteur) Dépenses + catalogue | ✅ partiel | 60f729c | 24 tests ; commandes Tauri à ajouter avec l'écran Dépenses |
-| T042–T043 Épisode + script (US3 terminé ✅) | ✅ | 7161a64, 9016c2b | 117 tests Rust app + 222 Vitest ; bouton « Scinder » pour les répliques trop longues (FR-012) |
-| T062 CLI `toon` | ✅ | 361b88b | 39 tests ; parcours complet script → storyboard → vidéo → rendu ; une relance n'achète rien |
-| T068 (moteur) Journaux + README + licences | ✅ partiel | 86fff1a | secrets masqués dans les journaux (vérifié par mutation) ; `cargo deny` : licences OK ; branchement shell en cours |
-| T067 Test de bout en bout | ✅ | 4f85911 | plantage simulé (SIGKILL) pendant le suivi des vidéos → reprise : 4 clips facturés au total, pas un de plus ; 15 lignes de dépenses exactes ; rendu final conforme ; audit des clés : 0 |
-| T048–T049 Storyboard (UI) | ✅ | eac07cd, e442239 | 169 tests Rust app + 48 Vitest dédiés ; coût d'une régénération affiché avant lancement (commande ajoutée) |
-| T037–T038 Voix créées/clonées + musiques (US2 terminé ✅) | ✅ | 0dac584, 49c3a64 | 295 Vitest ; consentement et droits vérifiés par mutation |
-| T060–T061 Montage + export (UI) | ✅ | ddeec05, f2456da | 80 Vitest ; coût affiché avant toute génération de son (commande ajoutée) |
-| T063–T065 Dépenses + catalogue (UI) | ✅ | 67a04de, 9e2f7ab, e6b7076 | écran Dépenses ; bouton « Recharger le catalogue » |
-| T052–T053 Vidéo (UI) | ✅ | 2b7b950, c8bf130 | 30 Vitest ; « reste à générer » chiffré avant de relancer |
-| T068 Journaux branchés | ✅ | a05ff94 | journaux dans `~/ToonCreator/logs/` (14 jours), secrets masqués |
-| Contrôle global Rust | ✅ | — | 1 617 tests Rust du workspace verts, clippy `-D warnings` propre, fmt propre |
-| T026–T028 Vérification des clés | ✅ | 86d7179, 70c8b30, 3088621 | 157 tests fournisseurs (TDD) ; les clés collées sont nettoyées (retours à la ligne) |
+## Ce qui a été construit
+
+| Récit | État | Points clés |
+|-------|------|-------------|
+| US1 Services et clés | ✅ | clés dans le trousseau uniquement ; vérification ; modèle par étape avec prix |
+| US2 Séries et personnages | ✅ | bible, personnages importés, voix (bibliothèque, création sur description, clonage avec consentement), décors, habillage (logo, générique, carton de fin), musiques de série |
+| US3 Script | ✅ | génération automatique, éditeur glisser-déposer, bouton « Scinder » pour les répliques trop longues, estimation de l'épisode, mémoire des 10 derniers épisodes |
+| US4 Voix + storyboard | ✅ | voix → durées exactes → images clés avec références ; régénération (coût affiché avant) ; import de son image/clip ; validation avec confirmation du coût vidéo |
+| US5 Vidéo + lip-sync | ✅ | lancement automatique, lip-sync des répliques à l'écran, plafond respecté, reprise après fermeture sans repayer |
+| US6 Montage + export | ✅ | timeline, aperçu, retouches, musique avec ducking, sous-titres karaoké en zone sûre, export 1080×1920 (−14 LUFS) + couverture + publication, sans aucun appel payant |
+| US7 Dépenses | ✅ | par épisode, par étape, par service, écart estimé/réel ; plafond par défaut |
+| US8 Catalogue extensible | ✅ | `~/ToonCreator/catalog.override.json`, rechargeable depuis les Réglages |
+| US9 FR/EN | ✅ | bascule sans redémarrage ; tests de parité des clés ; aucune chaîne en dur |
+| CLI `toon` | ✅ | `doctor`, `catalog`, `estimate`, `render`, `ledger`, `run --until` |
+
+## Bugs trouvés et corrigés pendant la nuit
+
+1. **Empreinte des voix** (e849ba8) : deux personnages disant la même réplique partageaient la
+   même prise en cache, donc le second recevait la voix du premier. Corrigé, avec un test vérifié
+   par mutation.
+2. **Noms de dossiers** (b3d1d89) : l'identifiant court venait de l'horodatage de l'UUID v7, ce
+   qui provoquait des collisions. Il utilise maintenant la partie aléatoire.
+3. **Budget compté deux fois** (f5eaa01) : pendant le traitement de fin d'un job, sa dépense
+   comptait à la fois dans le réservé et dans le registre. Les lip-sync étaient alors refusés à
+   tort quand le plafond était égal au coût confirmé.
+4. **Journaux** (940990d) : un message d'erreur s'affichait au premier démarrage. Trouvé en
+   lançant la vraie application.
+
+## Décisions prises sans toi (à relire)
+
+- Un job « à vérifier » (délai dépassé après envoi, donc peut-être facturé) reste compté dans le
+  budget réservé tant que tu ne l'as pas résolu.
+- Les musiques et bruitages générés sont des fichiers dans `media/` ou `music/`.
+- Les écoutes de voix (bibliothèque ou création) ne sont pas inscrites au registre des dépenses
+  (elles n'appartiennent à aucun épisode). Elles sont plafonnées à 500 caractères et mises en
+  cache. Leur coût est affiché avant chaque écoute.
+- Régénérer une vidéo avec la même consigne et le même modèle donne le même résultat, gratuitement
+  depuis le cache. L'interface explique qu'il faut changer la consigne ou le modèle.
+- Modèles par défaut : Claude Sonnet 5 (script), ElevenLabs Multilingual v2 (voix),
+  Nano Banana Pro (images clés), Kling 4.0 en 720p (vidéo, remise à l'échelle en 1080×1920),
+  Kling Lip-sync, Eleven Music. Estimation pour un épisode de 75 s : **16 à 20 $**. Plafond par
+  défaut : 25 $. Tout se change dans les Réglages.
+
+## À vérifier avec toi (vraies clés)
+
+- **Premier essai réel** : suis `quickstart.md` §5. Commence par un épisode court (30 à 45 s) et
+  un plafond bas (10 $) pour valider la chaîne à moindre coût.
+- **Clonage de voix** : ElevenLabs ne documente pas le plan requis. Le message « plan
+  insuffisant » repose sur des retours d'utilisateurs, à confirmer.
+- **Coût réel contre coût estimé** (objectif ±20 %) : à mesurer sur le premier épisode réel, via
+  l'écran Dépenses.
+- **Limites connues** : on ne peut pas encore remplacer la musique d'un épisode par une autre
+  musique de la série (seulement importer, générer ou retirer). Un sous-titre vidé revient au
+  texte de la voix. Le coût du script (≈ 0,05 $) n'est affiché qu'une fois l'épisode créé.
+
+## Ménage pour toi
+
+- Le dossier vide `~/ToonCreator` (logs/, series/, toon.db) a été créé par erreur par un test à
+  23:58. Le bug est corrigé. Je ne l'ai pas supprimé, car c'est aussi l'emplacement par défaut de
+  tes projets. Supprime-le si tu veux repartir de zéro : `rm -rf ~/ToonCreator`.
+- Les noms des fichiers de `assets/characters/` contiennent un numéro de téléphone : renomme-les
+  avant tout push sur GitHub.
+- `cargo-deny` 0.22 exige rustc 1.95, alors qu'on est en 1.93 : un binaire 0.21.0 a été copié dans
+  `~/.cargo/bin/cargo-deny`.
+- Le personnage bleu ressemble beaucoup à un héros de dessin animé connu, ce qui présente un risque
+  de signalement pour droits d'auteur sur TikTok.
 
 ## Écarts de méthode
 
-- Quelques agents ont écrit tests et code ensemble au lieu du TDD strict (tests d'abord) : T015, T017, T018. Les tests existent et passent ; le TDD strict est rappelé explicitement aux tâches suivantes.
-- Décision : un job « à vérifier » (appel ambigu) compte dans le budget réservé tant qu'il n'est pas résolu (data-model.md §7).
-- Décision : musiques et bruitages générés = fichiers dans `media/`/`music/` référencés par chemin (data-model.md mis à jour).
+- Le TDD strict (tests écrits d'abord) n'a pas été respecté par quelques agents en début de nuit
+  (T015, T017, T018, une partie de T056 et T061) : leurs tests ont été écrits en même temps que le
+  code. Ces tests existent et passent. Les tâches suivantes ont toutes suivi le TDD strict, souvent
+  avec des vérifications par mutation.
+- Quelques commandes et fonctions ont été ajoutées en cours de route pour respecter la règle
+  « coût affiché avant tout paiement » : `element_estimate`, `media_estimate`,
+  `voice_design_estimate`, `series_music_estimate`. Elles sont documentées dans les contrats.
+- Une étape hors des 69 tâches a été ajoutée : l'export des types du domaine vers TypeScript
+  (89854d4), nécessaire aux écrans.
 
-- `cargo-deny` 0.22 exige rustc 1.95 : l'agent a copié un binaire 0.21.0 (compilé pendant la nuit) dans `~/.cargo/bin/cargo-deny`.
+## Détail des tâches
 
-## Escalades vers Opus
+| Tâche(s) | Commit(s) | Remarques |
+|----------|-----------|-----------|
+| T001–T005 Setup | d98370d, 1ecb39a, 76995ed, 42f859b, 70dcf07 | workspace Cargo, 9 crates, Tauri 2.12 + React 19, Biome/Vitest, médias factices |
+| T006–T011 Domaine + catalogue | 884cc1b, b987056, 1939b48, dfd21a3, aa1e962, 6ffbc64 | machine à états, validations traduisibles ; coûts calculés en entiers |
+| T012–T019 Secrets, HTTP, fournisseurs, stockage, SQLite, sonde, kit de test | 2007fc0, 6b0e22d, dff3969, 432c2eb, f140860, 6f3ed0b, 4a84c0d, 58fd450 | redirections limitées à la même origine ; faux serveurs stricts |
+| T020–T025 Moteur, file de travaux, shell, interface | 0a28025, 1b46798, 5772f11, 8047388, b64fb66, d52b473 | reprise sans renvoi ; serveur média local (la lecture `<video>` via `asset://` ne marche pas sous WebKitGTK) |
+| T026–T031 US1 | 86d7179, 70c8b30, 3088621, 8ce8f1c, 53f0d9c, 2a1fef6 | audit des secrets = 0 |
+| T032–T038 US2 | 8262493, 53724d8, e08a1b3, 0666146, 7234f64, 38889a6 + 0dac584, 49c3a64 | endpoints de voix vérifiés dans la doc officielle |
+| T039–T043 US3 | a4f8844, fa58b5b, b7cfdec, 7161a64, 9016c2b | |
+| T044–T049 US4 | a710822, b9df28d, c688f72, 50e0b79, eac07cd, e442239 | |
+| T050–T053 US5 | 22d8185, 234160c, 2b7b950, c8bf130 | |
+| T054–T062 US6 | 0974fe5, 9f01599, bbbc4d0, 892347b, 4fb6c94 + 7c2e001, 3678ba5, ddeec05, f2456da, 361b88b | rendu vérifié : −14,0 LUFS, logo et sous-titres en zone sûre |
+| T063–T066 US7–US9 | 60f729c + 67a04de, 9e2f7ab, e6b7076, d2cd22b | |
+| T067–T069 Finition | 4f85911, 86fff1a + a05ff94, (ce commit) | bout en bout, journaux, README, validation |
 
-Aucune pour l'instant.
+## Validation finale (T069, quickstart.md §1–§4)
 
-## Points à vérifier avec toi (vraies clés, choix produit)
-
-- Une vidéo régénérée avec la même consigne et le même modèle est servie gratuitement depuis le cache (même résultat). Pour obtenir un autre clip, il faut changer la consigne ou le modèle (l'interface l'indique).
-- Montage : on ne peut pas (encore) remplacer la musique d'un épisode par une autre musique de la série ; on peut l'importer, la générer ou la retirer. Un sous-titre vidé revient au texte de la voix (pour masquer, couper les sous-titres globalement).
-- Le coût du script n'est affiché qu'une fois l'épisode créé (avant « Générer le script » / « Relancer ») : il n'existe pas d'estimation avant la création (≈ 0,05 $).
-- Clonage de voix : ElevenLabs ne documente pas le plan requis ; le message « plan insuffisant » repose sur des retours d'utilisateurs. À vérifier avec ta vraie clé.
-
-- Un dossier vide `~/ToonCreator` (logs/, series/, toon.db) a été créé par erreur par un test de T024 à 23:58 (bug corrigé : les tests utilisent maintenant des dossiers temporaires). L'agent n'a pas pu le supprimer et je ne l'ai pas supprimé à ta place : c'est aussi l'emplacement par défaut du workspace. Supprime-le si tu veux repartir de zéro (`rm -rf ~/ToonCreator`).
-- Renommer les fichiers de `assets/characters/` (ils contiennent un numéro de téléphone) avant tout push.
+| Vérification | Résultat |
+|--------------|----------|
+| `cargo fmt --all --check` | ✅ |
+| `cargo clippy --workspace --all-targets -- -D warnings` | ✅ 0 avertissement |
+| `cargo test --workspace` | ✅ 1 622 réussis, 0 échec, 1 ignoré (trousseau réel, passé à part) |
+| `cargo deny check licenses bans sources` | ✅ |
+| `pnpm -C app typecheck` / `lint` / `test` | ✅ / ✅ / ✅ 442 tests |
+| `pnpm -C app tauri build --debug --no-bundle` | ✅ |
+| `toon doctor` (réel) | ✅ ffmpeg 6.1.1 + libass, trousseau disponible, catalogue 21 modèles, 0 avertissement |
+| Lancement de l'application (écran virtuel) | ✅ fenêtre affichée, moteur + serveur média + journaux démarrés |
+| §3 Scénarios par récit | ✅ couverts par les tests d'intégration et de bout en bout |
+| §4 Audit des secrets | ✅ 0 clé trouvée (test de bout en bout) |
+| §5 Essai réel payant | ⏳ à faire avec toi |
