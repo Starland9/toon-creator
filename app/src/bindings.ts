@@ -145,6 +145,41 @@ export const commands = {
 	 *  was already made: then it is free and `cached` is true).
 	 */
 	voicePreview: (providerId: string, voiceId: string, text: string, settings: VoiceSettings, options?: InvokeOptions) => __TAURI_INVOKE<VoicePreview>("voice_preview", { providerId, voiceId, text, settings }, options),
+	/**  The episodes of a series, oldest first. */
+	episodeList: (seriesId: SeriesId, options?: InvokeOptions) => __TAURI_INVOKE<EpisodeSummary[]>("episode_list", { seriesId }, options),
+	/**
+	 *  Creates an episode (stage `Idea`) and launches the writing of its script (FR-014). The title
+	 *  may be blank: the script then gives one. The episode exists even when the script could not be
+	 *  queued: `scriptError` says why.
+	 */
+	episodeCreate: (seriesId: SeriesId, title: string, idea: string, tone: string, targetDuration: TargetDuration, cast: CharacterId[], options?: InvokeOptions) => __TAURI_INVOKE<EpisodeCreated>("episode_create", { seriesId, title, idea, tone, targetDuration, cast }, options),
+	/**  One episode, with the warnings about its script. */
+	episodeGet: (seriesId: SeriesId, episodeId: EpisodeId, options?: InvokeOptions) => __TAURI_INVOKE<EpisodeDetail>("episode_get", { seriesId, episodeId }, options),
+	/**
+	 *  What is left to generate for the episode will cost, step by step, with what was spent and what
+	 *  the jobs in progress hold. Free; recomputed at every call.
+	 */
+	episodeEstimate: (seriesId: SeriesId, episodeId: EpisodeId, options?: InvokeOptions) => __TAURI_INVOKE<EpisodeEstimate>("episode_estimate", { seriesId, episodeId }, options),
+	/**
+	 *  Queues the writing of the script (a text job) and returns it. `model_override` picks another
+	 *  model than the default one for this call.
+	 */
+	scriptGenerate: (seriesId: SeriesId, episodeId: EpisodeId, modelOverride: ModelRef | null, options?: InvokeOptions) => __TAURI_INVOKE<JobId>("script_generate", { seriesId, episodeId, modelOverride }, options),
+	/**
+	 *  Saves the script, the publication text and (when given) the summary as the user edited them.
+	 *  Refused with `StageLocked` once the script is validated.
+	 */
+	scriptUpdate: (seriesId: SeriesId, episodeId: EpisodeId, script: Script, publication: Publication, summary: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Episode>("script_update", { seriesId, episodeId, script, publication, summary }, options),
+	/**
+	 *  Validates the script (the first pause): it is frozen and the storyboard starts. `nextStep`
+	 *  tells why the storyboard could not start, the validation stands anyway.
+	 */
+	scriptValidate: (seriesId: SeriesId, episodeId: EpisodeId, options?: InvokeOptions) => __TAURI_INVOKE<ScriptValidation>("script_validate", { seriesId, episodeId }, options),
+	/**
+	 *  Reopens a validated script for editing. Nothing is regenerated: what depends on the shots the
+	 *  user then changes is flagged « to regenerate ».
+	 */
+	scriptUnlock: (seriesId: SeriesId, episodeId: EpisodeId, options?: InvokeOptions) => __TAURI_INVOKE<Episode>("script_unlock", { seriesId, episodeId }, options),
 };
 
 /* Types */
@@ -479,6 +514,50 @@ export type Episode = {
 	updatedAt: string,
 };
 
+/**
+ *  An episode that was created and what became of its script (`episode_create`). In TypeScript it
+ *  is `EpisodeCreated`.
+ */
+export type EpisodeCreated = {
+	/**  The episode as created (stage `Idea`): it exists whatever happened to the script. */
+	episode: Episode,
+	/**  The job that writes the script, `null` when it could not be queued (see `scriptError`). */
+	scriptJob: JobId | null,
+	/**
+	 *  Why the script was not launched (service not connected, spending cap...): the user fixes
+	 *  it, then asks for the script with `script_generate`.
+	 */
+	scriptError: AppError | null,
+};
+
+/**
+ *  An episode and what is worth saying about its script (`episode_get`). In TypeScript it is
+ *  `EpisodeDetail`.
+ */
+export type EpisodeDetail = {
+	/**  The episode, as on disk. */
+	episode: Episode,
+	/**  The shots whose line is too long for one shot (recomputed at every call). */
+	scriptWarnings: ScriptWarning[],
+};
+
+/**
+ *  What the cost estimate of an episode says (`episode_estimate`). In TypeScript it is
+ *  `EpisodeEstimate`.
+ */
+export type EpisodeEstimate = {
+	/**  What is still to be generated, by step (every step is there, the free ones at zero). */
+	byCapability: Partial<{ [key in Capability]: UsdMicros }>,
+	/**  The sum of `byCapability`. */
+	total: UsdMicros,
+	/**  Already spent. */
+	spent: UsdMicros,
+	/**  Held by the jobs in progress. */
+	reserved: UsdMicros,
+	/**  The spending cap of the episode. */
+	cap: UsdMicros,
+};
+
 /**  Identifier of an episode (`episode.json`). */
 export type EpisodeId = string;
 
@@ -502,6 +581,22 @@ export type EpisodeStage =
 "Assembly" | 
 /**  Exported at least once. */
 "Exported";
+
+/**  One line of the episodes of a series (`episode_list`). In TypeScript it is `EpisodeSummary`. */
+export type EpisodeSummary = {
+	/**  The episode. */
+	id: EpisodeId,
+	/**  Its title. */
+	title: string,
+	/**  Where it is in the pipeline. */
+	stage: EpisodeStage,
+	/**  Its one-sentence summary (empty until the script is written). */
+	summary: string,
+	/**  When it was created. */
+	createdAt: string,
+	/**  When it was last saved. */
+	updatedAt: string,
+};
 
 /**  `episode://updated`: `episode.json` was written, the UI reloads it. */
 export type EpisodeUpdated = {
@@ -985,6 +1080,43 @@ export type Script = {
 	/**  The shots. */
 	shots: Shot[],
 };
+
+/**
+ *  A script that was validated and what became of the next step (`script_validate`). In
+ *  TypeScript it is `ScriptValidation`.
+ */
+export type ScriptValidation = {
+	/**  The episode, validated (stage `ScriptValidated`). */
+	episode: Episode,
+	/**
+	 *  Why the storyboard could not start (no voice for a character...), `null` when it did. The
+	 *  validation stands either way.
+	 */
+	nextStep: AppError | null,
+};
+
+/**  Something to look at in a script. In TypeScript it is `ScriptWarning`, tagged by `kind`. */
+export type ScriptWarning = 
+/**  The line takes more than the longest shot allows to say (FR-012): split it. */
+{ kind: "LineTooLong"; 
+/**  The shot. */
+shotId: ShotId; 
+/**  Its position in the script, from 0. */
+shotIndex: number; 
+/**  The estimated duration of the shot, in seconds. */
+estimatedDurationS: number } | 
+/**  A hashtag of the model was dropped: it is not `#` followed by letters, digits or `_`. */
+{ kind: "InvalidHashtag"; 
+/**  The hashtag as the model wrote it. */
+value: string } | 
+/**  The model gave more than 10 hashtags: the last ones were dropped. */
+{ kind: "TooManyHashtags"; 
+/**  How many were dropped. */
+dropped: number } | 
+/**  A text of the model was longer than its limit and was cut. */
+{ kind: "Truncated"; 
+/**  The field (`title`, `shots[2].visualDescription`). */
+field: string };
 
 /**  Seconds, for the commands that answer with a duration. In TypeScript it is a plain `number`. */
 export type Seconds = number;

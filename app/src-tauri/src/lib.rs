@@ -25,7 +25,7 @@ use tauri_specta::{Builder, collect_commands};
 use tc_engine::AppError;
 use tracing_subscriber::EnvFilter;
 
-use crate::commands::{series, settings, system};
+use crate::commands::{episode, series, settings, system};
 use crate::events::TauriEventSink;
 use crate::state::{Shell, ShellConfig};
 
@@ -78,6 +78,14 @@ fn specta_builder() -> Builder<tauri::Wry> {
             series::voices_list,
             series::estimate_voice_preview,
             series::voice_preview,
+            episode::episode_list,
+            episode::episode_create,
+            episode::episode_get,
+            episode::episode_estimate,
+            episode::script_generate,
+            episode::script_update,
+            episode::script_validate,
+            episode::script_unlock,
         ])
         // The payloads of the engine's events (`job://updated`...): events are not commands, so
         // they are registered by hand to reach `bindings.ts`.
@@ -209,6 +217,21 @@ mod tests {
             "voicesList",
             "estimateVoicePreview",
             "voicePreview",
+            // The episode and script commands (US3).
+            "episodeList",
+            "episodeCreate",
+            "episodeGet",
+            "episodeEstimate",
+            "scriptGenerate",
+            "scriptUpdate",
+            "scriptValidate",
+            "scriptUnlock",
+            "export type EpisodeSummary",
+            "export type EpisodeDetail",
+            "export type EpisodeCreated",
+            "export type EpisodeEstimate",
+            "export type ScriptValidation",
+            "export type ScriptWarning",
             "export type SeriesPatch",
             "export type CharacterPatch",
             "export type SetPatch",

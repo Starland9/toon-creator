@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use tauri::{Manager, Runtime};
 use tc_catalog::Catalog;
+use tc_engine::pipeline::register_pipeline_handlers;
 use tc_engine::{AppError, CATALOG_OVERRIDE_FILE, Engine, EngineConfig, EventSink};
 use tc_providers::default_registry_for;
 use tc_secrets::SecretStore;
@@ -229,13 +230,16 @@ pub fn resolve_workspace_dir(default_dir: &Path) -> PathBuf {
 /// recovers the jobs the last run left behind (polling resumes for those already at a provider,
 /// a job that was being sent becomes `needs_attention`) and then runs the queued ones.
 ///
-/// The completion handlers of the jobs (`Engine::register_job_handler`) are registered here,
-/// before `start_jobs`, by the tasks that add them.
+/// The completion handlers of the jobs (`Engine::register_job_handler`) and the hooks that chain
+/// the steps (FR-014) are registered here, before `start_jobs`, by the tasks that add them: the
+/// pipeline's (the script of an episode, then the storyboard that follows its validation) comes
+/// from [`register_pipeline_handlers`].
 ///
 /// # Errors
 ///
 /// A service that could not start; the application keeps running and `doctor` shows the error.
 pub async fn start_background(engine: &Arc<Engine>) -> Result<(), AppError> {
+    register_pipeline_handlers(engine);
     engine.start_jobs().await.map(|_| ())
 }
 

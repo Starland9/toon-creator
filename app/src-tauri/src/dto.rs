@@ -20,9 +20,10 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 use specta::Type;
+use specta_typescript::Number;
 use tc_domain::{
-    AssetPath, Capability, ConnectionStatus, EpisodeId, JobId, ProviderId, SeriesId, ShotId,
-    TakeId, Timestamp, UsdMicros,
+    AssetPath, Capability, ConnectionStatus, Episode, EpisodeId, EpisodeStage, JobId, ProviderId,
+    SeriesId, ShotId, TakeId, Timestamp, UsdMicros,
 };
 use tc_engine::EngineEvent;
 use tc_providers::AccountStatus;
@@ -428,6 +429,178 @@ impl From<tc_engine::VoicePreview> for VoicePreviewDto {
     }
 }
 
+// ---------------------------------------------------------------------------------- episodes
+
+/// One line of the episodes of a series (`episode_list`). In TypeScript it is `EpisodeSummary`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename = "EpisodeSummary", rename_all = "camelCase")]
+pub struct EpisodeSummaryDto {
+    /// The episode.
+    pub id: EpisodeId,
+    /// Its title.
+    pub title: String,
+    /// Where it is in the pipeline.
+    pub stage: EpisodeStage,
+    /// Its one-sentence summary (empty until the script is written).
+    pub summary: String,
+    /// When it was created.
+    pub created_at: Timestamp,
+    /// When it was last saved.
+    pub updated_at: Timestamp,
+}
+
+impl From<tc_store::EpisodeSummary> for EpisodeSummaryDto {
+    fn from(summary: tc_store::EpisodeSummary) -> Self {
+        let tc_store::EpisodeSummary {
+            id,
+            title,
+            folder: _,
+            stage,
+            summary,
+            created_at,
+            updated_at,
+        } = summary;
+        Self {
+            id,
+            title,
+            stage,
+            summary,
+            created_at,
+            updated_at,
+        }
+    }
+}
+
+/// What the cost estimate of an episode says (`episode_estimate`). In TypeScript it is
+/// `EpisodeEstimate`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename = "EpisodeEstimate", rename_all = "camelCase")]
+pub struct EpisodeEstimateDto {
+    /// What is still to be generated, by step (every step is there, the free ones at zero).
+    pub by_capability: BTreeMap<Capability, UsdMicros>,
+    /// The sum of `byCapability`.
+    pub total: UsdMicros,
+    /// Already spent.
+    pub spent: UsdMicros,
+    /// Held by the jobs in progress.
+    pub reserved: UsdMicros,
+    /// The spending cap of the episode.
+    pub cap: UsdMicros,
+}
+
+impl From<tc_engine::pipeline::EpisodeEstimate> for EpisodeEstimateDto {
+    fn from(estimate: tc_engine::pipeline::EpisodeEstimate) -> Self {
+        let tc_engine::pipeline::EpisodeEstimate {
+            by_capability,
+            total,
+            spent,
+            reserved,
+            cap,
+        } = estimate;
+        Self {
+            by_capability,
+            total,
+            spent,
+            reserved,
+            cap,
+        }
+    }
+}
+
+/// Something to look at in a script. In TypeScript it is `ScriptWarning`, tagged by `kind`.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename = "ScriptWarning", tag = "kind")]
+pub enum ScriptWarningDto {
+    /// The line takes more than the longest shot allows to say (FR-012): split it.
+    #[serde(rename_all = "camelCase")]
+    LineTooLong {
+        /// The shot.
+        shot_id: ShotId,
+        /// Its position in the script, from 0.
+        shot_index: u32,
+        /// The estimated duration of the shot, in seconds.
+        #[specta(type = Number)]
+        estimated_duration_s: f32,
+    },
+    /// A hashtag of the model was dropped: it is not `#` followed by letters, digits or `_`.
+    #[serde(rename_all = "camelCase")]
+    InvalidHashtag {
+        /// The hashtag as the model wrote it.
+        value: String,
+    },
+    /// The model gave more than 10 hashtags: the last ones were dropped.
+    #[serde(rename_all = "camelCase")]
+    TooManyHashtags {
+        /// How many were dropped.
+        dropped: u32,
+    },
+    /// A text of the model was longer than its limit and was cut.
+    #[serde(rename_all = "camelCase")]
+    Truncated {
+        /// The field (`title`, `shots[2].visualDescription`).
+        field: String,
+    },
+}
+
+impl From<tc_engine::prompts::ScriptWarning> for ScriptWarningDto {
+    fn from(warning: tc_engine::prompts::ScriptWarning) -> Self {
+        use tc_engine::prompts::ScriptWarning;
+        match warning {
+            ScriptWarning::LineTooLong {
+                shot_id,
+                shot_index,
+                estimated_duration_s,
+            } => Self::LineTooLong {
+                shot_id,
+                shot_index: u32::try_from(shot_index).unwrap_or(u32::MAX),
+                estimated_duration_s,
+            },
+            ScriptWarning::InvalidHashtag { value } => Self::InvalidHashtag { value },
+            ScriptWarning::TooManyHashtags { dropped } => Self::TooManyHashtags {
+                dropped: u32::try_from(dropped).unwrap_or(u32::MAX),
+            },
+            ScriptWarning::Truncated { field } => Self::Truncated { field },
+        }
+    }
+}
+
+/// An episode and what is worth saying about its script (`episode_get`). In TypeScript it is
+/// `EpisodeDetail`.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename = "EpisodeDetail", rename_all = "camelCase")]
+pub struct EpisodeDetailDto {
+    /// The episode, as on disk.
+    pub episode: Episode,
+    /// The shots whose line is too long for one shot (recomputed at every call).
+    pub script_warnings: Vec<ScriptWarningDto>,
+}
+
+/// An episode that was created and what became of its script (`episode_create`). In TypeScript it
+/// is `EpisodeCreated`.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename = "EpisodeCreated", rename_all = "camelCase")]
+pub struct EpisodeCreatedDto {
+    /// The episode as created (stage `Idea`): it exists whatever happened to the script.
+    pub episode: Episode,
+    /// The job that writes the script, `null` when it could not be queued (see `scriptError`).
+    pub script_job: Option<JobId>,
+    /// Why the script was not launched (service not connected, spending cap...): the user fixes
+    /// it, then asks for the script with `script_generate`.
+    pub script_error: Option<CommandError>,
+}
+
+/// A script that was validated and what became of the next step (`script_validate`). In
+/// TypeScript it is `ScriptValidation`.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename = "ScriptValidation", rename_all = "camelCase")]
+pub struct ScriptValidationDto {
+    /// The episode, validated (stage `ScriptValidated`).
+    pub episode: Episode,
+    /// Why the storyboard could not start (no voice for a character...), `null` when it did. The
+    /// validation stands either way.
+    pub next_step: Option<CommandError>,
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::{Value, json};
@@ -600,5 +773,89 @@ mod tests {
         assert_eq!(json, wire(&engine));
         assert_eq!(json["lastVerifiedAt"], Value::Null);
         assert!(json.get("account").is_none(), "{json}");
+    }
+
+    // ----------------------------------------------------------------------------------- episodes
+
+    fn engine_estimate() -> tc_engine::pipeline::EpisodeEstimate {
+        let mut by_capability = BTreeMap::new();
+        for (capability, micros) in [
+            (Capability::Text, 12_300),
+            (Capability::Voice, 450_000),
+            (Capability::Image, 800_000),
+            (Capability::Video, 6_000_000),
+            (Capability::LipSync, 1_500_000),
+            (Capability::Music, 0),
+            (Capability::Sfx, 0),
+        ] {
+            by_capability.insert(capability, UsdMicros::new(micros));
+        }
+        tc_engine::pipeline::EpisodeEstimate {
+            by_capability,
+            total: UsdMicros::new(8_762_300),
+            spent: UsdMicros::new(12_300),
+            reserved: UsdMicros::new(250_000),
+            cap: UsdMicros::from_dollars(25),
+        }
+    }
+
+    #[test]
+    fn episode_estimate_dto_is_the_engine_estimate_on_the_wire() {
+        let engine = engine_estimate();
+
+        let mirrored = EpisodeEstimateDto::from(engine.clone());
+
+        assert_eq!(wire(&mirrored), wire(&engine));
+        assert_eq!(wire(&mirrored)["byCapability"]["LipSync"], json!(1_500_000));
+    }
+
+    #[test]
+    fn every_script_warning_is_the_engine_warning_on_the_wire() {
+        use tc_engine::prompts::ScriptWarning;
+        let warnings = [
+            ScriptWarning::LineTooLong {
+                shot_id: ShotId::new(),
+                shot_index: 3,
+                estimated_duration_s: 12.5,
+            },
+            ScriptWarning::InvalidHashtag {
+                value: "#pas valide".to_owned(),
+            },
+            ScriptWarning::TooManyHashtags { dropped: 2 },
+            ScriptWarning::Truncated {
+                field: "shots[2].visualDescription".to_owned(),
+            },
+        ];
+        for engine in warnings {
+            let mirrored = ScriptWarningDto::from(engine.clone());
+
+            assert_eq!(wire(&mirrored), wire(&engine), "{engine:?}");
+        }
+    }
+
+    #[test]
+    fn episode_summary_dto_carries_what_the_list_shows() {
+        let now = tc_domain::now();
+        let engine = tc_store::EpisodeSummary {
+            id: EpisodeId::new(),
+            title: "Le téléphone rose".to_owned(),
+            folder: "le-telephone-rose-0193b2c4".to_owned(),
+            stage: tc_domain::EpisodeStage::ScriptDraft,
+            summary: "Un homme et son téléphone.".to_owned(),
+            created_at: now,
+            updated_at: now,
+        };
+
+        let json = wire(&EpisodeSummaryDto::from(engine.clone()));
+
+        assert_eq!(json["id"], json!(engine.id.to_string()));
+        assert_eq!(json["title"], json!("Le téléphone rose"));
+        assert_eq!(json["stage"], json!("ScriptDraft"));
+        assert_eq!(json["summary"], json!("Un homme et son téléphone."));
+        assert!(json["createdAt"].is_string() && json["updatedAt"].is_string());
+        assert!(
+            json.get("folder").is_none(),
+            "the folder is not the UI's business"
+        );
     }
 }

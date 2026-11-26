@@ -44,6 +44,9 @@ L'orchestrateur vérifie chaque tâche (tests, clippy) avant de la cocher et de 
 | T037 (moteur) Voix créées/clonées + musiques de série | ✅ partiel | 38889a6 | 21 tests ; consentement obligatoire avant toute copie ou appel ; commandes Tauri à faire avec T038 |
 | T047 Storyboard | ✅ | 50e0b79 | 25 tests d'intégration ; une régénération à l'identique d'une voix = cache gratuit ; double-clic sur « régénérer » refusé (pas de double facturation) |
 | T034–T035 Séries (UI) | ✅ | e08a1b3, 0666146 | 103 tests Rust app + 168 Vitest ; non vérifié visuellement dans la vraie fenêtre |
+| T059 Montage + export (moteur) | ✅ | 3678ba5 | 32 tests sur vrais rendus ffmpeg ; export = vidéo + couverture + publication dans un dossier daté jamais écrasé ; aucun appel payant |
+| T051 Vidéo + lip-sync | ✅ | 234160c | 24 tests ; reprise après redémarrage : 3 jobs repris, 0 nouvel envoi ; plafond atteint en cours : les plans lancés se terminent |
+| Correctif budget réservé | ✅ | f5eaa01 | bug trouvé par un agent : un job facturé était compté 2 fois quelques instants → lip-sync refusés à tort ; corrigé + test |
 | T026–T028 Vérification des clés | ✅ | 86d7179, 70c8b30, 3088621 | 157 tests fournisseurs (TDD) ; les clés collées sont nettoyées (retours à la ligne) |
 
 ## Écarts de méthode
@@ -58,6 +61,7 @@ Aucune pour l'instant.
 
 ## Points à vérifier avec toi (vraies clés, choix produit)
 
+- Une vidéo régénérée avec la même consigne et le même modèle est servie gratuitement depuis le cache (même résultat). Pour obtenir un autre clip, il faut changer la consigne ou le modèle (l'interface l'indique).
 - Découpage d'une réplique trop longue (FR-012) : le logiciel la **signale** (avertissement « trop longue »), mais ne propose pas encore de découpage automatique ; tu peux la scinder à la main dans l'éditeur.
 - Clonage de voix : ElevenLabs ne documente pas le plan requis ; le message « plan insuffisant » repose sur des retours d'utilisateurs. À vérifier avec ta vraie clé.
 
