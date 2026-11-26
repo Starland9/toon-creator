@@ -114,6 +114,26 @@
 | T063–T066 US7–US9 | 611cc01 + 2539e92, 2998bb5, 2de0a84, 0b9522d | |
 | T067–T069 Finition | b219f72, 245b152 + f8a92a5, (ce commit) | bout en bout, journaux, README, validation |
 
+## Convergence du 2026-11-26 : générique et carton de fin en vidéo (T070–T075)
+
+Demande : utiliser une vidéo (l'affiche de la chaîne animée par l'IA) comme générique. La spec
+est amendée (clarification 2026-11-26, FR-008c), `/speckit-converge` a ajouté la Phase 13, et
+`/speckit-implement` l'a exécutée (agents Sonnet, au plus 2 en parallèle, aucun appel payant).
+
+| Tâche | Commit | Remarques |
+|-------|--------|-----------|
+| Spec + tâches | dc924c7 | |
+| T070 Domaine | dc1faef | champ `media` (ancienne clé `image` lue, désérialisation écrite à la main pour garder un type TS simple), `AssetPath::is_video()` |
+| T072 Rendu | a1e6d5a | vidéo ajustée sur fond flou (`gblur`), son retiré, dernière image tenue ou coupe ; 2 vrais rendus testés |
+| T071 Moteur | f78bbce | import vidéo sondé avant remplacement ; durée = extrait, sinon vidéo, sinon 3 s / 2 s ; une image qui remplace une image garde la durée réglée à la main |
+| T073 Tauri | 2785636 | liaisons TS régénérées ; vignette vidéo dans la timeline du montage |
+| T074 Habillage | af3e7c3 | sélecteur et dépôt images + vidéos, aperçu `<video>`, durée affichée, textes FR/EN |
+| T075 Docs | e5d34f8 | README, quickstart |
+
+Validation : formatage OK, clippy 0 avertissement, **1 647 tests Rust** (1 ignoré : trousseau
+réel), typecheck, lint, **450 tests de l'interface**, build de l'interface OK. À vérifier dans
+la vraie fenêtre : la vignette vidéo de la timeline (première image via `preload="metadata"`).
+
 ## Validation finale (T069, quickstart.md §1–§4)
 
 | Vérification | Résultat |
