@@ -154,7 +154,11 @@ mod tests {
         let shorts: std::collections::BTreeSet<String> =
             (0..1000).map(|_| EpisodeId::new().short()).collect();
         // The random tail makes collisions among 1000 ids practically impossible.
-        assert!(shorts.len() >= 999, "only {} distinct short ids", shorts.len());
+        assert!(
+            shorts.len() >= 999,
+            "only {} distinct short ids",
+            shorts.len()
+        );
     }
 
     #[test]
