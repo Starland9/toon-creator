@@ -1183,10 +1183,12 @@
       "imageMissing": "Importez d'abord l'image du logo."
     },
     "intro": {
-      "imageMissing": "Importez d'abord l'image du générique."
+      "imageMissing": "Importez d'abord l'image du générique.",
+      "mediaUnreadable": "Cette vidéo est illisible ou n'a pas d'image : choisissez un fichier MP4, MOV ou WebM valide."
     },
     "endCard": {
-      "imageMissing": "Importez d'abord l'image du carton de fin."
+      "imageMissing": "Importez d'abord l'image du carton de fin.",
+      "mediaUnreadable": "Cette vidéo est illisible ou n'a pas d'image : choisissez un fichier MP4, MOV ou WebM valide."
     },
     "audioFiles": {
       "unreadable": "Ce fichier audio est illisible ou n'a pas de son : choisissez un fichier MP3, WAV ou M4A valide."

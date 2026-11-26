@@ -12,8 +12,9 @@ use std::sync::Arc;
 
 use secrecy::SecretString;
 use tc_domain::{
-    AssetPath, AudioClip, Capability, Episode, EpisodeStage, Framing, LanguageTag, LogoPosition,
-    ProviderId, Script, Series, Shot, UsdMicros, VoiceAssignment, VoiceOrigin, VoiceSettings,
+    AssetPath, AudioClip, Capability, EndCard, Episode, EpisodeStage, Framing, Intro,
+    IntroPosition, LanguageTag, LogoPosition, ProviderId, Script, Series, Shot, UsdMicros,
+    VoiceAssignment, VoiceOrigin, VoiceSettings,
 };
 use tc_engine::series::{
     BrandingPatch, BrandingSlot, CharacterPatch, EndCardPatch, IntroPatch, LogoPatch, NewSeries,
@@ -22,10 +23,10 @@ use tc_engine::series::{
 use tc_engine::{AppError, AppErrorKind, Engine, EngineConfig, RecordingSink};
 use tc_providers::ProviderRegistry;
 use tc_secrets::{MemoryStore, SecretStore as _};
-use tc_store::{EpisodeRepo, SeriesRepo};
+use tc_store::{EpisodeRepo, MediaFormat, SeriesRepo, detect_format};
 use tc_testkit::audit::{secrets_audit, test_keys};
 use tc_testkit::media::{
-    AudioFormat, make_audio, make_png, sample_character_images, sample_song_mp3,
+    AudioFormat, make_audio, make_png, make_video, sample_character_images, sample_song_mp3,
 };
 use tc_testkit::mock::{MockProvider, MockProviders};
 use tc_testkit::require_ffmpeg;
@@ -1046,6 +1047,80 @@ async fn a_set_used_by_a_shot_of_an_unexported_episode_cannot_be_deleted() {
 
 // ------------------------------------------------------------------------ branding (FR-008c)
 
+/// Runs the system ffmpeg on `args` (inputs and options), writing `out`. Test-only: panics when
+/// ffmpeg fails.
+fn run_ffmpeg(args: &[&str], out: &Path) {
+    let status = std::process::Command::new("ffmpeg")
+        .args(["-y", "-v", "error"])
+        .args(args)
+        .arg(out)
+        .status()
+        .expect("ffmpeg can be started");
+    assert!(status.success(), "ffmpeg failed for {}", out.display());
+}
+
+/// `source` re-wrapped as `<name>.mov` (same streams, QuickTime container).
+fn make_mov(dir: &Path, name: &str, source: &Path) -> PathBuf {
+    let out = dir.join(format!("{name}.mov"));
+    run_ffmpeg(&["-i", source.to_str().unwrap(), "-c", "copy"], &out);
+    out
+}
+
+/// A WebM clip (VP9, no sound) of `secs` seconds.
+fn make_webm(dir: &Path, name: &str, secs: f32) -> PathBuf {
+    let out = dir.join(format!("{name}.webm"));
+    let source = format!("testsrc2=size=540x960:rate=30:duration={secs}");
+    run_ffmpeg(
+        &[
+            "-f",
+            "lavfi",
+            "-i",
+            &source,
+            "-t",
+            &secs.to_string(),
+            "-c:v",
+            "libvpx-vp9",
+            "-b:v",
+            "200k",
+        ],
+        &out,
+    );
+    out
+}
+
+/// A `.mp4` file with a sound track and **no video stream** (an audio-only ISO BMFF file with the
+/// generic `isom` brand: it passes the type check of a video import, only a probe tells).
+fn make_audio_only_mp4(dir: &Path, name: &str, secs: f32) -> PathBuf {
+    let out = dir.join(format!("{name}.mp4"));
+    let source = format!("sine=frequency=440:sample_rate=44100:duration={secs}");
+    run_ffmpeg(
+        &["-f", "lavfi", "-i", &source, "-c:a", "aac", "-f", "mp4"],
+        &out,
+    );
+    let head = std::fs::read(&out).unwrap();
+    assert_eq!(
+        detect_format(&head[..head.len().min(64)]),
+        Some(MediaFormat::Mp4),
+        "the fixture must look like a video to the import"
+    );
+    out
+}
+
+fn intro_of(series: &Series) -> Intro {
+    series.branding.clone().unwrap().intro.unwrap()
+}
+
+fn end_card_of(series: &Series) -> EndCard {
+    series.branding.clone().unwrap().end_card.unwrap()
+}
+
+fn assert_secs(actual: f32, expected: f32) {
+    assert!(
+        (actual - expected).abs() < 0.01,
+        "expected about {expected} s, got {actual} s"
+    );
+}
+
 #[tokio::test]
 async fn the_logo_intro_and_end_card_images_go_to_fixed_names_and_replace_the_previous_ones() {
     require_ffmpeg!();
@@ -1439,6 +1514,437 @@ async fn branding_slots_are_cleared_and_audio_in_use_is_kept() {
         .await
         .unwrap_err();
     assert_eq!(error.kind, AppErrorKind::Validation);
+}
+
+#[tokio::test]
+async fn a_video_intro_is_imported_and_lasts_as_long_as_the_video() {
+    require_ffmpeg!();
+    let env = Env::new().await;
+    let series = env.mr_lonely().await;
+    let dir = series_dir(&env, &series);
+    let clip = make_video(&env.imports(), "intro-clip", 2.5, 540, 960, true);
+
+    let updated = env
+        .engine
+        .branding_import(series.id, BrandingSlot::Intro, &clip)
+        .await
+        .unwrap();
+
+    let intro = intro_of(&updated);
+    assert_eq!(intro.media.as_str(), "branding/intro.mp4");
+    assert!(intro.media.is_video());
+    assert_secs(intro.duration_s, 2.5);
+    assert!(intro.audio.is_none());
+    assert_eq!(intro.position, IntroPosition::AfterFirstShot);
+    assert_eq!(
+        std::fs::read(dir.join("branding/intro.mp4")).unwrap(),
+        std::fs::read(&clip).unwrap()
+    );
+    assert_eq!(tree(&dir.join("branding")), ["intro.mp4"]);
+    assert_eq!(updated.validate(), Ok(()));
+
+    // Close and reopen: the video, and the duration that came from it, are still there.
+    let id = series.id;
+    let env = env.restart().await;
+    let reloaded = env.engine.series_get(id).await.unwrap();
+    assert_eq!(reloaded, updated);
+    assert_eq!(intro_of(&reloaded).media.as_str(), "branding/intro.mp4");
+    assert_secs(intro_of(&reloaded).duration_s, 2.5);
+}
+
+#[tokio::test]
+async fn a_video_end_card_is_imported_in_any_video_format_and_replaces_the_previous_file() {
+    require_ffmpeg!();
+    let env = Env::new().await;
+    let series = env.mr_lonely().await;
+    let dir = series_dir(&env, &series);
+    let mp4 = make_video(&env.imports(), "card-clip", 1.5, 540, 960, false);
+    let mov = make_mov(&env.imports(), "card-clip", &mp4);
+    let webm = make_webm(&env.imports(), "card-clip", 3.2);
+
+    let updated = env
+        .engine
+        .branding_import(series.id, BrandingSlot::EndCard, &mp4)
+        .await
+        .unwrap();
+    assert_eq!(end_card_of(&updated).media.as_str(), "branding/endcard.mp4");
+    assert_secs(end_card_of(&updated).duration_s, 1.5);
+
+    // Another extension: the new file is used, the old one is gone.
+    let updated = env
+        .engine
+        .branding_import(series.id, BrandingSlot::EndCard, &mov)
+        .await
+        .unwrap();
+    assert_eq!(end_card_of(&updated).media.as_str(), "branding/endcard.mov");
+    assert_secs(end_card_of(&updated).duration_s, 1.5);
+    assert_eq!(tree(&dir.join("branding")), ["endcard.mov"]);
+
+    // A video replaced by another one: the duration follows the new video.
+    let updated = env
+        .engine
+        .branding_import(series.id, BrandingSlot::EndCard, &webm)
+        .await
+        .unwrap();
+    assert_eq!(
+        end_card_of(&updated).media.as_str(),
+        "branding/endcard.webm"
+    );
+    assert_secs(end_card_of(&updated).duration_s, 3.2);
+    assert_eq!(tree(&dir.join("branding")), ["endcard.webm"]);
+    assert_eq!(updated.validate(), Ok(()));
+}
+
+#[tokio::test]
+async fn replacing_an_image_intro_by_a_video_keeps_the_excerpt_the_position_and_the_duration() {
+    require_ffmpeg!();
+    let env = Env::new().await;
+    let series = env.mr_lonely().await;
+    let dir = series_dir(&env, &series);
+    let clip = make_video(&env.imports(), "intro-clip", 2.5, 540, 960, false);
+    env.engine
+        .branding_import(series.id, BrandingSlot::Intro, &env.photos[0])
+        .await
+        .unwrap();
+    let series = env
+        .engine
+        .branding_import(series.id, BrandingSlot::Audio, &env.jingle)
+        .await
+        .unwrap();
+    let jingle = series.branding.clone().unwrap().audio_files[0].clone();
+    let configured = env
+        .engine
+        .branding_update(
+            series.id,
+            BrandingPatch {
+                intro: Some(IntroPatch {
+                    audio: Some(Some(AudioClip::new(jingle.clone(), 2.0, 5.5))),
+                    position: Some(IntroPosition::Start),
+                    ..IntroPatch::default()
+                }),
+                ..BrandingPatch::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_secs(intro_of(&configured).duration_s, 3.5);
+
+    let updated = env
+        .engine
+        .branding_import(series.id, BrandingSlot::Intro, &clip)
+        .await
+        .unwrap();
+
+    let intro = intro_of(&updated);
+    assert_eq!(intro.media.as_str(), "branding/intro.mp4");
+    assert_eq!(intro.audio, Some(AudioClip::new(jingle, 2.0, 5.5)));
+    assert_eq!(intro.position, IntroPosition::Start);
+    assert_secs(intro.duration_s, 3.5);
+    assert_eq!(tree(&dir.join("branding")), ["audio-01.mp3", "intro.mp4"]);
+}
+
+#[tokio::test]
+async fn replacing_a_video_by_an_image_without_excerpt_goes_back_to_the_default_duration() {
+    require_ffmpeg!();
+    let env = Env::new().await;
+    let series = env.mr_lonely().await;
+    let dir = series_dir(&env, &series);
+    let intro_clip = make_video(&env.imports(), "intro-clip", 2.5, 540, 960, false);
+    let card_clip = make_video(&env.imports(), "card-clip", 4.0, 540, 960, false);
+    env.engine
+        .branding_import(series.id, BrandingSlot::Intro, &intro_clip)
+        .await
+        .unwrap();
+    env.engine
+        .branding_import(series.id, BrandingSlot::EndCard, &card_clip)
+        .await
+        .unwrap();
+
+    let updated = env
+        .engine
+        .branding_import(series.id, BrandingSlot::Intro, &env.photos[0])
+        .await
+        .unwrap();
+    let updated = env
+        .engine
+        .branding_import(updated.id, BrandingSlot::EndCard, &env.photos[1])
+        .await
+        .unwrap();
+
+    assert_eq!(intro_of(&updated).media.as_str(), "branding/intro.jpg");
+    assert_secs(intro_of(&updated).duration_s, 3.0);
+    assert_eq!(end_card_of(&updated).media.as_str(), "branding/endcard.jpg");
+    assert_secs(end_card_of(&updated).duration_s, 2.0);
+    assert_eq!(tree(&dir.join("branding")), ["endcard.jpg", "intro.jpg"]);
+
+    // An image replaced by another image keeps the duration the user chose for it.
+    env.engine
+        .branding_update(
+            series.id,
+            BrandingPatch {
+                intro: Some(IntroPatch {
+                    duration_s: Some(4.5),
+                    ..IntroPatch::default()
+                }),
+                ..BrandingPatch::default()
+            },
+        )
+        .await
+        .unwrap();
+    let updated = env
+        .engine
+        .branding_import(series.id, BrandingSlot::Intro, &env.photos[2])
+        .await
+        .unwrap();
+    assert_secs(intro_of(&updated).duration_s, 4.5);
+}
+
+#[tokio::test]
+async fn removing_the_excerpt_of_a_video_slot_goes_back_to_the_length_of_the_video() {
+    require_ffmpeg!();
+    let env = Env::new().await;
+    let series = env.mr_lonely().await;
+    let intro_clip = make_video(&env.imports(), "intro-clip", 2.5, 540, 960, true);
+    let card_clip = make_video(&env.imports(), "card-clip", 1.5, 540, 960, false);
+    env.engine
+        .branding_import(series.id, BrandingSlot::Intro, &intro_clip)
+        .await
+        .unwrap();
+    env.engine
+        .branding_import(series.id, BrandingSlot::EndCard, &card_clip)
+        .await
+        .unwrap();
+    env.engine
+        .branding_import(series.id, BrandingSlot::Audio, &env.jingle)
+        .await
+        .unwrap();
+    let series = env.engine.series_get(series.id).await.unwrap();
+    let jingle = series.branding.clone().unwrap().audio_files[0].clone();
+
+    // An excerpt gives its length to the segment...
+    let with_excerpt = env
+        .engine
+        .branding_update(
+            series.id,
+            BrandingPatch {
+                intro: Some(IntroPatch {
+                    audio: Some(Some(AudioClip::new(jingle.clone(), 0.0, 6.0))),
+                    ..IntroPatch::default()
+                }),
+                end_card: Some(EndCardPatch {
+                    audio: Some(Some(AudioClip::new(jingle.clone(), 10.0, 14.0))),
+                    ..EndCardPatch::default()
+                }),
+                ..BrandingPatch::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_secs(intro_of(&with_excerpt).duration_s, 6.0);
+    assert_secs(end_card_of(&with_excerpt).duration_s, 4.0);
+
+    // ... and without it the video's own length comes back.
+    let updated = env
+        .engine
+        .branding_update(
+            series.id,
+            BrandingPatch {
+                intro: Some(IntroPatch {
+                    audio: Some(None),
+                    ..IntroPatch::default()
+                }),
+                end_card: Some(EndCardPatch {
+                    audio: Some(None),
+                    ..EndCardPatch::default()
+                }),
+                ..BrandingPatch::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert!(intro_of(&updated).audio.is_none() && end_card_of(&updated).audio.is_none());
+    assert_secs(intro_of(&updated).duration_s, 2.5);
+    assert_secs(end_card_of(&updated).duration_s, 1.5);
+
+    // An explicit duration in the same request still wins.
+    let explicit = env
+        .engine
+        .branding_update(
+            series.id,
+            BrandingPatch {
+                intro: Some(IntroPatch {
+                    audio: Some(Some(AudioClip::new(jingle.clone(), 0.0, 6.0))),
+                    ..IntroPatch::default()
+                }),
+                ..BrandingPatch::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_secs(intro_of(&explicit).duration_s, 6.0);
+    let explicit = env
+        .engine
+        .branding_update(
+            series.id,
+            BrandingPatch {
+                intro: Some(IntroPatch {
+                    audio: Some(None),
+                    duration_s: Some(4.0),
+                    ..IntroPatch::default()
+                }),
+                ..BrandingPatch::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_secs(intro_of(&explicit).duration_s, 4.0);
+
+    // An image still goes back to 3 s / 2 s.
+    env.engine
+        .branding_import(series.id, BrandingSlot::Intro, &env.photos[0])
+        .await
+        .unwrap();
+    env.engine
+        .branding_update(
+            series.id,
+            BrandingPatch {
+                intro: Some(IntroPatch {
+                    audio: Some(Some(AudioClip::new(jingle, 0.0, 6.0))),
+                    ..IntroPatch::default()
+                }),
+                ..BrandingPatch::default()
+            },
+        )
+        .await
+        .unwrap();
+    let updated = env
+        .engine
+        .branding_update(
+            series.id,
+            BrandingPatch {
+                intro: Some(IntroPatch {
+                    audio: Some(None),
+                    ..IntroPatch::default()
+                }),
+                ..BrandingPatch::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_secs(intro_of(&updated).duration_s, 3.0);
+}
+
+#[tokio::test]
+async fn a_video_is_no_logo_and_other_files_are_no_intro() {
+    require_ffmpeg!();
+    let env = Env::new().await;
+    let series = env.mr_lonely().await;
+    let dir = series_dir(&env, &series);
+    let clip = make_video(&env.imports(), "clip", 2.0, 540, 960, false);
+    let text = env.imports().join("not-a-video.mp4");
+    std::fs::write(&text, "text, not a video").unwrap();
+    let series = env
+        .engine
+        .branding_import(series.id, BrandingSlot::Logo, &env.photos[0])
+        .await
+        .unwrap();
+    let before_files = tree(&dir);
+    let before_json = series_json(&env, &series);
+
+    // The logo stays an image.
+    let error = env
+        .engine
+        .branding_import(series.id, BrandingSlot::Logo, &clip)
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind, AppErrorKind::Validation);
+    assert_eq!(error.i18n_key, "errors.unsupportedMedia");
+    // A sound is neither an image nor a video, and a text file named `.mp4` is not a video.
+    for slot in [BrandingSlot::Intro, BrandingSlot::EndCard] {
+        for file in [&env.jingle, &text] {
+            let error = env
+                .engine
+                .branding_import(series.id, slot, file)
+                .await
+                .unwrap_err();
+            assert_eq!(error.kind, AppErrorKind::Validation, "{slot:?} {file:?}");
+            assert_eq!(error.i18n_key, "errors.unsupportedMedia");
+        }
+    }
+    assert_eq!(tree(&dir), before_files, "nothing was written");
+    assert_eq!(series_json(&env, &series), before_json);
+}
+
+#[tokio::test]
+async fn a_video_file_with_no_video_stream_is_refused_and_leaves_nothing_behind() {
+    require_ffmpeg!();
+    let env = Env::new().await;
+    let series = env.mr_lonely().await;
+    let dir = series_dir(&env, &series);
+    let sound_only = make_audio_only_mp4(&env.imports(), "sound-only", 2.0);
+
+    // Nothing imported yet: nothing is left, not even a half-imported file.
+    for (slot, path, code) in [
+        (
+            BrandingSlot::Intro,
+            "branding.intro.media",
+            "intro.mediaUnreadable",
+        ),
+        (
+            BrandingSlot::EndCard,
+            "branding.endCard.media",
+            "endCard.mediaUnreadable",
+        ),
+    ] {
+        let error = env
+            .engine
+            .branding_import(series.id, slot, &sound_only)
+            .await
+            .unwrap_err();
+        assert_violation(&error, path, code);
+        assert!(tree(&dir).iter().all(|f| !f.starts_with("branding/")));
+    }
+
+    // With media and settings in place, a refused import touches neither the files nor the
+    // document.
+    let series = env
+        .engine
+        .branding_import(series.id, BrandingSlot::Intro, &env.photos[0])
+        .await
+        .unwrap();
+    let series = env
+        .engine
+        .branding_import(series.id, BrandingSlot::EndCard, &env.photos[1])
+        .await
+        .unwrap();
+    let before_files = tree(&dir);
+    let before_json = series_json(&env, &series);
+    let before_bytes = std::fs::read(dir.join("branding/intro.jpg")).unwrap();
+    for (slot, path, code) in [
+        (
+            BrandingSlot::Intro,
+            "branding.intro.media",
+            "intro.mediaUnreadable",
+        ),
+        (
+            BrandingSlot::EndCard,
+            "branding.endCard.media",
+            "endCard.mediaUnreadable",
+        ),
+    ] {
+        let error = env
+            .engine
+            .branding_import(series.id, slot, &sound_only)
+            .await
+            .unwrap_err();
+        assert_violation(&error, path, code);
+    }
+    assert_eq!(tree(&dir), before_files, "no stray incoming file");
+    assert_eq!(series_json(&env, &series), before_json);
+    assert_eq!(
+        std::fs::read(dir.join("branding/intro.jpg")).unwrap(),
+        before_bytes
+    );
 }
 
 // -------------------------------------------------------------- voices (FR-008, scenario 2)

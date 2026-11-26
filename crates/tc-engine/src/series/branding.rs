@@ -1,5 +1,5 @@
-//! The branding of a series (FR-008c): a watermark logo, an intro (image + excerpt of an audio
-//! file), an end card, and the audio files they draw from.
+//! The branding of a series (FR-008c): a watermark logo, an intro (an image or a short video, and
+//! an excerpt of an audio file), an end card (the same), and the audio files they draw from.
 //!
 //! ```text
 //! branding/logo.<ext>  branding/intro.<ext>  branding/endcard.<ext>   one file each, replaced
@@ -11,8 +11,17 @@
 //! of the intro and the end card) and removes what is not wanted any more. An
 //! [`AudioClip`](tc_domain::AudioClip) is checked against the **real duration of its file**
 //! (ffprobe), so that an out point past the end is refused here, not at render time.
+//!
+//! # Duration of the intro and of the end card
+//!
+//! The audio excerpt gives its length to the segment; without one the segment lasts as long as
+//! its video, and an image lasts 3 s (intro) or 2 s (end card). The length of a video is read
+//! with ffprobe, in seconds rounded to the millisecond. Without ffprobe the length of a video is
+//! unknown: it counts as an image (3 s / 2 s) and a warning is logged, the way an audio file is
+//! imported unchecked (the render needs ffmpeg anyway, and `doctor` says so).
 
 use std::collections::HashMap;
+use std::io::Read as _;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -21,7 +30,7 @@ use tc_domain::{
     SeriesId, ValidationError,
 };
 use tc_render::probe::{self, FfmpegTools};
-use tc_store::{ImportKind, SeriesHandle};
+use tc_store::{ImportKind, MediaFormat, SeriesHandle, detect_format};
 
 use super::{
     double_option, import_file_blocking, import_numbered_blocking, remove_file_quietly,
@@ -36,16 +45,16 @@ use crate::error::{AppError, AppErrorKind};
 pub enum BrandingSlot {
     /// The watermark: `branding/logo.<ext>`.
     Logo,
-    /// The image of the intro: `branding/intro.<ext>`.
+    /// The image or the short video of the intro: `branding/intro.<ext>`.
     Intro,
-    /// The image of the end card: `branding/endcard.<ext>`.
+    /// The image or the short video of the end card: `branding/endcard.<ext>`.
     EndCard,
     /// An audio file the intro and the end card draw excerpts from: `branding/audio-NN.<ext>`.
     Audio,
 }
 
 impl BrandingSlot {
-    /// The file name (without extension) of an image slot.
+    /// The file name (without extension) of a slot that holds one file.
     const fn stem(self) -> Option<&'static str> {
         match self {
             Self::Logo => Some("logo"),
@@ -76,7 +85,8 @@ pub struct LogoPatch {
 #[serde(rename_all = "camelCase")]
 pub struct IntroPatch {
     /// `Some(Some(clip))` sets the excerpt, `Some(None)` (JSON `null`) removes it. Unless
-    /// `duration_s` is given too, the intro then lasts as long as the excerpt (3 s without one).
+    /// `duration_s` is given too, the intro then lasts as long as the excerpt (without one: as
+    /// long as its video, 3 s for an image).
     #[serde(
         default,
         deserialize_with = "double_option",
@@ -96,7 +106,8 @@ pub struct IntroPatch {
 #[serde(rename_all = "camelCase")]
 pub struct EndCardPatch {
     /// `Some(Some(clip))` sets the excerpt, `Some(None)` (JSON `null`) removes it. Unless
-    /// `duration_s` is given too, the card then lasts as long as the excerpt (2 s without one).
+    /// `duration_s` is given too, the card then lasts as long as the excerpt (without one: as
+    /// long as its video, 2 s for an image).
     #[serde(
         default,
         deserialize_with = "double_option",
@@ -108,8 +119,8 @@ pub struct EndCardPatch {
     pub duration_s: Option<f32>,
 }
 
-/// What `branding_update` may change. The settings need the image of their slot to be imported
-/// first; everything absent is left alone.
+/// What `branding_update` may change. The settings need the media (image or video) of their slot
+/// to be imported first; everything absent is left alone.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrandingPatch {
@@ -122,8 +133,8 @@ pub struct BrandingPatch {
     /// Settings of the end card.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub end_card: Option<EndCardPatch>,
-    /// Image slots to empty (their file is deleted). `Audio` is not one: remove its files with
-    /// `remove_audio_files`.
+    /// Slots to empty (their file is deleted): `Logo`, `Intro` or `EndCard`. `Audio` is not one:
+    /// remove its files with `remove_audio_files`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub clear: Vec<BrandingSlot>,
     /// Audio files to delete (refused while the intro or the end card draws from them).
@@ -151,11 +162,19 @@ fn excerpt_duration(clip: &AudioClip) -> Option<f32> {
 }
 
 impl IntroPatch {
-    fn apply(&self, intro: &mut Intro) {
+    /// Whether applying this patch needs the length of the video of the intro: its excerpt is
+    /// removed and no explicit duration replaces it.
+    fn needs_video_length(&self) -> bool {
+        matches!(self.audio, Some(None)) && self.duration_s.is_none()
+    }
+
+    /// `video_s` is the length of the video of the intro, when it is one and the patch needs it
+    /// (see [`Self::needs_video_length`]).
+    fn apply(&self, intro: &mut Intro, video_s: Option<f32>) {
         if let Some(audio) = &self.audio {
             intro.audio.clone_from(audio);
             intro.duration_s = match audio.as_ref() {
-                None => Intro::DEFAULT_DURATION_S,
+                None => video_s.unwrap_or(Intro::DEFAULT_DURATION_S),
                 Some(clip) => excerpt_duration(clip).unwrap_or(intro.duration_s),
             };
         }
@@ -169,11 +188,17 @@ impl IntroPatch {
 }
 
 impl EndCardPatch {
-    fn apply(&self, card: &mut EndCard) {
+    /// Same as [`IntroPatch::needs_video_length`].
+    fn needs_video_length(&self) -> bool {
+        matches!(self.audio, Some(None)) && self.duration_s.is_none()
+    }
+
+    /// `video_s` as in [`IntroPatch::apply`].
+    fn apply(&self, card: &mut EndCard, video_s: Option<f32>) {
         if let Some(audio) = &self.audio {
             card.audio.clone_from(audio);
             card.duration_s = match audio.as_ref() {
-                None => EndCard::DEFAULT_DURATION_S,
+                None => video_s.unwrap_or(EndCard::DEFAULT_DURATION_S),
                 Some(clip) => excerpt_duration(clip).unwrap_or(card.duration_s),
             };
         }
@@ -198,18 +223,29 @@ fn merge(found: &mut Vec<ValidationError>, more: Vec<ValidationError>) {
 impl Engine {
     /// `branding_import`: copies a file into `branding/`.
     ///
-    /// * `Logo`, `Intro`, `EndCard`: a PNG, JPEG or WebP image, stored as
-    ///   `branding/{logo,intro,endcard}.<ext>`; it **replaces** the previous image of the slot (and
-    ///   deletes its file), keeping the settings of the slot. A first import creates the slot
-    ///   with its defaults (logo: top left, 0.85, 18 %; intro: 3 s after the first shot; end
-    ///   card: 2 s).
+    /// * `Logo`: a PNG, JPEG or WebP image, stored as `branding/logo.<ext>`.
+    /// * `Intro`, `EndCard`: a PNG, JPEG or WebP image, **or** a short MP4, MOV or WebM video
+    ///   (at most 500 MiB) with a readable video stream, stored as
+    ///   `branding/{intro,endcard}.<ext>`. The kind of the file is told by its magic bytes, not
+    ///   by its name.
+    ///
+    ///   The media **replaces** the previous one of the slot (and its file is deleted), keeping
+    ///   the settings of the slot: the audio excerpt, the position of the intro, and the
+    ///   duration when there is an excerpt. A first import creates the slot with its defaults
+    ///   (logo: top left, 0.85, 18 %; intro: 3 s after the first shot; end card: 2 s). Without
+    ///   an excerpt, the duration follows the media: a video gives its own length (in
+    ///   milliseconds); an image gives 3 s (intro) or 2 s (end card) when it replaces a video,
+    ///   and otherwise leaves the duration the slot has.
     /// * `Audio`: an MP3, WAV or M4A file with a sound track, appended as `branding/audio-NN.<ext>`.
     ///
     /// # Errors
     ///
-    /// `NotFound` (series, or the file); `Validation` (`errors.unsupportedMedia`,
-    /// `errors.fileTooLarge`, or `audioFiles.unreadable` for an audio file with no sound).
-    /// Nothing is written when the import is refused.
+    /// `NotFound` (series, or the file); `Validation`: `errors.unsupportedMedia` (a format the
+    /// slot does not take: a video for the logo, a sound for the intro...), `errors.fileTooLarge`,
+    /// `audioFiles.unreadable` (an audio file with no sound), `intro.mediaUnreadable` or
+    /// `endCard.mediaUnreadable` (a video file that has no readable video stream, checked with
+    /// ffprobe; without ffprobe the file is kept unchecked, with a warning).
+    /// Nothing is written, and the previous media is left alone, when the import is refused.
     pub async fn branding_import(
         &self,
         series_id: SeriesId,
@@ -241,15 +277,25 @@ impl Engine {
             };
         };
 
-        // The new image is first imported next to the old one, then renamed over it: a refused
-        // import never touches the old image.
-        let incoming = import_file_blocking(
-            src,
-            dir.clone(),
-            format!("{stem}-incoming"),
-            ImportKind::Image,
-        )
-        .await?;
+        // The new media is first imported next to the old one, checked, then renamed over it: a
+        // refused import never touches the old media.
+        let kind = match slot {
+            BrandingSlot::Intro | BrandingSlot::EndCard => sniff_media_kind(src).await?,
+            _ => ImportKind::Image,
+        };
+        let incoming =
+            import_file_blocking(src, dir.clone(), format!("{stem}-incoming"), kind).await?;
+        let video_s = if kind == ImportKind::Video {
+            match self.check_video_file(slot, &incoming.abs).await {
+                Ok(length) => length,
+                Err(error) => {
+                    remove_file_quietly(&incoming.abs);
+                    return Err(error);
+                }
+            }
+        } else {
+            None
+        };
         let file_name = format!("{stem}.{}", incoming.ext);
         let target = dir.join(&file_name);
         if let Err(error) = std::fs::rename(&incoming.abs, &target) {
@@ -262,20 +308,46 @@ impl Engine {
         let branding = open.series.branding.get_or_insert_with(Branding::default);
         let previous = match slot {
             BrandingSlot::Logo => {
-                replace_image(&mut branding.logo, &relative, Logo::new, |l| &mut l.image)
+                replace_media(&mut branding.logo, &relative, Logo::new, |l| &mut l.image)
             }
-            BrandingSlot::Intro => replace_image(
-                &mut branding.intro,
-                &relative,
-                |image| Intro::new(image, None),
-                |i| &mut i.media,
-            ),
-            BrandingSlot::EndCard => replace_image(
-                &mut branding.end_card,
-                &relative,
-                |image| EndCard::new(image, None),
-                |c| &mut c.media,
-            ),
+            BrandingSlot::Intro => {
+                let previous = replace_media(
+                    &mut branding.intro,
+                    &relative,
+                    |media| Intro::new(media, None),
+                    |i| &mut i.media,
+                );
+                if let Some(intro) = branding.intro.as_mut() {
+                    intro.duration_s = duration_after_import(
+                        intro.duration_s,
+                        intro.audio.is_some(),
+                        previous.as_ref().is_some_and(AssetPath::is_video),
+                        &intro.media,
+                        video_s,
+                        Intro::DEFAULT_DURATION_S,
+                    );
+                }
+                previous
+            }
+            BrandingSlot::EndCard => {
+                let previous = replace_media(
+                    &mut branding.end_card,
+                    &relative,
+                    |media| EndCard::new(media, None),
+                    |c| &mut c.media,
+                );
+                if let Some(card) = branding.end_card.as_mut() {
+                    card.duration_s = duration_after_import(
+                        card.duration_s,
+                        card.audio.is_some(),
+                        previous.as_ref().is_some_and(AssetPath::is_video),
+                        &card.media,
+                        video_s,
+                        EndCard::DEFAULT_DURATION_S,
+                    );
+                }
+                previous
+            }
             BrandingSlot::Audio => None,
         };
         let saved = validate_series(&open.series).and_then(|()| self.save_series(&mut open));
@@ -300,12 +372,16 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// * `Validation`: a setting of a slot with no image (`logo.imageMissing`...), an excerpt
+    /// * `Validation`: a setting of a slot with no media (`logo.imageMissing`...), an excerpt
     ///   of an unknown file (`file.unknown`) or past the end of its file (`outS.exceedsFile`),
     ///   any other out-of-range value, `clear` holding `Audio`;
     /// * `NotFound`: an audio file to remove that is not one of the series;
     /// * `Conflict` (`errors.brandingAudioInUse`): an audio file to remove is still used by the
     ///   intro or the end card.
+    ///
+    /// Removing the excerpt of an intro or an end card (`audio: null`) brings its duration back
+    /// to the length of its video (probed with ffprobe), or to 3 s / 2 s for an image, unless the
+    /// same request gives a `duration_s`.
     ///
     /// Nothing is changed when the request is refused.
     pub async fn branding_update(
@@ -326,13 +402,27 @@ impl Engine {
         }
         if let Some(settings) = &patch.intro {
             match branding.intro.as_mut() {
-                Some(intro) => settings.apply(intro),
+                Some(intro) => {
+                    let video_s = if settings.needs_video_length() {
+                        self.video_length_of(&open.handle, &intro.media).await
+                    } else {
+                        None
+                    };
+                    settings.apply(intro, video_s);
+                }
                 None => violations.push(image_missing("intro")),
             }
         }
         if let Some(settings) = &patch.end_card {
             match branding.end_card.as_mut() {
-                Some(card) => settings.apply(card),
+                Some(card) => {
+                    let video_s = if settings.needs_video_length() {
+                        self.video_length_of(&open.handle, &card.media).await
+                    } else {
+                        None
+                    };
+                    settings.apply(card, video_s);
+                }
                 None => violations.push(image_missing("endCard")),
             }
         }
@@ -436,6 +526,55 @@ impl Engine {
         }
     }
 
+    /// Refuses an imported video that has no readable video stream (an audio-only MP4 passes
+    /// the type check), and returns its length in seconds, rounded to the millisecond. `None`
+    /// without ffprobe: the file is then kept unchecked, with a warning.
+    async fn check_video_file(
+        &self,
+        slot: BrandingSlot,
+        file: &Path,
+    ) -> Result<Option<f32>, AppError> {
+        let Ok(tools) = self.require_ffmpeg() else {
+            tracing::warn!(file = %file.display(), "ffprobe is not available: the video was not checked");
+            return Ok(None);
+        };
+        let unreadable = || media_unreadable(slot);
+        match probe::probe(&tools, file).await {
+            Ok(info) => video_length_s(&info)
+                .map(Some)
+                .ok_or_else(|| unreadable().into()),
+            Err(probe::ProbeError::Exec { .. }) => Err(unreadable().into()),
+            Err(other) => Err(other.into()),
+        }
+    }
+
+    /// The length of `media` in seconds (rounded to the millisecond) when it is a video the
+    /// probe can read; `None` for an image, and, with a warning, without ffprobe or when the file
+    /// cannot be read any more (the duration then falls back to its default).
+    async fn video_length_of(&self, handle: &SeriesHandle, media: &AssetPath) -> Option<f32> {
+        if !media.is_video() {
+            return None;
+        }
+        let file = handle.dir.join(media.as_path());
+        let Ok(tools) = self.require_ffmpeg() else {
+            tracing::warn!(file = %file.display(), "ffprobe is not available: the length of the video is unknown");
+            return None;
+        };
+        match probe::probe(&tools, &file).await {
+            Ok(info) => {
+                let length = video_length_s(&info);
+                if length.is_none() {
+                    tracing::warn!(file = %file.display(), "the video has no usable length");
+                }
+                length
+            }
+            Err(error) => {
+                tracing::warn!(file = %file.display(), %error, "the video could not be probed: its length is unknown");
+                None
+            }
+        }
+    }
+
     /// The violations of the excerpts of `branding`: an unknown file, or an out point past the
     /// end of the real file. Without ffprobe only the files are checked (with a warning).
     async fn check_clips(
@@ -497,20 +636,87 @@ fn image_missing(slot: &str) -> ValidationError {
     ValidationError::new(format!("branding.{slot}"), format!("{slot}.imageMissing"))
 }
 
-/// Puts `relative` in the slot: replaces the image of the existing one (its settings stay) or
-/// creates the slot. Returns the image that was replaced.
-fn replace_image<T>(
+/// Puts `relative` in the slot: replaces the media (image or video) of the existing one (its
+/// settings stay) or creates the slot. Returns the media that was replaced.
+fn replace_media<T>(
     slot: &mut Option<T>,
     relative: &AssetPath,
     create: impl FnOnce(AssetPath) -> T,
-    image_of: impl FnOnce(&mut T) -> &mut AssetPath,
+    media_of: impl FnOnce(&mut T) -> &mut AssetPath,
 ) -> Option<AssetPath> {
     match slot {
-        Some(existing) => Some(std::mem::replace(image_of(existing), relative.clone())),
+        Some(existing) => Some(std::mem::replace(media_of(existing), relative.clone())),
         None => {
             *slot = Some(create(relative.clone()));
             None
         }
+    }
+}
+
+/// The duration of an intro or an end card whose media has just been replaced.
+///
+/// * with an audio excerpt, the duration is the user's and stays;
+/// * a new video gives its length (`video_s`; `default_s` when it is unknown);
+/// * a new image gives `default_s` when it replaces a video (the old duration was the video's),
+///   and otherwise leaves the duration the slot had (an image replaced by an image, or a slot
+///   that has just been created).
+fn duration_after_import(
+    current_s: f32,
+    has_excerpt: bool,
+    replaced_video: bool,
+    media: &AssetPath,
+    video_s: Option<f32>,
+    default_s: f32,
+) -> f32 {
+    if has_excerpt {
+        current_s
+    } else if media.is_video() {
+        video_s.unwrap_or(default_s)
+    } else if replaced_video {
+        default_s
+    } else {
+        current_s
+    }
+}
+
+/// Which kind of file an intro or an end card is given, from its magic bytes: a video when it is
+/// an MP4, MOV or WebM file, an image otherwise (the import then refuses what is not an image).
+/// A file that cannot be read is left to the import, which reports why.
+async fn sniff_media_kind(src: &Path) -> Result<ImportKind, AppError> {
+    /// As many bytes as `tc_store::detect_format` looks at.
+    const HEAD_LEN: u64 = 64;
+    let src = src.to_owned();
+    let head = tokio::task::spawn_blocking(move || {
+        let mut head = Vec::new();
+        std::fs::File::open(src)
+            .and_then(|file| file.take(HEAD_LEN).read_to_end(&mut head))
+            .map(|_| head)
+    })
+    .await?;
+    Ok(match head.ok().as_deref().and_then(detect_format) {
+        Some(MediaFormat::Mp4 | MediaFormat::Mov | MediaFormat::WebM) => ImportKind::Video,
+        _ => ImportKind::Image,
+    })
+}
+
+/// The length of the video of a probed file, in seconds rounded to the millisecond; `None` when
+/// the file has no video stream (cover art does not count) or no positive length.
+fn video_length_s(info: &probe::ProbeInfo) -> Option<f32> {
+    if !info.has_video {
+        return None;
+    }
+    let seconds = info.meta.duration_s?;
+    let rounded = (seconds * 1000.0).round() / 1000.0;
+    (rounded.is_finite() && rounded > 0.0).then_some(rounded)
+}
+
+/// The violation of a video that cannot be used as the media of `slot`.
+fn media_unreadable(slot: BrandingSlot) -> ValidationError {
+    match slot {
+        BrandingSlot::EndCard => {
+            ValidationError::new("branding.endCard.media", "endCard.mediaUnreadable")
+        }
+        _ => ValidationError::new("branding.intro.media", "intro.mediaUnreadable"),
     }
 }
 

@@ -1183,10 +1183,12 @@
       "imageMissing": "Import the logo image first."
     },
     "intro": {
-      "imageMissing": "Import the jingle image first."
+      "imageMissing": "Import the jingle image first.",
+      "mediaUnreadable": "This video cannot be read or has no picture: choose a valid MP4, MOV or WebM file."
     },
     "endCard": {
-      "imageMissing": "Import the end card image first."
+      "imageMissing": "Import the end card image first.",
+      "mediaUnreadable": "This video cannot be read or has no picture: choose a valid MP4, MOV or WebM file."
     },
     "audioFiles": {
       "unreadable": "This audio file cannot be read or has no sound: choose a valid MP3, WAV or M4A file."
