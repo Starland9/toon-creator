@@ -1,0 +1,6 @@
+{
+  "service": "voix",
+  "version": "1.0",
+  "moteurs_charges": [],
+  "moteur_par_defaut": "voxtral"
+}

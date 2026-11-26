@@ -5,11 +5,13 @@ use std::sync::Arc;
 use tc_catalog::Catalog;
 use tc_domain::Capability;
 
+use crate::adapter::ProviderAdapter;
 use crate::elevenlabs::ElevenLabsAdapter;
 use crate::fal::{self, DEFAULT_VERIFY_ENDPOINT_ID, FalAdapter, FalConfig};
 use crate::http::HttpClient;
 use crate::openrouter::OpenRouterAdapter;
 use crate::registry::ProviderRegistry;
+use crate::voix::{VoixAdapter, VoixConfig};
 
 /// A registry with OpenRouter, fal and ElevenLabs (also registered as voice library, voice
 /// designer and voice cloner).
@@ -36,6 +38,18 @@ pub fn default_registry_with(fal_verify_endpoint: impl Into<String>) -> Provider
     )));
     registry.register_with_voices(Arc::new(ElevenLabsAdapter::from_env()));
     registry
+}
+
+/// Adds the local voice service « voix » to `registry`: its adapter, voice library and voice
+/// designer (it has no voice cloner).
+///
+/// Not part of [`default_registry`]: the service is optional and its address is a setting
+/// (`ProviderSettings.baseUrl`, [`VoixConfig::with_base_url`]), not only an environment variable.
+pub fn register_voix(registry: &mut ProviderRegistry, config: VoixConfig) {
+    let adapter = Arc::new(VoixAdapter::new(config));
+    registry.register_voice_library(adapter.id(), adapter.clone());
+    registry.register_voice_designer(adapter.id(), adapter.clone());
+    registry.register(adapter);
 }
 
 /// Like [`default_registry`], but fal checks keys with the default image model of `catalog`, so

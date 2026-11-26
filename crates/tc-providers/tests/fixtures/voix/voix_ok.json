@@ -1,0 +1,30 @@
+{
+  "moteurs": {
+    "voxtral": {
+      "parametres": {
+        "voix": [
+          "fr_female",
+          "fr_male",
+          "neutral_female",
+          "neutral_male",
+          "casual_female",
+          "casual_male",
+          "cheerful_female",
+          "de_female"
+        ]
+      },
+      "voix_defaut": "fr_female"
+    },
+    "ming": {
+      "parametres": {
+        "style": ["claude", "claude-attributs", "claude-en", "conteuse"],
+        "description": "texte libre décrivant la voix (genre, âge, ton, rythme)",
+        "langue": ["fr", "en", "de", "es", "zh", "ja", "ko"]
+      },
+      "style_defaut": "claude",
+      "langue_defaut": "fr"
+    }
+  },
+  "formats": ["wav", "flac", "mp3"],
+  "vitesse": {"min": 0.5, "max": 2.0, "defaut": 1.0}
+}

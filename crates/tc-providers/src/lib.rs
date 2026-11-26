@@ -3,8 +3,8 @@
 //! Defines the capability-level request/response types, the `ProviderAdapter` trait, the shared
 //! HTTP client (retries, secret redaction, `ProviderError`), the provider registry, and one
 //! adapter per service (OpenRouter for text, fal.ai for media, ElevenLabs for voice, music and
-//! sound effects, and the creation of voices by description or by cloning). The engine only
-//! ever sees the traits.
+//! sound effects, and the creation of voices by description or by cloning), plus the local voice
+//! service « voix » (no key, free). The engine only ever sees the traits.
 
 pub mod adapter;
 pub mod elevenlabs;
@@ -19,6 +19,7 @@ pub mod providers;
 pub mod redact;
 pub mod registry;
 pub mod types;
+pub mod voix;
 
 pub use adapter::{
     AccountStatus, CallCtx, ProviderAdapter, UPLOAD_VALIDITY_DAYS, UploadCache, VoiceCloner,
@@ -29,7 +30,7 @@ pub use http::HttpClient;
 pub use params::{
     GenericParams, build_body, effective_duration_s, extract_media, extract_media_at,
 };
-pub use providers::{default_registry, default_registry_for, default_registry_with};
+pub use providers::{default_registry, default_registry_for, default_registry_with, register_voix};
 pub use registry::ProviderRegistry;
 pub use types::{
     DesignPreview, GenOutput, GenRequest, ImageRequest, LipSyncRequest, LocalFile, MediaPayload,

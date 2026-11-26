@@ -1,0 +1,7 @@
+{
+  "service": "voix",
+  "version": "1.0",
+  "moteurs_charges": ["voxtral"],
+  "moteur_par_defaut": "voxtral",
+  "gpu": {"memoire_libre_mo": 9120, "memoire_totale_mo": 12288}
+}
