@@ -48,7 +48,8 @@ pub mod voices;
 pub use budget::{BudgetError, BudgetExceeded, BudgetGuard, BudgetStatus, BudgetUsage};
 pub use cache::{canonical_request, fingerprint};
 pub use edit::{
-    CoverPatch, EditPatch, ImportedMedia, MediaGeneration, SubtitlePatch, register_edit_handlers,
+    CoverPatch, EditPatch, ExportOptions, ImportedMedia, MediaGeneration, NonCommercialShot,
+    NonCommercialUse, SubtitlePatch, register_edit_handlers,
 };
 pub use engine::{CATALOG_OVERRIDE_FILE, Engine, EngineConfig};
 pub use error::{AppError, AppErrorKind};

@@ -22,6 +22,9 @@
 //! * [`Engine::preview_render`], [`Engine::export_render`]: background renders, one at a time per
 //!   episode (a second one is refused with `Conflict`), announced by `render://progress`,
 //!   `render://done` and `render://failed`; [`Engine::render_cancel`] stops one.
+//! * [`Engine::episode_noncommercial_models`], [`Engine::export_render_with`]: an export that
+//!   uses the output of a model with a non-commercial licence (FR-041) is refused until the user
+//!   has confirmed it (`ExportOptions::acknowledge_noncommercial`).
 //! * [`Engine::cover_preview`]: the cover as it would be exported, for free.
 //!
 //! # Where the media live (`MediaRef`)
@@ -1099,6 +1102,42 @@ impl Engine {
 // preview_render, export_render, render_cancel
 // ---------------------------------------------------------------------------------------------
 
+/// What the user has confirmed before an export (`export_render_with`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ExportOptions {
+    /// The user knows that the episode uses the output of a model whose licence forbids
+    /// commercial use ([`Engine::episode_noncommercial_models`]) and exports anyway. Without it,
+    /// such an export is refused (`errors.noncommercialExport`); it changes nothing otherwise.
+    pub acknowledge_noncommercial: bool,
+}
+
+/// A model with a non-commercial licence whose output an episode uses (FR-041).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NonCommercialUse {
+    /// `provider/modelId` (`voix/voxtral`).
+    pub model: String,
+    /// The name of the model shown in the choices.
+    pub display_name: String,
+    /// The name of its licence (`CC BY-NC 4.0`).
+    pub license: String,
+    /// What the model does (`Voice` for the voices).
+    pub capability: Capability,
+    /// The shots whose active take comes from this model, in script order.
+    pub shots: Vec<NonCommercialShot>,
+}
+
+/// A shot that uses a model with a non-commercial licence.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NonCommercialShot {
+    /// The shot.
+    pub shot_id: ShotId,
+    /// Its position in the script, from 0 (like `shotIndex` in the errors of the timeline).
+    pub index: u32,
+}
+
 /// What a render produces.
 enum Plan {
     /// `render/preview.mp4`.
@@ -1145,7 +1184,7 @@ impl Engine {
         series_id: SeriesId,
         episode_id: EpisodeId,
     ) -> Result<RenderId, AppError> {
-        self.start_render(series_id, episode_id, false)
+        self.start_render(series_id, episode_id, None)
     }
 
     /// Exports the episode (`export_render`): the final 1080x1920 video, the cover and the
@@ -1155,17 +1194,59 @@ impl Engine {
     /// `render://done` carries the path of the video and of `publication.txt`. If it fails or is cancelled, the folder is removed: an export
     /// either is complete or does not exist. Free (FR-035, SC-007).
     ///
+    /// An episode that uses the output of a model with a non-commercial licence is **refused**
+    /// by this call (the safe default): use [`export_render_with`](Self::export_render_with) once
+    /// the user has confirmed.
+    ///
     /// # Errors
     ///
-    /// As [`preview_render`](Self::preview_render), plus `Validation`
-    /// (`errors.cover.noKeyframe`, `errors.cover.shotWithoutKeyframe`) when the cover cannot be
-    /// made.
+    /// As [`export_render_with`](Self::export_render_with).
     pub async fn export_render(
         self: &Arc<Self>,
         series_id: SeriesId,
         episode_id: EpisodeId,
     ) -> Result<RenderId, AppError> {
-        self.start_render(series_id, episode_id, true)
+        self.export_render_with(series_id, episode_id, ExportOptions::default())
+            .await
+    }
+
+    /// [`export_render`](Self::export_render) with what the user has confirmed (FR-041).
+    ///
+    /// # Errors
+    ///
+    /// As [`preview_render`](Self::preview_render), plus `Validation`
+    /// (`errors.cover.noKeyframe`, `errors.cover.shotWithoutKeyframe`) when the cover cannot be
+    /// made, and `Validation` (`errors.noncommercialExport`, params `models`: the models and
+    /// their licences as text, `uses`: the [`NonCommercialUse`] list) when an active take comes
+    /// from a model whose licence forbids commercial use and
+    /// `options.acknowledge_noncommercial` is `false`. Every refusal comes before anything is
+    /// written, and the episode is free again.
+    pub async fn export_render_with(
+        self: &Arc<Self>,
+        series_id: SeriesId,
+        episode_id: EpisodeId,
+        options: ExportOptions,
+    ) -> Result<RenderId, AppError> {
+        self.start_render(series_id, episode_id, Some(options))
+    }
+
+    /// The models with a non-commercial licence whose output the **active takes** of the episode
+    /// use (`episode_noncommercial_models`), one entry per model sorted by `provider/modelId`:
+    /// what the UI shows before asking the user to confirm an export (FR-041). Voices first of
+    /// all (Voxtral), but any capability counts. Empty when there is none. A model that the
+    /// catalog no longer has cannot be judged and is left out (logged at debug level); so is a
+    /// take without model (imported). Read-only and free; works at every stage.
+    ///
+    /// # Errors
+    ///
+    /// `NotFound` when the series or the episode does not exist.
+    pub fn episode_noncommercial_models(
+        &self,
+        series_id: SeriesId,
+        episode_id: EpisodeId,
+    ) -> Result<Vec<NonCommercialUse>, AppError> {
+        let episode = self.load_episode(series_id, episode_id)?;
+        Ok(noncommercial_uses(self, &episode))
     }
 
     /// Asks the render `render_id` to stop (`render_cancel`). Returns whether a render was
@@ -1175,11 +1256,12 @@ impl Engine {
         self.edit.cancel(render_id)
     }
 
+    /// Starts a render: a preview (`export` is `None`) or an export with what the user confirmed.
     fn start_render(
         self: &Arc<Self>,
         series_id: SeriesId,
         episode_id: EpisodeId,
-        export: bool,
+        export: Option<ExportOptions>,
     ) -> Result<RenderId, AppError> {
         let tools = self.require_ffmpeg()?;
         // First of all: a second render is refused whatever else is wrong.
@@ -1196,6 +1278,8 @@ impl Engine {
             episode,
             episode_handle,
         } = loaded;
+        let export_options = export;
+        let export = export_options.is_some();
         let stage_ok = if export {
             episode.stage.can(StageAction::Export)
         } else {
@@ -1215,7 +1299,7 @@ impl Engine {
             build_timeline(&series, &episode).map_err(|error| timeline_error(&episode, &error))?;
 
         let render_dir = episode_handle.render_dir();
-        let (profile, output, plan) = if export {
+        let (profile, output, plan) = if let Some(options) = export_options {
             let dir = new_export_dir(&episode_handle.exports_dir());
             let cover = CoverJob {
                 keyframe: cover_keyframe(&episode, &episode_handle.dir, None)?,
@@ -1225,6 +1309,13 @@ impl Engine {
                 output: dir.join(EXPORT_COVER_FILE),
                 work_dir: render_dir.clone(),
             };
+            // What is wrong with the episode comes first; the question to the user, last.
+            if !options.acknowledge_noncommercial {
+                let uses = noncommercial_uses(self, &episode);
+                if !uses.is_empty() {
+                    return Err(noncommercial_refusal(&uses));
+                }
+            }
             let output = dir.join(EXPORT_VIDEO_FILE);
             let plan = Plan::Export(Box::new(ExportPlan {
                 dir,
@@ -1381,6 +1472,71 @@ impl RenderTask {
             Ok(())
         }
     }
+}
+
+/// The models with a non-commercial licence that the active takes of `episode` come from,
+/// sorted by `provider/modelId`, their shots in script order.
+fn noncommercial_uses(engine: &Engine, episode: &Episode) -> Vec<NonCommercialUse> {
+    let catalog = engine.catalog();
+    let mut by_model: BTreeMap<String, NonCommercialUse> = BTreeMap::new();
+    for (index, shot) in episode.shots().iter().enumerate() {
+        for kind in TakeKind::ALL {
+            // An imported take has no model; `Music` and `Sfx` are not takes of a shot.
+            let Some(model) = shot.active_take(kind).and_then(|take| take.model.as_ref()) else {
+                continue;
+            };
+            let Some(spec) = catalog.get(model) else {
+                tracing::debug!(
+                    provider = model.provider.as_str(),
+                    model = %model.model,
+                    "a take comes from a model the catalog no longer has: its licence is unknown"
+                );
+                continue;
+            };
+            if spec.commercial_use_allowed() {
+                continue;
+            }
+            // Not allowed means that the model declares a licence.
+            let license = spec
+                .license
+                .as_ref()
+                .map(|license| license.name.clone())
+                .unwrap_or_default();
+            let key = spec.key();
+            let entry = by_model
+                .entry(key.clone())
+                .or_insert_with(|| NonCommercialUse {
+                    model: key,
+                    display_name: spec.display_name.clone(),
+                    license,
+                    capability: spec.capability,
+                    shots: Vec::new(),
+                });
+            if !entry.shots.iter().any(|used| used.shot_id == shot.id) {
+                entry.shots.push(NonCommercialShot {
+                    shot_id: shot.id,
+                    index: u32::try_from(index).unwrap_or(u32::MAX),
+                });
+            }
+        }
+    }
+    by_model.into_values().collect()
+}
+
+/// The error of an export that needs the confirmation of the user (FR-041).
+fn noncommercial_refusal(uses: &[NonCommercialUse]) -> AppError {
+    let models = uses
+        .iter()
+        .map(|used| format!("{} ({})", used.model, used.license))
+        .collect::<Vec<_>>()
+        .join(", ");
+    AppError::new(
+        AppErrorKind::Validation,
+        format!("the episode uses models whose licence forbids commercial use: {models}"),
+        "errors.noncommercialExport",
+    )
+    .with_param("uses", serde_json::to_value(uses).unwrap_or_default())
+    .with_param("models", models)
 }
 
 /// Share of an export spent on the cover, then on the video.

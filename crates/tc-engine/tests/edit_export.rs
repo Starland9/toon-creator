@@ -18,12 +18,13 @@ use std::time::{Duration, Instant};
 use common::jobs::{TEST_KEY, fast_timing};
 use secrecy::SecretString;
 use tc_domain::{
-    AssetPath, BrandingEnabled, Capability, Episode, EpisodeStage, MediaRef, MusicTrack,
-    ProviderId, Series, SfxCue, ShotId, TakeKind, Trim, UsdMicros,
+    AssetPath, BrandingEnabled, Capability, Episode, EpisodeStage, MediaRef, ModelRef, MusicTrack,
+    ProviderId, Series, SfxCue, ShotId, Take, TakeId, TakeKind, TakeOrigin, Trim, UsdMicros,
 };
 use tc_engine::{
-    AppError, AppErrorKind, CoverPatch, EditPatch, Engine, EngineConfig, EngineEvent,
-    RecordingSink, RenderId, SubtitlePatch, register_edit_handlers,
+    AppError, AppErrorKind, CATALOG_OVERRIDE_FILE, CoverPatch, EditPatch, Engine, EngineConfig,
+    EngineEvent, ExportOptions, NonCommercialShot, NonCommercialUse, RecordingSink, RenderId,
+    SubtitlePatch, register_edit_handlers,
 };
 use tc_providers::fake::FakeAdapter;
 use tc_providers::{GenOutput, MediaPayload, ProviderRegistry, Submission};
@@ -1774,6 +1775,273 @@ async fn an_export_without_a_key_image_for_the_cover_is_refused_up_front() {
     assert_eq!(error.i18n_key, "errors.cover.noKeyframe");
     assert!(exports(&env.episode_dir()).is_empty());
     assert_eq!(env.on_disk().stage, EpisodeStage::Assembly);
+}
+
+// ------------------------------------------------------- non-commercial models (T081, FR-041)
+
+/// Points the active take of `kind` of the shots `at` to the model `provider_id/model`.
+async fn set_model(env: &Env, kind: TakeKind, at: &[usize], provider_id: &str, model: &str) {
+    let shots: Vec<ShotId> = at.iter().map(|&index| env.shot(index)).collect();
+    let model = ModelRef::new(provider(provider_id), model);
+    env.tweak(move |episode| {
+        for id in shots {
+            let shot = episode.shot_mut(id).unwrap();
+            let active = shot.active.get(kind).expect("an active take");
+            shot.takes
+                .list_mut(kind)
+                .unwrap()
+                .iter_mut()
+                .find(|take| take.id == active)
+                .unwrap()
+                .model = Some(model.clone());
+        }
+    })
+    .await;
+}
+
+fn options(acknowledged: bool) -> ExportOptions {
+    ExportOptions {
+        acknowledge_noncommercial: acknowledged,
+    }
+}
+
+fn used(env: &Env, indexes: &[usize]) -> Vec<NonCommercialShot> {
+    indexes
+        .iter()
+        .map(|&index| NonCommercialShot {
+            shot_id: env.shot(index),
+            index: u32::try_from(index).unwrap(),
+        })
+        .collect()
+}
+
+fn query(env: &Env) -> Vec<NonCommercialUse> {
+    env.engine
+        .episode_noncommercial_models(env.series_id(), env.episode_id())
+        .unwrap()
+}
+
+#[tokio::test]
+async fn the_active_voices_of_a_non_commercial_model_are_listed_with_their_licence() {
+    require_ffmpeg!();
+    let env = Env::plain().await;
+    // Shots 0 and 1 speak (the third is silent): Voxtral says the first, Ming the second.
+    set_model(&env, TakeKind::Voice, &[0], "voix", "voxtral").await;
+    set_model(&env, TakeKind::Voice, &[1], "voix", "ming").await;
+
+    let listed = query(&env);
+
+    assert_eq!(listed.len(), 1, "{listed:?}");
+    let voxtral = &listed[0];
+    assert_eq!(voxtral.model, "voix/voxtral");
+    assert_eq!(voxtral.license, "CC BY-NC 4.0");
+    assert_eq!(voxtral.capability, Capability::Voice);
+    assert!(!voxtral.display_name.is_empty());
+    assert_eq!(voxtral.shots, used(&env, &[0]));
+
+    // Both voices of Voxtral: both shots, in script order.
+    set_model(&env, TakeKind::Voice, &[1], "voix", "voxtral").await;
+    let listed = query(&env);
+    assert_eq!(listed.len(), 1, "{listed:?}");
+    assert_eq!(listed[0].shots, used(&env, &[0, 1]));
+
+    // It goes to the UI as JSON.
+    let json = serde_json::to_value(&listed).unwrap();
+    assert_eq!(json[0]["model"], "voix/voxtral");
+    assert_eq!(json[0]["license"], "CC BY-NC 4.0");
+    assert_eq!(json[0]["capability"], "Voice");
+    assert_eq!(json[0]["shots"][1]["index"], 1);
+    assert!(json[0]["shots"][0]["shotId"].is_string());
+    assert!(json[0]["displayName"].is_string());
+    env.assert_nothing_paid();
+}
+
+#[tokio::test]
+async fn commercial_unknown_and_inactive_models_are_not_listed() {
+    require_ffmpeg!();
+    let env = Env::plain().await;
+    // The voices of the fixture come from a model the catalog does not know: nothing to report.
+    assert_eq!(query(&env), Vec::new());
+
+    // Ming (MIT) and ElevenLabs are commercial.
+    set_model(&env, TakeKind::Voice, &[0], "voix", "ming").await;
+    set_model(&env, TakeKind::Voice, &[1], "elevenlabs", "eleven_v3").await;
+    assert_eq!(query(&env), Vec::new());
+
+    // A model removed from the catalog since is not listed (it cannot be judged).
+    set_model(&env, TakeKind::Voice, &[0], "voix", "voxtral-gone").await;
+    assert_eq!(query(&env), Vec::new());
+
+    // A Voxtral take that is not the active one is not what the export uses.
+    let first = env.shot(0);
+    env.tweak(move |episode| {
+        let shot = episode.shot_mut(first).unwrap();
+        let mut spare: Take = shot.active_take(TakeKind::Voice).unwrap().clone();
+        spare.id = TakeId::new();
+        spare.origin = TakeOrigin::Imported;
+        spare.model = Some(ModelRef::new(ProviderId::new("voix").unwrap(), "voxtral"));
+        shot.takes.voice.push(spare);
+    })
+    .await;
+    assert_eq!(query(&env), Vec::new());
+    env.assert_nothing_paid();
+}
+
+#[tokio::test]
+async fn any_active_take_of_a_non_commercial_model_is_listed_not_only_voices() {
+    require_ffmpeg!();
+    let env = Env::plain().await;
+    // The catalog of the user says that a video model has a research-only licence.
+    std::fs::write(
+        env.engine.workspace_root().join(CATALOG_OVERRIDE_FILE),
+        serde_json::json!({
+            "catalogVersion": 1,
+            "updatedAt": "2026-11-26",
+            "defaults": {},
+            "models": [{
+                "provider": "fal",
+                "modelId": "fal-ai/research-video",
+                "capability": "Video",
+                "displayName": "Research video",
+                "pricing": {"kind": "PerSecond", "usdMicrosPerSecond": 1000},
+                "license": {"name": "Research only", "commercialUse": false},
+                "outputPath": "video.url"
+            }]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    assert!(env.engine.reload_catalog().is_empty());
+    set_model(
+        &env,
+        TakeKind::Video,
+        &[2, 0],
+        "fal",
+        "fal-ai/research-video",
+    )
+    .await;
+    set_model(&env, TakeKind::Voice, &[1], "voix", "voxtral").await;
+
+    let listed = query(&env);
+
+    let models: Vec<&str> = listed.iter().map(|item| item.model.as_str()).collect();
+    assert_eq!(models, ["fal/fal-ai/research-video", "voix/voxtral"]);
+    assert_eq!(listed[0].license, "Research only");
+    assert_eq!(listed[0].capability, Capability::Video);
+    assert_eq!(listed[0].shots, used(&env, &[0, 2]));
+    assert_eq!(listed[1].shots, used(&env, &[1]));
+}
+
+#[tokio::test]
+async fn the_list_of_a_missing_episode_is_not_found() {
+    require_ffmpeg!();
+    let env = Env::plain().await;
+    let error = env
+        .engine
+        .episode_noncommercial_models(env.series_id(), tc_domain::EpisodeId::new())
+        .unwrap_err();
+    assert_eq!(error.kind, AppErrorKind::NotFound);
+}
+
+#[tokio::test]
+async fn an_export_with_a_non_commercial_voice_is_refused_without_confirmation() {
+    require_ffmpeg!();
+    let env = Env::plain().await;
+    set_model(&env, TakeKind::Voice, &[0, 1], "voix", "voxtral").await;
+    env.sink.take();
+
+    // Neither the plain call nor an explicit "no" starts anything.
+    let plain = env
+        .engine
+        .export_render(env.series_id(), env.episode_id())
+        .await
+        .unwrap_err();
+    let explicit = env
+        .engine
+        .export_render_with(env.series_id(), env.episode_id(), options(false))
+        .await
+        .unwrap_err();
+
+    for error in [&plain, &explicit] {
+        assert_eq!(error.kind, AppErrorKind::Validation, "{error:?}");
+        assert_eq!(error.i18n_key, "errors.noncommercialExport");
+        let models = error.params["models"].as_str().unwrap();
+        assert!(
+            models.contains("voix/voxtral") && models.contains("CC BY-NC 4.0"),
+            "{models}"
+        );
+        assert_eq!(error.params["uses"][0]["model"], "voix/voxtral");
+        assert_eq!(error.params["uses"][0]["license"], "CC BY-NC 4.0");
+        assert_eq!(
+            error.params["uses"][0]["shots"].as_array().unwrap().len(),
+            2
+        );
+    }
+    // Nothing was written, nothing was announced, the stage is unchanged.
+    assert!(exports(&env.episode_dir()).is_empty());
+    assert_eq!(env.on_disk().stage, EpisodeStage::Assembly);
+    assert!(
+        env.sink
+            .events()
+            .iter()
+            .all(|event| !matches!(event, EngineEvent::RenderProgress { .. }))
+    );
+    env.assert_nothing_paid();
+
+    // Only exports are asked to confirm: the preview is free and goes on, and the refusal did
+    // not keep the episode busy.
+    let preview = env
+        .engine
+        .preview_render(env.series_id(), env.episode_id())
+        .await
+        .unwrap();
+    env.done(preview).await;
+    env.assert_nothing_paid();
+}
+
+#[tokio::test]
+async fn a_confirmed_export_with_a_non_commercial_voice_goes_through_for_free() {
+    require_ffmpeg!();
+    let env = Env::plain().await;
+    set_model(&env, TakeKind::Voice, &[0], "voix", "voxtral").await;
+
+    let id = env
+        .engine
+        .export_render_with(env.series_id(), env.episode_id(), options(true))
+        .await
+        .unwrap();
+    let (video, publication) = env.done(id).await;
+
+    assert!(video.exists());
+    assert!(publication.expect("publication text").exists());
+    assert_eq!(exports(&env.episode_dir()).len(), 1);
+    assert_eq!(env.on_disk().stage, EpisodeStage::Exported);
+    env.assert_nothing_paid();
+}
+
+#[tokio::test]
+async fn an_export_without_non_commercial_model_needs_no_confirmation() {
+    require_ffmpeg!();
+    let env = Env::plain().await;
+    set_model(&env, TakeKind::Voice, &[0, 1], "voix", "ming").await;
+    assert_eq!(query(&env), Vec::new());
+
+    // As before: the plain call works, and so does a confirmation nobody needed.
+    let first = env
+        .engine
+        .export_render(env.series_id(), env.episode_id())
+        .await
+        .unwrap();
+    env.done(first).await;
+    let second = env
+        .engine
+        .export_render_with(env.series_id(), env.episode_id(), options(true))
+        .await
+        .unwrap();
+    env.done(second).await;
+
+    assert_eq!(exports(&env.episode_dir()).len(), 2);
+    env.assert_nothing_paid();
 }
 
 // ------------------------------------------------------------------------------ the cover
