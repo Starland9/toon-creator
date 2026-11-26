@@ -134,6 +134,35 @@ Validation : formatage OK, clippy 0 avertissement, **1 647 tests Rust** (1 ignor
 réel), typecheck, lint, **450 tests de l'interface**, build de l'interface OK. À vérifier dans
 la vraie fenêtre : la vignette vidéo de la timeline (première image via `preload="metadata"`).
 
+## Convergence du 2026-11-26 (2) : service de voix local « voix » (T076–T083)
+
+Demande : générer les voix gratuitement avec le service local du créateur (Voxtral + Ming,
+http://127.0.0.1:8767). Spec amendée (FR-005, FR-040, FR-041), Phase 14 ajoutée par
+`/speckit-converge`, exécutée par `/speckit-implement` (agents Sonnet, au plus 3 en parallèle).
+
+| Tâche | Commit | Remarques |
+|-------|--------|-----------|
+| Spec + tâches | 76b24ff | licence Voxtral CC BY-NC 4.0 (non commercial) signalée ; Ming MIT |
+| T076 Catalogue | 5e68902 | `license { name, commercialUse }`, modèles `voix/voxtral` et `voix/ming` à 0 $ |
+| T077 Voix liée à son modèle | ca11502 | `VoiceAssignment.model` ; estimation alignée ; toutes les voix contrôlées avant le premier envoi |
+| T078 Adaptateur | 87a28d8 | sans clé ni en-tête d'autorisation ; description Ming portée par l'identifiant à l'appel |
+| T079–T080 Service sans clé | 1c09f81 | adresse réglable sans redémarrage, vérification `/etat`, une synthèse à la fois |
+| T081 Export (moteur) | 1077ce8 | export refusé sans confirmation si une prise active vient d'un modèle non commercial |
+| T081–T082 Interface | b374288 | carte « Voix locale », badges « non commercial », voix Ming décrite gratuite, dialogue d'export |
+| T083 Docs | a50341e | README, quickstart |
+
+Validation : clippy 0 avertissement, **1 771 tests Rust** (1 ignoré : trousseau réel), `cargo deny`
+OK, typecheck, lint, **484 tests de l'interface**, build OK.
+
+**Incident** : pendant T079, un test du shell a ouvert le vrai `~/ToonCreator` (réglages sans
+`workspaceDir`) et a écrit `providers.voix` dans le vrai `settings.json` après un `GET /etat` gratuit
+au vrai service. L'agent a retiré l'entrée et le test utilise désormais un dossier temporaire ; les
+tests de la CLI pointent `voix` vers une adresse morte. Vérifié ensuite : `settings.json` valide.
+
+Écarts : quelques tests de T079 et T082 écrits en même temps que le code (pas de « rouge » observé).
+Limite : le badge d'une voix Voxtral déjà attribuée disparaît si le service est arrêté (le
+dialogue d'export, lui, lit tout le catalogue).
+
 ## Validation finale (T069, quickstart.md §1–§4)
 
 | Vérification | Résultat |
