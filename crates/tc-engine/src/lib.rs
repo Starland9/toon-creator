@@ -20,9 +20,12 @@
 //! * [`voices`]: voices designed from a description and cloned from recordings, with the consent
 //!   that cloning requires (US2, FR-008d).
 //! * [`series_music`]: the one to five background music tracks of a series (US2, FR-032a).
+//! * [`edit`]: the editing service of an episode: timeline, editing decisions, music and sound
+//!   effects, preview and export renders, cover (US6, FR-029..FR-035).
 
 pub mod budget;
 pub mod cache;
+pub mod edit;
 pub mod engine;
 pub mod error;
 pub mod events;
@@ -36,6 +39,9 @@ pub mod voices;
 
 pub use budget::{BudgetError, BudgetExceeded, BudgetGuard, BudgetStatus, BudgetUsage};
 pub use cache::{canonical_request, fingerprint};
+pub use edit::{
+    CoverPatch, EditPatch, ImportedMedia, MediaGeneration, SubtitlePatch, register_edit_handlers,
+};
 pub use engine::{CATALOG_OVERRIDE_FILE, Engine, EngineConfig};
 pub use error::{AppError, AppErrorKind};
 pub use events::{EngineEvent, EventSink, JobDto, NullSink, RecordingSink, RenderId};

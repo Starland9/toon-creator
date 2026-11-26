@@ -72,6 +72,8 @@ pub struct Engine {
     /// What runs when a step of the pipeline hands over to the next (see `crate::pipeline`).
     pub(crate) stage_hooks: crate::pipeline::StageHooks,
     pub(crate) jobs: JobRuntime,
+    /// The fonts folder and the renders in progress (see `crate::edit`).
+    pub(crate) edit: crate::edit::EditRuntime,
 }
 
 /// The result of the last search for ffmpeg.
@@ -134,6 +136,7 @@ impl Engine {
             series_locks: SeriesLocks::default(),
             stage_hooks: crate::pipeline::StageHooks::default(),
             jobs: JobRuntime::new(HttpClient::for_downloads()?),
+            edit: crate::edit::EditRuntime::default(),
         }))
     }
 

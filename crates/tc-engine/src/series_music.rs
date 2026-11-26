@@ -313,7 +313,7 @@ fn check_room(series: &Series) -> Result<(), AppError> {
 }
 
 /// The duration must be a real one, within the limits of the model when the catalog gives them.
-fn check_duration(model: &ModelSpec, duration_s: f32) -> Result<(), ValidationError> {
+pub(crate) fn check_duration(model: &ModelSpec, duration_s: f32) -> Result<(), ValidationError> {
     let invalid = || ValidationError::new("durationS", "durationS.invalid");
     if !duration_s.is_finite() || duration_s <= 0.0 {
         return Err(invalid());

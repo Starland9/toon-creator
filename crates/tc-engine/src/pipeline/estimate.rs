@@ -93,6 +93,7 @@ impl Pending {
                 JobTarget::EpisodeScript => pending.script = true,
                 JobTarget::EpisodeMedia {
                     kind: TakeKind::Music,
+                    ..
                 } => pending.music = true,
                 JobTarget::EpisodeMedia { .. } => {}
             }

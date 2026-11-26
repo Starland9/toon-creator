@@ -43,6 +43,7 @@ L'orchestrateur vérifie chaque tâche (tests, clippy) avant de la cocher et de 
 | T036 Création + clonage de voix | ✅ | 7234f64 | endpoints vérifiés dans la doc officielle ; erreur « plan insuffisant » non documentée par ElevenLabs (déduite de retours tiers) |
 | T037 (moteur) Voix créées/clonées + musiques de série | ✅ partiel | 38889a6 | 21 tests ; consentement obligatoire avant toute copie ou appel ; commandes Tauri à faire avec T038 |
 | T047 Storyboard | ✅ | 50e0b79 | 25 tests d'intégration ; une régénération à l'identique d'une voix = cache gratuit ; double-clic sur « régénérer » refusé (pas de double facturation) |
+| T034–T035 Séries (UI) | ✅ | e08a1b3, 0666146 | 103 tests Rust app + 168 Vitest ; non vérifié visuellement dans la vraie fenêtre |
 | T026–T028 Vérification des clés | ✅ | 86d7179, 70c8b30, 3088621 | 157 tests fournisseurs (TDD) ; les clés collées sont nettoyées (retours à la ligne) |
 
 ## Écarts de méthode

@@ -79,7 +79,7 @@ pub use worker::DbUploadCache;
 // ---------------------------------------------------------------------------------------------
 
 /// What the result of a job becomes. Serialized in `jobs.request_json`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(
     tag = "type",
     rename_all = "camelCase",
@@ -100,6 +100,13 @@ pub enum JobTarget {
     EpisodeMedia {
         /// `Music` or `Sfx`.
         kind: TakeKind,
+        /// For a sound effect: the shot it is placed on (the completion handler adds the cue
+        /// there). Absent for music, and for a sound effect that is only stored.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        shot_id: Option<ShotId>,
+        /// For a sound effect: where the cue starts inside the shot, in seconds.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at_s: Option<f32>,
     },
 }
 
@@ -130,7 +137,8 @@ impl JobTarget {
     pub const fn shot_id(&self) -> Option<ShotId> {
         match self {
             Self::ShotTake { shot_id, .. } => Some(*shot_id),
-            Self::EpisodeScript | Self::EpisodeMedia { .. } => None,
+            Self::EpisodeMedia { shot_id, .. } => *shot_id,
+            Self::EpisodeScript => None,
         }
     }
 
@@ -138,7 +146,7 @@ impl JobTarget {
     #[must_use]
     pub const fn take_kind(&self) -> Option<TakeKind> {
         match self {
-            Self::ShotTake { kind, .. } | Self::EpisodeMedia { kind } => Some(*kind),
+            Self::ShotTake { kind, .. } | Self::EpisodeMedia { kind, .. } => Some(*kind),
             Self::EpisodeScript => None,
         }
     }
@@ -154,7 +162,7 @@ impl JobTarget {
                 ) && kind.capability() == capability
             }
             Self::EpisodeScript => capability == Capability::Text,
-            Self::EpisodeMedia { kind } => {
+            Self::EpisodeMedia { kind, .. } => {
                 matches!(kind, TakeKind::Music | TakeKind::Sfx) && kind.capability() == capability
             }
         }
@@ -579,4 +587,50 @@ impl JobRuntime {
 /// The error of an operation on a job that does not exist.
 pub(crate) fn job_not_found(id: JobId) -> AppError {
     AppError::not_found(format!("job {id}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_media_target_stored_before_sound_effects_had_a_shot_still_reads() {
+        let old: JobTarget =
+            serde_json::from_value(json!({"type": "episodeMedia", "kind": "Music"})).unwrap();
+        assert_eq!(
+            old,
+            JobTarget::EpisodeMedia {
+                kind: TakeKind::Music,
+                shot_id: None,
+                at_s: None,
+            }
+        );
+        assert_eq!(old.shot_id(), None);
+    }
+
+    #[test]
+    fn a_sound_effect_target_names_its_shot_and_where_the_cue_starts() {
+        let shot_id = ShotId::new();
+        let target = JobTarget::EpisodeMedia {
+            kind: TakeKind::Sfx,
+            shot_id: Some(shot_id),
+            at_s: Some(0.75),
+        };
+        assert_eq!(target.shot_id(), Some(shot_id));
+        assert!(target.accepts(Capability::Sfx));
+        assert!(!target.accepts(Capability::Music));
+        let json = serde_json::to_value(&target).unwrap();
+        assert_eq!(json["atS"], 0.75);
+        assert_eq!(serde_json::from_value::<JobTarget>(json).unwrap(), target);
+        // A music target adds nothing to what was stored before.
+        let music = serde_json::to_value(JobTarget::EpisodeMedia {
+            kind: TakeKind::Music,
+            shot_id: None,
+            at_s: None,
+        })
+        .unwrap();
+        assert_eq!(music, json!({"type": "episodeMedia", "kind": "Music"}));
+    }
 }

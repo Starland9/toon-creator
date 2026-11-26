@@ -348,6 +348,8 @@ impl JobEnv {
             episode_id: self.episode.id,
             target: JobTarget::EpisodeMedia {
                 kind: TakeKind::Sfx,
+                shot_id: None,
+                at_s: None,
             },
             model: self.model(Capability::Sfx).model_ref(),
             request: GenRequest::Sfx(SfxRequest {
