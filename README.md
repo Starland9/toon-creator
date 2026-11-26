@@ -32,6 +32,9 @@ Testé sur Linux Mint 22 / Ubuntu 24.04. Le code reste multiplateforme (Windows,
   `toon doctor` (voir plus bas).
 - **Un trousseau compatible Secret Service** pour les clés API : gnome-keyring, installé par défaut
   sur Linux Mint.
+- **Facultatif : le service de voix local `voix`** (Voxtral et Ming, sur la carte graphique) pour
+  des voix **gratuites** : lancez-le avec `voix api on` (vérification :
+  `curl http://127.0.0.1:8767/etat`). Aucune clé ; l'adresse se règle dans les Réglages.
 
 ## Installation et lancement
 
@@ -48,7 +51,8 @@ travail (séries, épisodes, base SQLite, journaux) est `~/ToonCreator` ; en lig
 
 1. **Réglages** : collez vos clés **fal.ai**, **OpenRouter** et **ElevenLabs**, puis **Vérifier**
    (chaque service indique « connecté » avec le crédit restant quand il le donne). Seuls les modèles
-   des services connectés sont proposés.
+   des services connectés sont proposés. La carte **Voix locale** n'a pas de clé : vérifiez-la une
+   fois `voix api on` lancé ; ses voix (Voxtral, Ming) sont gratuites.
 2. **Séries → Nouvelle série** : nom, langue des vidéos, puis les onglets de la série :
    - **Style & bible** : concept, personnalités, registre de langue, running gags (sert à écrire les scripts) ;
    - **Personnages** : importez vos dessins et choisissez
@@ -167,6 +171,12 @@ La documentation de conception est dans [`specs/001-ai-cartoon-studio/`](specs/0
 [constitution](.specify/memory/constitution.md) du projet.
 
 ## Licences
+
+**Voix locales** : les voix **Voxtral** sont sous licence **CC BY-NC 4.0 (usage non commercial
+uniquement)** ; une chaîne monétisée est un usage commercial. L'application les signale par un badge
+« non commercial » et demande une confirmation avant d'exporter un épisode qui en contient. Les voix
+**Ming** sont sous licence **MIT** (usage commercial autorisé) : préférez-les pour les épisodes
+publiés.
 
 Le code de Toon Creator est propriétaire (`publish = false`). Les dépendances Rust sont contrôlées par
 `cargo deny` (MIT, Apache-2.0, BSD, ISC, Zlib, MPL-2.0, Unicode-3.0, CC0-1.0 ; GPL, AGPL, LGPL et

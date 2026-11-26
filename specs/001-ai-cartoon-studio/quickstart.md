@@ -37,6 +37,7 @@ export TOON_TEST_KEY_FAL=test-fal-key TOON_TEST_KEY_OPENROUTER=test-or-key TOON_
 | Récit | Comment valider | Résultat attendu |
 |-------|-----------------|------------------|
 | US1 Services & clés | Test d'intégration `tc-engine/tests/providers_settings.rs` + écran Réglages : coller une clé, « Vérifier » (faux serveur), redémarrer | état « connecté » conservé ; `grep -r test-fal-key ~/ToonCreator` → rien |
+| Voix locale (FR-040/041) | `tc-engine/tests/provider_voix.rs` + réel : `voix api on`, Réglages → Voix locale → « Vérifier » ; donner une voix Ming (décrite) et une voix Voxtral à deux persos ; générer les voix ; exporter | « connecté » sans clé ; voix générées à 0 $ (rien au registre des dépenses) ; badge « non commercial » sur Voxtral ; l'export demande une confirmation tant qu'une voix Voxtral est active |
 | US2 Séries & persos | Créer la série « Mr Lonely Comedy », importer 2 personnages depuis `assets/characters/`, un décor (rideau jaune), un logo, un générique d'ouverture vidéo (`assets/generique/generique-intro-muet.mp4`) | fichiers copiés dans `series/<slug>/…`, `series.json` valide, réouverture OK |
 | US3 Script | `toon run <S> <E> --until script` contre faux OpenRouter (fixture `script_ok.json`) | `episode.json` : `stage = ScriptDraft`, plans avec répliques attribuées au cast, estimation affichée |
 | US4 Voix + storyboard | `toon run … --until storyboard --yes` contre faux ElevenLabs + faux fal | une prise voix + une image clé par plan ; durées des plans = voix + marges ; ledger rempli |
