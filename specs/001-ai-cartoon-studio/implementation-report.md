@@ -77,8 +77,9 @@
 - Le dossier vide `~/ToonCreator` (logs/, series/, toon.db) a été créé par erreur par un test à
   23:58. Le bug est corrigé. Je ne l'ai pas supprimé, car c'est aussi l'emplacement par défaut de
   tes projets. Supprime-le si tu veux repartir de zéro : `rm -rf ~/ToonCreator`.
-- Les noms des fichiers de `assets/characters/` contiennent un numéro de téléphone : renomme-les
-  avant tout push sur GitHub.
+- **Fait (2026-11-26)** : le dossier `assets/` (tes dessins et le générique) est retiré du dépôt
+  et de tout l'historique git, et ignoré par git. Les fichiers restent sur ton disque. Les tests
+  utilisent maintenant des images et une chanson générées par `tc-testkit`.
 - `cargo-deny` 0.22 exige rustc 1.95, alors qu'on est en 1.93 : un binaire 0.21.0 a été copié dans
   `~/.cargo/bin/cargo-deny`.
 - Le personnage bleu ressemble beaucoup à un héros de dessin animé connu, ce qui présente un risque

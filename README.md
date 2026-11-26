@@ -51,13 +51,13 @@ travail (séries, épisodes, base SQLite, journaux) est `~/ToonCreator` ; en lig
    des services connectés sont proposés.
 2. **Séries → Nouvelle série** : nom, langue des vidéos, puis les onglets de la série :
    - **Style & bible** : concept, personnalités, registre de langue, running gags (sert à écrire les scripts) ;
-   - **Personnages** : importez vos dessins (des exemples sont dans `assets/characters/`) et choisissez
+   - **Personnages** : importez vos dessins et choisissez
      une voix par personnage, au choix : voix de la bibliothèque, voix créée à partir d'une description,
      ou voix clonée à partir d'enregistrements (avec la confirmation explicite de l'accord de la
      personne enregistrée) ; chaque voix s'écoute avant d'être retenue ;
    - **Décors** : images de référence du ou des décors récurrents ;
    - **Habillage** : logo en filigrane, **générique d'ouverture** (une image et un extrait court d'un
-     fichier audio, par exemple `assets/sounds/generic.mp3`) et carton de fin ; la musique de fond de
+     fichier audio, par exemple la chanson de la chaîne) et carton de fin ; la musique de fond de
      la série (1 à 5 pistes) se règle aussi ici.
 3. **Épisodes → Nouvel épisode** : une idée de quelques phrases, le ton, la durée cible, les
    personnages présents et le plafond de dépense. Générez le script, relisez-le et validez ; écoutez
@@ -152,7 +152,7 @@ crates/
   tc-testkit/    faux serveurs, médias synthétiques, audit de secrets (tests uniquement)
 app/             interface React + TypeScript + Vite ; shell Tauri 2 dans app/src-tauri
 catalog/         catalogue des modèles, versionné
-assets/          exemples : dessins de personnages, générique audio
+assets/          vos médias personnels (personnages, générique) : local uniquement, ignoré par git
 specs/           Spec Kit : spec, plan, recherche, modèle de données, contrats, tâches
 ```
 
