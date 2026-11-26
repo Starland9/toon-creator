@@ -87,13 +87,22 @@ jobs:
           l'application une première fois par clic droit → Ouvrir.
 
           EOF
-          gh release create "${{ steps.version.outputs.tag }}" \
-            --draft \
-            --title "Toon Creator ${{ steps.version.outputs.version }}" \
-            --notes-file notes.md \
-            --generate-notes \
-            --target "$GITHUB_SHA"
-          id=$(gh api "repos/${{ github.repository }}/releases" --jq '.[] | select(.tag_name == "${{ steps.version.outputs.tag }}") | .id' | head -1)
+          # The id comes straight from the creation answer: the release list is eventually
+          # consistent and may not show a draft created a second ago (v0.1.0 lost its installers
+          # that way).
+          id=$(gh api -X POST "repos/${{ github.repository }}/releases" \
+            -f tag_name="${{ steps.version.outputs.tag }}" \
+            -f target_commitish="$GITHUB_SHA" \
+            -f name="Toon Creator ${{ steps.version.outputs.version }}" \
+            -F body=@notes.md \
+            -F draft=true \
+            -F generate_release_notes=true \
+            --jq '.id')
+          if [ -z "$id" ]; then
+            echo "::error::The draft release was not created (no id)"
+            exit 1
+          fi
+          echo "Draft release id: $id"
           echo "release_id=$id" >> "$GITHUB_OUTPUT"
 
   build:
@@ -155,6 +164,15 @@ jobs:
       - name: Install the frontend dependencies
         run: pnpm -C app install --frozen-lockfile
 
+      - name: Check the release to upload to
+        if: env.DRY_RUN != 'true'
+        shell: bash
+        run: |
+          if [ -z "${{ needs.prepare.outputs.release_id }}" ]; then
+            echo "::error::No release id: the installers would be built but never attached"
+            exit 1
+          fi
+
       - name: Build and upload to the release
         if: env.DRY_RUN != 'true'
         uses: tauri-apps/tauri-action@v0
@@ -194,6 +212,21 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
+      - name: Check that every platform attached its installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          names=$(gh api "repos/${{ github.repository }}/releases/${{ needs.prepare.outputs.release_id }}" --jq '.assets[].name')
+          echo "$names"
+          missing=""
+          for pattern in '\.deb$' '\.rpm$' '\.AppImage$' '\.msi$' 'setup\.exe$' 'aarch64\.dmg$' 'x64\.dmg$'; do
+            echo "$names" | grep -qE "$pattern" || missing="$missing $pattern"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing installers:$missing (the release stays a draft)"
+            exit 1
+          fi
+
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
