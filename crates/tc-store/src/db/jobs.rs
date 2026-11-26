@@ -543,9 +543,12 @@ impl Db {
             .into_iter()
             .chain([JobState::NeedsAttention])
             .collect();
+        // A job that already has its ledger row (billed, still `downloading` while its
+        // completion handler runs) is counted by the ledger: never twice.
         let sql = format!(
             "SELECT COALESCE(SUM(estimated_micros), 0) FROM jobs \
-             WHERE episode_id = ?1 AND state IN ({})",
+             WHERE episode_id = ?1 AND state IN ({}) \
+             AND id NOT IN (SELECT job_id FROM ledger WHERE episode_id = ?1)",
             placeholders(2, reserved_states.len())
         );
         let params = std::iter::once(text(episode_id)).chain(reserved_states.iter().map(text));
@@ -1118,6 +1121,38 @@ mod tests {
         to(JobState::Queued, JobState::NeedsAttention);
         to(JobState::NeedsAttention, JobState::Cancelled);
         assert_eq!(db.reserved_for_episode(ep).unwrap(), UsdMicros::ZERO);
+    }
+
+    /// A job that is still `downloading` but already has its ledger row must not be counted
+    /// twice (once reserved, once spent): with a cap equal to the confirmed estimate, the
+    /// follow-up lip-sync jobs were wrongly refused. Found while implementing T051.
+    #[test]
+    fn a_job_already_in_the_ledger_is_not_reserved_twice() {
+        let ep = EpisodeId::new();
+        let billed = job(ep, JobState::Downloading, 7_000_000);
+        let pending = job(ep, JobState::Queued, 2_000_000);
+        let db = db_with(&[&billed, &pending]);
+        assert_eq!(
+            db.reserved_for_episode(ep).unwrap(),
+            UsdMicros::new(9_000_000)
+        );
+        db.insert_entry(&crate::db::NewLedgerEntry {
+            job_id: billed.id,
+            episode_id: ep,
+            series_id: billed.series_id,
+            capability: billed.capability,
+            provider: billed.provider.clone(),
+            model: billed.model.clone(),
+            estimated: billed.estimated,
+            actual: None,
+            created_at: tc_domain::now(),
+        })
+        .unwrap();
+        assert_eq!(
+            db.reserved_for_episode(ep).unwrap(),
+            UsdMicros::new(2_000_000),
+            "the billed job is now counted by the ledger only"
+        );
     }
 
     #[test]

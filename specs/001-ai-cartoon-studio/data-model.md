@@ -320,7 +320,8 @@ dans l'empreinte (seulement leur contenu).
 - `spent(ep)` = Σ ledger(ep) (`actual` sinon `estimated`).
 - `reserved(ep)` = Σ estimated des jobs de l'épisode dans `queued..downloading` **et**
   `needs_attention` (un appel ambigu a peut-être été facturé : on le compte tant qu'il n'est pas
-  résolu — décision 2026-11-26, principe III).
+  résolu — décision 2026-11-26, principe III), **sauf** les jobs déjà inscrits au ledger (facturés,
+  encore en `downloading` pendant leur traitement de fin) : ils sont comptés une seule fois.
 - Avant chaque mise en file : si `spent + reserved + estimate > budgetCap` → erreur
   `BudgetExceeded { cap, spent, reserved, estimate }` ; seule une action explicite
   `raise_budget(ep, newCap)` débloque (FR-022). Le contrôle est fait dans `tc-engine`, jamais
