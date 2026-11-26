@@ -38,6 +38,11 @@ L'orchestrateur vérifie chaque tâche (tests, clippy) avant de la cocher et de 
 | T033 Service des séries | ✅ | 53724d8 | 25 tests ; écoutes de voix non comptées dans le registre des dépenses (pas d'épisode associé), plafonnées à 500 caractères et mises en cache |
 | Correctif empreinte voix | ✅ | e849ba8 | bug trouvé par un agent : deux voix sur la même réplique partageaient le cache ; corrigé + test de régression (vérifié par mutation) |
 | T030–T031 Réglages (US1 terminé ✅) | ✅ | 53f0d9c, 2a1fef6 | 86 tests Rust app + 122 tests Vitest ; le premier récit fonctionne de bout en bout |
+| T041 Pipeline du script | ✅ | b7cfdec | 27 tests ; création → génération automatique ; estimation = ce qui reste à générer |
+| Correctif dossiers | ✅ | b3d1d89 | bug trouvé par un agent : l'id court venait de l'horodatage UUID v7 (collisions de dossiers) ; corrigé |
+| T036 Création + clonage de voix | ✅ | 7234f64 | endpoints vérifiés dans la doc officielle ; erreur « plan insuffisant » non documentée par ElevenLabs (déduite de retours tiers) |
+| T037 (moteur) Voix créées/clonées + musiques de série | ✅ partiel | 38889a6 | 21 tests ; consentement obligatoire avant toute copie ou appel ; commandes Tauri à faire avec T038 |
+| T047 Storyboard | ✅ | 50e0b79 | 25 tests d'intégration ; une régénération à l'identique d'une voix = cache gratuit ; double-clic sur « régénérer » refusé (pas de double facturation) |
 | T026–T028 Vérification des clés | ✅ | 86d7179, 70c8b30, 3088621 | 157 tests fournisseurs (TDD) ; les clés collées sont nettoyées (retours à la ligne) |
 
 ## Écarts de méthode
@@ -51,6 +56,9 @@ L'orchestrateur vérifie chaque tâche (tests, clippy) avant de la cocher et de 
 Aucune pour l'instant.
 
 ## Points à vérifier avec toi (vraies clés, choix produit)
+
+- Découpage d'une réplique trop longue (FR-012) : le logiciel la **signale** (avertissement « trop longue »), mais ne propose pas encore de découpage automatique ; tu peux la scinder à la main dans l'éditeur.
+- Clonage de voix : ElevenLabs ne documente pas le plan requis ; le message « plan insuffisant » repose sur des retours d'utilisateurs. À vérifier avec ta vraie clé.
 
 - Un dossier vide `~/ToonCreator` (logs/, series/, toon.db) a été créé par erreur par un test de T024 à 23:58 (bug corrigé : les tests utilisent maintenant des dossiers temporaires). L'agent n'a pas pu le supprimer et je ne l'ai pas supprimé à ta place : c'est aussi l'emplacement par défaut du workspace. Supprime-le si tu veux repartir de zéro (`rm -rf ~/ToonCreator`).
 - Renommer les fichiers de `assets/characters/` (ils contiennent un numéro de téléphone) avant tout push.

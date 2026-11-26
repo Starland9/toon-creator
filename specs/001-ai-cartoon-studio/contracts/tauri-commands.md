@@ -53,6 +53,10 @@ Aucun message d'erreur ne contient de secret (constitution II).
 | `voices_list` | `{ providerId, search?, cursor? }` | `{ voices: VoiceDto[], nextCursor? }` |
 | `voice_preview` | `{ providerId, voiceId, text, settings }` | `{ audioPath, cost: UsdMicros }` (payant si le service facture ; coût affiché avant via `estimate_voice_preview`) |
 | `estimate_voice_preview` | `{ providerId, text }` | `UsdMicros` |
+| `series_folder` | `{ seriesId }` | `string` (`series/<slug>-<id8>`, pour construire les URL des médias) — ajouté en implémentation |
+| `series_remove_style_image` | `{ seriesId, image }` | `Series` — ajouté en implémentation |
+| `set_remove_image` | `{ seriesId, setId, image }` | `Series` — ajouté en implémentation |
+| `branding_audio_duration` | `{ seriesId, file }` | `number` (secondes) — ajouté en implémentation |
 | `voice_design_previews` | `{ providerId, description, sampleText }` | `{ previews: { generatedVoiceId, audioPath }[], cost }` (payant, estimation affichée avant) |
 | `voice_design_save` | `{ seriesId, characterId, providerId, generatedVoiceId, voiceName, description }` | `Series` (voix `Designed` attribuée) |
 | `voice_clone` | `{ seriesId, characterId, providerId, voiceName, samplePaths, consent: { personName, confirmed: true } }` | `Series` (refus `Validation` sans consentement ; échantillons copiés) |

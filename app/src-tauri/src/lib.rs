@@ -25,7 +25,7 @@ use tauri_specta::{Builder, collect_commands};
 use tc_engine::AppError;
 use tracing_subscriber::EnvFilter;
 
-use crate::commands::{settings, system};
+use crate::commands::{series, settings, system};
 use crate::events::TauriEventSink;
 use crate::state::{Shell, ShellConfig};
 
@@ -55,6 +55,29 @@ fn specta_builder() -> Builder<tauri::Wry> {
             settings::catalog_warnings,
             settings::default_model_get,
             settings::default_model_set,
+            series::series_list,
+            series::series_create,
+            series::series_get,
+            series::series_update,
+            series::series_folder,
+            series::series_import_style_image,
+            series::series_remove_style_image,
+            series::character_create,
+            series::character_update,
+            series::character_import_image,
+            series::character_remove_image,
+            series::character_delete,
+            series::set_create,
+            series::set_update,
+            series::set_import_image,
+            series::set_remove_image,
+            series::set_delete,
+            series::branding_import,
+            series::branding_update,
+            series::branding_audio_duration,
+            series::voices_list,
+            series::estimate_voice_preview,
+            series::voice_preview,
         ])
         // The payloads of the engine's events (`job://updated`...): events are not commands, so
         // they are registered by hand to reach `bindings.ts`.
@@ -162,6 +185,39 @@ mod tests {
             "catalogWarnings",
             "defaultModelGet",
             "defaultModelSet",
+            // The series, characters, sets, branding and voices commands (US2).
+            "seriesList",
+            "seriesCreate",
+            "seriesGet",
+            "seriesUpdate",
+            "seriesFolder",
+            "seriesImportStyleImage",
+            "seriesRemoveStyleImage",
+            "characterCreate",
+            "characterUpdate",
+            "characterImportImage",
+            "characterRemoveImage",
+            "characterDelete",
+            "setCreate",
+            "setUpdate",
+            "setImportImage",
+            "setRemoveImage",
+            "setDelete",
+            "brandingImport",
+            "brandingUpdate",
+            "brandingAudioDuration",
+            "voicesList",
+            "estimateVoicePreview",
+            "voicePreview",
+            "export type SeriesPatch",
+            "export type CharacterPatch",
+            "export type SetPatch",
+            "export type BrandingPatch",
+            "export type BrandingSlot",
+            "export type SeriesSummary",
+            "export type VoicePage",
+            "export type VoiceInfo",
+            "export type VoicePreview",
             "export type SettingsPatch",
             "export type ProviderInfo",
             "export type ProviderAccount",

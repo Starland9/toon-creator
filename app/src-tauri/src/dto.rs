@@ -16,11 +16,13 @@
 //!
 //! Amounts are [`UsdMicros`], exported as `number`; dates are ISO-8601 strings.
 
+use std::collections::BTreeMap;
+
 use serde::Serialize;
 use specta::Type;
 use tc_domain::{
-    Capability, ConnectionStatus, EpisodeId, JobId, ProviderId, SeriesId, ShotId, TakeId,
-    Timestamp, UsdMicros,
+    AssetPath, Capability, ConnectionStatus, EpisodeId, JobId, ProviderId, SeriesId, ShotId,
+    TakeId, Timestamp, UsdMicros,
 };
 use tc_engine::EngineEvent;
 use tc_providers::AccountStatus;
@@ -326,6 +328,102 @@ impl From<&EngineEvent> for EventPayload {
                 render_id: (*render_id).into(),
                 error: error.into(),
             }),
+        }
+    }
+}
+
+// ------------------------------------------------------------------------- series and voices
+
+/// One line of the series list (`series_list`). In TypeScript it is `SeriesSummary`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename = "SeriesSummary", rename_all = "camelCase")]
+pub struct SeriesSummaryDto {
+    /// The series.
+    pub id: SeriesId,
+    /// Its name.
+    pub name: String,
+    /// How many episodes it holds.
+    pub episode_count: u32,
+    /// When it was last saved.
+    pub updated_at: Timestamp,
+}
+
+impl From<tc_engine::SeriesSummary> for SeriesSummaryDto {
+    fn from(summary: tc_engine::SeriesSummary) -> Self {
+        Self {
+            id: summary.id,
+            name: summary.name,
+            episode_count: u32::try_from(summary.episode_count).unwrap_or(u32::MAX),
+            updated_at: summary.updated_at,
+        }
+    }
+}
+
+/// A voice of the library of a voice service (`voices_list`). In TypeScript it is `VoiceInfo`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename = "VoiceInfo", rename_all = "camelCase")]
+pub struct VoiceInfoDto {
+    /// What to give to `voice_preview` and to the voice of a character.
+    pub voice_id: String,
+    /// Display name.
+    pub name: Option<String>,
+    /// Labels of the service (gender, accent, age...).
+    pub labels: BTreeMap<String, String>,
+    /// URL of a short audio sample, when the service gives one (free to play).
+    pub preview_url: Option<String>,
+    /// Languages the voice is verified for.
+    pub languages: Vec<String>,
+}
+
+impl From<tc_providers::VoiceInfo> for VoiceInfoDto {
+    fn from(voice: tc_providers::VoiceInfo) -> Self {
+        Self {
+            voice_id: voice.voice_id,
+            name: voice.name,
+            labels: voice.labels,
+            preview_url: voice.preview_url,
+            languages: voice.languages,
+        }
+    }
+}
+
+/// One page of voices (`voices_list`). In TypeScript it is `VoicePage`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename = "VoicePage", rename_all = "camelCase")]
+pub struct VoicePageDto {
+    /// The voices of this page.
+    pub voices: Vec<VoiceInfoDto>,
+    /// Cursor of the next page, absent on the last one.
+    pub next_cursor: Option<String>,
+}
+
+impl From<tc_providers::VoicePage> for VoicePageDto {
+    fn from(page: tc_providers::VoicePage) -> Self {
+        Self {
+            voices: page.voices.into_iter().map(Into::into).collect(),
+            next_cursor: page.next_cursor,
+        }
+    }
+}
+
+/// A voice speaking a sample sentence (`voice_preview`). In TypeScript it is `VoicePreview`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename = "VoicePreview", rename_all = "camelCase")]
+pub struct VoicePreviewDto {
+    /// The audio file, relative to the workspace (`previews/voice-<hash>.mp3`).
+    pub audio_path: AssetPath,
+    /// What this call cost: zero when the same preview was already paid for.
+    pub cost: UsdMicros,
+    /// The audio came from the cache (nothing was paid).
+    pub cached: bool,
+}
+
+impl From<tc_engine::VoicePreview> for VoicePreviewDto {
+    fn from(preview: tc_engine::VoicePreview) -> Self {
+        Self {
+            audio_path: preview.audio_path,
+            cost: preview.cost,
+            cached: preview.cached,
         }
     }
 }

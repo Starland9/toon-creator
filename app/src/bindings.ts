@@ -69,6 +69,82 @@ export const commands = {
 	 *  catalog, belongs to another step or is withdrawn is refused with a `Validation` error.
 	 */
 	defaultModelSet: (capability: Capability, model: ModelRef, options?: InvokeOptions) => __TAURI_INVOKE<AppSettings>("default_model_set", { capability, model }, options),
+	/**  The series of the workspace, sorted by name, with their number of episodes. */
+	seriesList: (options?: InvokeOptions) => __TAURI_INVOKE<SeriesSummary[]>("series_list", undefined, options),
+	/**
+	 *  Creates a series (name, language of the videos, and optionally the visual style and the bible)
+	 *  and returns it. Every rule that is broken is listed in `params.violations`.
+	 */
+	seriesCreate: (name: string, language: string, stylePrompt: string | null, bible: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Series>("series_create", { name, language, stylePrompt, bible }, options),
+	/**  One series. */
+	seriesGet: (seriesId: SeriesId, options?: InvokeOptions) => __TAURI_INVOKE<Series>("series_get", { seriesId }, options),
+	/**  Changes the name, the language, the style, the bible or the default spending cap of a series. */
+	seriesUpdate: (seriesId: SeriesId, patch: SeriesPatch, options?: InvokeOptions) => __TAURI_INVOKE<Series>("series_update", { seriesId, patch }, options),
+	/**
+	 *  The folder of a series, relative to the workspace (`series/<slug>-<id8>`). Put it in front of
+	 *  an asset path of the series to get the path the media server serves.
+	 */
+	seriesFolder: (seriesId: SeriesId, options?: InvokeOptions) => __TAURI_INVOKE<string>("series_folder", { seriesId }, options),
+	/**  Copies an image into the style images of the series (at most 6). */
+	seriesImportStyleImage: (seriesId: SeriesId, path: string, options?: InvokeOptions) => __TAURI_INVOKE<Series>("series_import_style_image", { seriesId, path }, options),
+	/**  Removes a style image (and its file). */
+	seriesRemoveStyleImage: (seriesId: SeriesId, image: string, options?: InvokeOptions) => __TAURI_INVOKE<Series>("series_remove_style_image", { seriesId, image }, options),
+	/**  Adds a character (without images or voice yet) and returns the series. */
+	characterCreate: (seriesId: SeriesId, name: string, description: string, options?: InvokeOptions) => __TAURI_INVOKE<Series>("character_create", { seriesId, name, description }, options),
+	/**  Changes the name, the description or the voice of a character. */
+	characterUpdate: (seriesId: SeriesId, characterId: CharacterId, patch: CharacterPatch, options?: InvokeOptions) => __TAURI_INVOKE<Series>("character_update", { seriesId, characterId, patch }, options),
+	/**
+	 *  Copies an image into the reference images of a character (1 to 8 images, PNG, JPEG or WebP,
+	 *  256 px or more, 20 MiB at most). A refused file leaves nothing behind.
+	 */
+	characterImportImage: (seriesId: SeriesId, characterId: CharacterId, path: string, options?: InvokeOptions) => __TAURI_INVOKE<Series>("character_import_image", { seriesId, characterId, path }, options),
+	/**  Removes a reference image of a character (and its file). */
+	characterRemoveImage: (seriesId: SeriesId, characterId: CharacterId, image: string, options?: InvokeOptions) => __TAURI_INVOKE<Series>("character_remove_image", { seriesId, characterId, image }, options),
+	/**
+	 *  Deletes a character, its images and its voice samples. Refused with a `Conflict`
+	 *  (`errors.characterInUse`, the episodes in `params.episodes`) while an episode that is not
+	 *  exported uses it.
+	 */
+	characterDelete: (seriesId: SeriesId, characterId: CharacterId, options?: InvokeOptions) => __TAURI_INVOKE<Series>("character_delete", { seriesId, characterId }, options),
+	/**  Adds a set (decor) without images yet and returns the series. */
+	setCreate: (seriesId: SeriesId, name: string, description: string, options?: InvokeOptions) => __TAURI_INVOKE<Series>("set_create", { seriesId, name, description }, options),
+	/**  Changes the name or the description of a set. */
+	setUpdate: (seriesId: SeriesId, setId: SetId, patch: SetPatch, options?: InvokeOptions) => __TAURI_INVOKE<Series>("set_update", { seriesId, setId, patch }, options),
+	/**  Copies an image into the reference images of a set (1 to 6 images, same rules as a character). */
+	setImportImage: (seriesId: SeriesId, setId: SetId, path: string, options?: InvokeOptions) => __TAURI_INVOKE<Series>("set_import_image", { seriesId, setId, path }, options),
+	/**  Removes a reference image of a set (and its file). */
+	setRemoveImage: (seriesId: SeriesId, setId: SetId, image: string, options?: InvokeOptions) => __TAURI_INVOKE<Series>("set_remove_image", { seriesId, setId, image }, options),
+	/**
+	 *  Deletes a set and its images. Refused with a `Conflict` (`errors.setInUse`, the episodes in
+	 *  `params.episodes`) while a shot of an episode that is not exported is set in it.
+	 */
+	setDelete: (seriesId: SeriesId, setId: SetId, options?: InvokeOptions) => __TAURI_INVOKE<Series>("set_delete", { seriesId, setId }, options),
+	/**
+	 *  Copies a file into the branding of the series: the image of the logo, of the intro or of the end
+	 *  card (it replaces the previous one and keeps its settings), or an audio file the intro and the
+	 *  end card draw excerpts from.
+	 */
+	brandingImport: (seriesId: SeriesId, slot: BrandingSlot, path: string, options?: InvokeOptions) => __TAURI_INVOKE<Series>("branding_import", { seriesId, slot, path }, options),
+	/**
+	 *  Changes the settings of the logo, the intro and the end card, and removes what is not wanted any
+	 *  more. Every excerpt is checked against the real duration of its audio file; all the violations
+	 *  of the request are reported together (`params.violations`, with the path of each field).
+	 */
+	brandingUpdate: (seriesId: SeriesId, patch: BrandingPatch, options?: InvokeOptions) => __TAURI_INVOKE<Series>("branding_update", { seriesId, patch }, options),
+	/**  The real duration, in seconds, of an audio file of the branding of the series. */
+	brandingAudioDuration: (seriesId: SeriesId, file: string, options?: InvokeOptions) => __TAURI_INVOKE<Seconds>("branding_audio_duration", { seriesId, file }, options),
+	/**
+	 *  One page of the voice library of a service (free). `cursor` is the `nextCursor` of the previous
+	 *  page.
+	 */
+	voicesList: (providerId: string, search: string | null, cursor: string | null, options?: InvokeOptions) => __TAURI_INVOKE<VoicePage>("voices_list", { providerId, search, cursor }, options),
+	/**  What listening to a voice on `text` would cost (free to ask). Show it before `voice_preview`. */
+	estimateVoicePreview: (providerId: string, text: string, options?: InvokeOptions) => __TAURI_INVOKE<UsdMicros>("estimate_voice_preview", { providerId, text }, options),
+	/**
+	 *  `text` spoken by a voice, saved under `previews/` (paid by the service unless the same preview
+	 *  was already made: then it is free and `cached` is true).
+	 */
+	voicePreview: (providerId: string, voiceId: string, text: string, settings: VoiceSettings, options?: InvokeOptions) => __TAURI_INVOKE<VoicePreview>("voice_preview", { providerId, voiceId, text, settings }, options),
 };
 
 /* Types */
@@ -169,6 +245,31 @@ export type BrandingEnabled = {
 	endCard?: boolean,
 };
 
+/**  What `branding_update` changes. The settings of a slot need its image imported first. */
+export type BrandingPatch = {
+	/**  Settings of the logo. */
+	logo?: LogoPatch | null,
+	/**  Settings of the intro. */
+	intro?: IntroPatch | null,
+	/**  Settings of the end card. */
+	endCard?: EndCardPatch | null,
+	/**  Image slots to empty (their file is deleted). The audio files go with `removeAudioFiles`. */
+	clear?: BrandingSlot[],
+	/**  Audio files to delete (refused while the intro or the end card draws from them). */
+	removeAudioFiles?: string[],
+};
+
+/**  Where an imported branding file goes. */
+export type BrandingSlot = 
+/**  The watermark. */
+"logo" | 
+/**  The image of the intro. */
+"intro" | 
+/**  The image of the end card. */
+"endCard" | 
+/**  An audio file the intro and the end card draw excerpts from. */
+"audio";
+
 /**  `budget://blocked`: a generation was refused by the spending cap of the episode. */
 export type BudgetBlocked = {
 	/**  The episode. */
@@ -233,6 +334,19 @@ export type Character = {
 
 /**  Identifier of a recurring character. */
 export type CharacterId = string;
+
+/**  What `character_update` changes: only the fields that are present. */
+export type CharacterPatch = {
+	/**  The new name (1-40 characters, unique in the series whatever the case). */
+	name?: string | null,
+	/**  The new description (at most 1000 characters). */
+	description?: string | null,
+	/**
+	 *  A voice of the library (or the settings of the current one) assigns it, `null` removes it.
+	 *  Designed and cloned voices have their own flows.
+	 */
+	voice?: VoiceAssignment | null,
+};
 
 /**
  *  Consent recorded before any voice cloning. Samples are copied to
@@ -311,6 +425,17 @@ export type EndCard = {
 	audio?: AudioClip | null,
 	/**  Duration in seconds: the clip length if there is audio, else 2 s. */
 	durationS?: number,
+};
+
+/**  The settings of the end card: only the fields that are present change. */
+export type EndCardPatch = {
+	/**
+	 *  An excerpt of an imported audio file sets the sound, `null` removes it. The card then lasts
+	 *  as long as the excerpt (2 s without one) unless `durationS` is given too.
+	 */
+	audio?: AudioClip | null,
+	/**  How long the card lasts, in seconds. */
+	durationS?: number | null,
 };
 
 /**  An episode (`episode.json`). */
@@ -448,6 +573,19 @@ export type Intro = {
 	position?: IntroPosition,
 };
 
+/**  The settings of the intro: only the fields that are present change. */
+export type IntroPatch = {
+	/**
+	 *  An excerpt of an imported audio file sets the sound, `null` removes it. The intro then lasts
+	 *  as long as the excerpt (3 s without one) unless `durationS` is given too.
+	 */
+	audio?: AudioClip | null,
+	/**  How long the intro lasts, in seconds. */
+	durationS?: number | null,
+	/**  Where the intro goes in the episode. */
+	position?: IntroPosition | null,
+};
+
 /**  Where the intro segment is inserted. */
 export type IntroPosition = 
 /**  After the first shot, so the hook stays first (default). */
@@ -548,6 +686,16 @@ export type Logo = {
 	opacity?: number,
 	/**  Width as a percentage of the frame width, `(0, 100]`. */
 	widthPct?: number,
+};
+
+/**  The settings of the logo: only the fields that are present change. */
+export type LogoPatch = {
+	/**  Corner of the picture (inside the safe zone). */
+	position?: LogoPosition | null,
+	/**  0 to 1. */
+	opacity?: number | null,
+	/**  Width, in percent of the width of the picture (over 0, at most 100). */
+	widthPct?: number | null,
 };
 
 /**  Corner of the frame a logo is pinned to (inside the TikTok safe zone). */
@@ -838,6 +986,9 @@ export type Script = {
 	shots: Shot[],
 };
 
+/**  Seconds, for the commands that answer with a duration. In TypeScript it is a plain `number`. */
+export type Seconds = number;
+
 /**  A series (`series.json`): the recurring universe of the channel. */
 export type Series = {
 	/**  On-disk schema version. */
@@ -874,6 +1025,35 @@ export type Series = {
 /**  Identifier of a series (`series.json`). */
 export type SeriesId = string;
 
+/**  What `series_update` changes: only the fields that are present. */
+export type SeriesPatch = {
+	/**  The new name (1-80 characters). */
+	name?: string | null,
+	/**  The new language of the videos. */
+	language?: string | null,
+	/**  The new visual style, as text (at most 2000 characters). */
+	stylePrompt?: string | null,
+	/**  The new bible (at most 6000 characters). */
+	bible?: string | null,
+	/**
+	 *  The default spending cap of the episodes of the series: a number sets it, `null` goes back
+	 *  to the global setting.
+	 */
+	defaultBudgetCap?: UsdMicros | null,
+};
+
+/**  One line of the series list (`series_list`). In TypeScript it is `SeriesSummary`. */
+export type SeriesSummary = {
+	/**  The series. */
+	id: SeriesId,
+	/**  Its name. */
+	name: string,
+	/**  How many episodes it holds. */
+	episodeCount: number,
+	/**  When it was last saved. */
+	updatedAt: string,
+};
+
 /**  Identifier of a recurring set (decor). */
 export type SetId = string;
 
@@ -887,6 +1067,14 @@ export type SetLocation = {
 	description?: string,
 	/**  1–6 reference images (`sets/<id>/ref-NN.<ext>`). */
 	referenceImages?: string[],
+};
+
+/**  What `set_update` changes: only the fields that are present. */
+export type SetPatch = {
+	/**  The new name (1-60 characters, unique in the series whatever the case). */
+	name?: string | null,
+	/**  The new description (at most 1000 characters). */
+	description?: string | null,
 };
 
 /**  The changes `settings_update` applies: only the fields that are present are changed. */
@@ -1143,6 +1331,20 @@ export type VoiceAssignment = {
 	settings?: VoiceSettings,
 };
 
+/**  A voice of the library of a voice service (`voices_list`). In TypeScript it is `VoiceInfo`. */
+export type VoiceInfo = {
+	/**  What to give to `voice_preview` and to the voice of a character. */
+	voiceId: string,
+	/**  Display name. */
+	name: string | null,
+	/**  Labels of the service (gender, accent, age...). */
+	labels: { [key in string]: string },
+	/**  URL of a short audio sample, when the service gives one (free to play). */
+	previewUrl: string | null,
+	/**  Languages the voice is verified for. */
+	languages: string[],
+};
+
 /**
  *  Origin of a voice. JSON: `{"kind":"Library"}`, `{"kind":"Designed","description":"…"}`,
  *  `{"kind":"Cloned","consent":{…}}`.
@@ -1158,6 +1360,24 @@ description: string } |
 { kind: "Cloned"; 
 /**  Proof of consent and the copied samples. */
 consent: CloneConsent };
+
+/**  One page of voices (`voices_list`). In TypeScript it is `VoicePage`. */
+export type VoicePage = {
+	/**  The voices of this page. */
+	voices: VoiceInfo[],
+	/**  Cursor of the next page, absent on the last one. */
+	nextCursor: string | null,
+};
+
+/**  A voice speaking a sample sentence (`voice_preview`). In TypeScript it is `VoicePreview`. */
+export type VoicePreview = {
+	/**  The audio file, relative to the workspace (`previews/voice-<hash>.mp3`). */
+	audioPath: string,
+	/**  What this call cost: zero when the same preview was already paid for. */
+	cost: UsdMicros,
+	/**  The audio came from the cache (nothing was paid). */
+	cached: boolean,
+};
 
 /**  Voice synthesis settings. */
 export type VoiceSettings = {
