@@ -34,15 +34,15 @@
 
 ## Bugs trouvés et corrigés pendant la nuit
 
-1. **Empreinte des voix** (e849ba8) : deux personnages disant la même réplique partageaient la
+1. **Empreinte des voix** (b62fa69) : deux personnages disant la même réplique partageaient la
    même prise en cache, donc le second recevait la voix du premier. Corrigé, avec un test vérifié
    par mutation.
-2. **Noms de dossiers** (b3d1d89) : l'identifiant court venait de l'horodatage de l'UUID v7, ce
+2. **Noms de dossiers** (b6e203b) : l'identifiant court venait de l'horodatage de l'UUID v7, ce
    qui provoquait des collisions. Il utilise maintenant la partie aléatoire.
-3. **Budget compté deux fois** (f5eaa01) : pendant le traitement de fin d'un job, sa dépense
+3. **Budget compté deux fois** (93cce7b) : pendant le traitement de fin d'un job, sa dépense
    comptait à la fois dans le réservé et dans le registre. Les lip-sync étaient alors refusés à
    tort quand le plafond était égal au coût confirmé.
-4. **Journaux** (940990d) : un message d'erreur s'affichait au premier démarrage. Trouvé en
+4. **Journaux** (a7ce1f2) : un message d'erreur s'affichait au premier démarrage. Trouvé en
    lançant la vraie application.
 
 ## Décisions prises sans toi (à relire)
@@ -95,24 +95,24 @@
   « coût affiché avant tout paiement » : `element_estimate`, `media_estimate`,
   `voice_design_estimate`, `series_music_estimate`. Elles sont documentées dans les contrats.
 - Une étape hors des 69 tâches a été ajoutée : l'export des types du domaine vers TypeScript
-  (89854d4), nécessaire aux écrans.
+  (40257de), nécessaire aux écrans.
 
 ## Détail des tâches
 
 | Tâche(s) | Commit(s) | Remarques |
 |----------|-----------|-----------|
-| T001–T005 Setup | d98370d, 1ecb39a, 76995ed, 42f859b, 70dcf07 | workspace Cargo, 9 crates, Tauri 2.12 + React 19, Biome/Vitest, médias factices |
-| T006–T011 Domaine + catalogue | 884cc1b, b987056, 1939b48, dfd21a3, aa1e962, 6ffbc64 | machine à états, validations traduisibles ; coûts calculés en entiers |
-| T012–T019 Secrets, HTTP, fournisseurs, stockage, SQLite, sonde, kit de test | 2007fc0, 6b0e22d, dff3969, 432c2eb, f140860, 6f3ed0b, 4a84c0d, 58fd450 | redirections limitées à la même origine ; faux serveurs stricts |
-| T020–T025 Moteur, file de travaux, shell, interface | 0a28025, 1b46798, 5772f11, 8047388, b64fb66, d52b473 | reprise sans renvoi ; serveur média local (la lecture `<video>` via `asset://` ne marche pas sous WebKitGTK) |
-| T026–T031 US1 | 86d7179, 70c8b30, 3088621, 8ce8f1c, 53f0d9c, 2a1fef6 | audit des secrets = 0 |
-| T032–T038 US2 | 8262493, 53724d8, e08a1b3, 0666146, 7234f64, 38889a6 + 0dac584, 49c3a64 | endpoints de voix vérifiés dans la doc officielle |
-| T039–T043 US3 | a4f8844, fa58b5b, b7cfdec, 7161a64, 9016c2b | |
-| T044–T049 US4 | a710822, b9df28d, c688f72, 50e0b79, eac07cd, e442239 | |
-| T050–T053 US5 | 22d8185, 234160c, 2b7b950, c8bf130 | |
-| T054–T062 US6 | 0974fe5, 9f01599, bbbc4d0, 892347b, 4fb6c94 + 7c2e001, 3678ba5, ddeec05, f2456da, 361b88b | rendu vérifié : −14,0 LUFS, logo et sous-titres en zone sûre |
-| T063–T066 US7–US9 | 60f729c + 67a04de, 9e2f7ab, e6b7076, d2cd22b | |
-| T067–T069 Finition | 4f85911, 86fff1a + a05ff94, (ce commit) | bout en bout, journaux, README, validation |
+| T001–T005 Setup | 3d774ec, 580c8d8, e35888e, e8fcd23, 911fde7 | workspace Cargo, 9 crates, Tauri 2.12 + React 19, Biome/Vitest, médias factices |
+| T006–T011 Domaine + catalogue | 8ae6588, bda1389, a7b1a68, 84be934, d853aa3, e9bdbc2 | machine à états, validations traduisibles ; coûts calculés en entiers |
+| T012–T019 Secrets, HTTP, fournisseurs, stockage, SQLite, sonde, kit de test | a062a20, 2171de0, 1c82deb, ac95850, 6c0e981, 940a09b, 8001fe8, 8bc7a6e | redirections limitées à la même origine ; faux serveurs stricts |
+| T020–T025 Moteur, file de travaux, shell, interface | 8643b4b, 9c4848b, 5d9bd96, d2b4c6e, ad779f5, ace877d | reprise sans renvoi ; serveur média local (la lecture `<video>` via `asset://` ne marche pas sous WebKitGTK) |
+| T026–T031 US1 | 8c5beea, bcb96c3, 560d3eb, a3abb79, c55a97a, dc0a03f | audit des secrets = 0 |
+| T032–T038 US2 | 725c736, 72fadcb, 07ba67a, b3098e1, 7d89be1, bebf6d0 + 7750035, 2f0106d | endpoints de voix vérifiés dans la doc officielle |
+| T039–T043 US3 | aad5e53, 9d171ca, b5c95c4, aa9a288, bcb51a1 | |
+| T044–T049 US4 | 431c9b2, 58fccc1, cbd1946, 46c5e86, 1544b28, f472a5e | |
+| T050–T053 US5 | a42af51, c9770d2, 30b87df, 0230d44 | |
+| T054–T062 US6 | 13fcdf9, aa9ba28, ea92105, 26cd4e2, a95601a + 290f950, 449e9ee, e8b0f8b, 3b57bfd, 565d0cb | rendu vérifié : −14,0 LUFS, logo et sous-titres en zone sûre |
+| T063–T066 US7–US9 | 611cc01 + 2539e92, 2998bb5, 2de0a84, 0b9522d | |
+| T067–T069 Finition | b219f72, 245b152 + f8a92a5, (ce commit) | bout en bout, journaux, README, validation |
 
 ## Validation finale (T069, quickstart.md §1–§4)
 
