@@ -1,5 +1,7 @@
 # Toon Creator
 
+**Site de présentation, démo et captures : https://starland9.github.io/toon-creator/**
+
 Studio de bureau qui fabrique des **dessins animés verticaux (1080×1920, H.264 + AAC) pour TikTok**.
 Vous décrivez une série (personnages dessinés par vous, voix, décor, habillage) puis, pour chaque
 épisode, une idée courte : Toon Creator orchestre des services d'IA payants avec **vos propres clés

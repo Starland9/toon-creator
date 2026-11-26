@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Toon Creator · studio de dessins animés IA pour TikTok</title>
+  <meta name="description" content="Une idée de quelques phrases devient un épisode de dessin animé vertical : script, voix, images, vidéo, lip-sync, montage et export, avec vos propres clés d'IA.">
+  <meta property="og:title" content="Toon Creator">
+  <meta property="og:description" content="Le studio de dessins animés IA pour TikTok : script, voix, images, vidéo, montage. Vos clés, vos coûts sous contrôle.">
+  <meta property="og:image" content="media/demo-poster.jpg">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>">
+  <style>
+    @font-face {
+      font-family: "Luckiest Guy";
+      src: url("fonts/LuckiestGuy-Regular.ttf") format("truetype");
+      font-display: swap;
+    }
+    :root {
+      --bg: #0d0f14;
+      --bg-2: #141823;
+      --card: #171b26;
+      --line: #262c3b;
+      --text: #eef1f6;
+      --muted: #9aa3b5;
+      --accent: #f5c518;
+      --accent-ink: #1a1400;
+      --violet: #8b7cf6;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    }
+    a { color: var(--accent); }
+    img, video { max-width: 100%; display: block; }
+    .wrap { width: min(1160px, 100% - 32px); margin-inline: auto; }
+    .display { font-family: "Luckiest Guy", system-ui, sans-serif; letter-spacing: .02em; font-weight: 400; }
+
+    /* Header */
+    header.top { position: sticky; top: 0; z-index: 10; background: rgb(13 15 20 / .86); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+    header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 60px; }
+    .brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-size: 22px; }
+    .brand .display { color: var(--accent); padding-top: 4px; }
+    nav.links { display: flex; gap: 22px; font-size: 15px; }
+    nav.links a { color: var(--muted); text-decoration: none; }
+    nav.links a:hover { color: var(--text); }
+    @media (max-width: 720px) { nav.links { display: none; } }
+
+    /* Buttons */
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 999px; font-weight: 650; text-decoration: none; border: 1px solid var(--line); color: var(--text); background: var(--card); }
+    .btn:hover { border-color: #3a4257; }
+    .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .btn.primary:hover { filter: brightness(1.06); }
+
+    /* Hero */
+    .hero { padding: 72px 0 40px; text-align: center; background:
+      radial-gradient(900px 380px at 50% -40px, rgb(245 197 24 / .16), transparent 70%); }
+    .hero h1 { margin: 0; font-size: clamp(52px, 10vw, 104px); line-height: 1; color: var(--accent); text-shadow: 0 4px 0 #3a2c00; }
+    .hero p.lead { margin: 18px auto 28px; max-width: 760px; font-size: clamp(18px, 2.4vw, 22px); color: #d8dde7; }
+    .hero .ctas { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+    .hero .small { margin-top: 14px; color: var(--muted); font-size: 14px; }
+    .demo { margin: 44px auto 0; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 80px rgb(0 0 0 / .55); background: #000; }
+    .demo video { width: 100%; aspect-ratio: 16 / 10; }
+
+    /* Sections */
+    section { padding: 72px 0; }
+    section.alt { background: var(--bg-2); border-block: 1px solid var(--line); }
+    h2 { font-size: clamp(30px, 4.4vw, 44px); margin: 0 0 10px; line-height: 1.1; }
+    h2 .display { color: var(--accent); }
+    .intro { color: var(--muted); max-width: 760px; margin: 0 0 36px; }
+
+    /* Pipeline */
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; counter-reset: step; }
+    .step { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; position: relative; }
+    .step::before { counter-increment: step; content: counter(step); position: absolute; top: 14px; right: 16px; font-family: "Luckiest Guy", sans-serif; font-size: 26px; color: rgb(245 197 24 / .35); }
+    .step h3 { margin: 0 0 6px; font-size: 18px; padding-right: 30px; }
+    .step p { margin: 0; color: var(--muted); font-size: 15px; }
+    .pause { display: inline-block; margin-top: 8px; font-size: 12px; font-weight: 700; color: var(--accent); border: 1px solid rgb(245 197 24 / .4); border-radius: 999px; padding: 2px 9px; }
+
+    /* Gallery */
+    .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 22px; }
+    figure { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+    figure img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; }
+    figcaption { padding: 14px 16px 16px; color: var(--muted); font-size: 15px; }
+    figcaption strong { color: var(--text); display: block; margin-bottom: 2px; }
+
+    /* Showcase */
+    .showcase { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 26px; align-items: start; }
+    .phone { background: #000; border: 1px solid var(--line); border-radius: 26px; overflow: hidden; max-width: 340px; margin-inline: auto; box-shadow: 0 20px 60px rgb(0 0 0 / .5); }
+    .phone video { width: 100%; aspect-ratio: 9 / 16; }
+    .showcase .text p { color: var(--muted); }
+    .showcase h3 { margin: 14px 0 4px; font-size: 18px; text-align: center; }
+    .showcase .note { text-align: center; color: var(--muted); font-size: 14px; margin: 0; }
+
+    /* Features */
+    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .feature { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+    .feature h3 { margin: 0 0 6px; font-size: 18px; }
+    .feature p { margin: 0; color: var(--muted); font-size: 15px; }
+    .feature .ico { font-size: 26px; margin-bottom: 8px; }
+
+    /* Costs */
+    .costs { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    .cost { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+    .cost .num { font-family: "Luckiest Guy", sans-serif; font-size: 40px; color: var(--accent); line-height: 1.1; }
+    .cost p { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
+
+    /* Download */
+    .platforms { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 22px; }
+    .platform { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+    .platform h3 { margin: 0 0 4px; }
+    .platform p { margin: 0; color: var(--muted); font-size: 15px; }
+    .notice { color: var(--muted); font-size: 15px; max-width: 820px; }
+
+    footer { padding: 40px 0 56px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+    footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="#"><span aria-hidden="true">🎬</span><span class="display">Toon Creator</span></a>
+      <nav class="links" aria-label="Sections">
+        <a href="#comment">Comment ça marche</a>
+        <a href="#captures">Captures</a>
+        <a href="#exemple">Exemple</a>
+        <a href="#couts">Coûts</a>
+        <a href="#telecharger">Télécharger</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <h1 class="display">Toon Creator</h1>
+        <p class="lead">Le studio de dessins animés IA pour TikTok. Une idée de quelques phrases devient un
+          épisode vertical : script, voix, images, vidéo, lip-sync, montage et export. Avec <strong>vos propres
+          clés</strong>, et chaque centime sous contrôle.</p>
+        <div class="ctas">
+          <a class="btn primary" href="https://github.com/Starland9/toon-creator/releases/latest">⬇ Télécharger</a>
+          <a class="btn" href="https://github.com/Starland9/toon-creator">Voir le code sur GitHub</a>
+        </div>
+        <p class="small">Linux · Windows · macOS — application de bureau, vos fichiers restent sur votre PC.</p>
+        <div class="demo">
+          <video src="media/demo.mp4" poster="media/demo-poster.jpg" autoplay muted loop playsinline controls preload="metadata"
+            aria-label="Démo de Toon Creator : série, personnages, habillage, vidéo, script, storyboard, réglages, dépenses"></video>
+        </div>
+      </div>
+    </section>
+
+    <section id="comment">
+      <div class="wrap">
+        <h2>Comment <span class="display">ça marche</span></h2>
+        <p class="intro">L'application enchaîne les services d'IA à votre place, s'arrête aux moments où votre
+          avis compte, et affiche le coût avant chaque étape payante.</p>
+        <div class="steps">
+          <div class="step"><h3>Idée</h3><p>Quelques phrases, un ton, une durée. La bible de la série et les épisodes précédents servent de mémoire.</p></div>
+          <div class="step"><h3>Script</h3><p>Plans, cadrages, répliques attribuées à vos personnages, écrits par un modèle de texte.</p><span class="pause">pause : vous validez</span></div>
+          <div class="step"><h3>Voix &amp; images clés</h3><p>Une voix par personnage (bibliothèque, créée, clonée ou locale gratuite), une image clé par plan d'après vos dessins.</p><span class="pause">pause : vous validez</span></div>
+          <div class="step"><h3>Vidéo &amp; lip-sync</h3><p>Chaque image clé est animée, puis les lèvres sont synchronisées avec la voix.</p></div>
+          <div class="step"><h3>Montage</h3><p>Sous-titres karaoké en zone sûre TikTok, musique qui baisse sous les répliques, logo, générique.</p></div>
+          <div class="step"><h3>Export</h3><p>MP4 1080×1920 au bon volume (−14 LUFS), image de couverture et texte de publication.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="captures" class="alt">
+      <div class="wrap">
+        <h2>L'application, <span class="display">écran par écran</span></h2>
+        <p class="intro">Captures d'un vrai épisode de la série <em>Mr Lonely Comedy</em>, généré avec l'application.</p>
+        <div class="gallery">
+          <figure><img src="media/video.webp" alt="Étape vidéo : grille des plans animés avec le coût engagé" loading="lazy"><figcaption><strong>Vidéo</strong>Chaque plan animé par l'IA, avec la progression et le coût engagé en direct.</figcaption></figure>
+          <figure><img src="media/storyboard.webp" alt="Storyboard : voix et images clés de chaque plan" loading="lazy"><figcaption><strong>Storyboard</strong>Écoutez les voix et revoyez les images clés avant l'étape la plus chère.</figcaption></figure>
+          <figure><img src="media/script.webp" alt="Script validé : plans, cadrages et répliques" loading="lazy"><figcaption><strong>Script</strong>Plans, cadrages et répliques, modifiables par glisser-déposer.</figcaption></figure>
+          <figure><img src="media/personnages.webp" alt="Personnage Mr Lonely avec sa voix" loading="lazy"><figcaption><strong>Personnages</strong>Vos dessins de référence et une voix par personnage.</figcaption></figure>
+          <figure><img src="media/habillage.webp" alt="Habillage : générique d'ouverture vidéo" loading="lazy"><figcaption><strong>Habillage</strong>Logo, générique d'ouverture (image ou vidéo) et carton de fin.</figcaption></figure>
+          <figure><img src="media/modeles.webp" alt="Modèles par étape avec leurs prix" loading="lazy"><figcaption><strong>Un modèle par étape</strong>Choisissez qualité ou prix à chaque étape ; les licences non commerciales sont signalées.</figcaption></figure>
+          <figure><img src="media/reglages.webp" alt="Réglages des services et clés" loading="lazy"><figcaption><strong>Vos clés, ou du local</strong>Clés rangées dans le trousseau du système ; un service de voix local gratuit en option.</figcaption></figure>
+          <figure><img src="media/depenses.webp" alt="Écran des dépenses par épisode" loading="lazy"><figcaption><strong>Dépenses</strong>Le coût réel de chaque épisode, par étape et par service, face au plafond.</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="exemple">
+      <div class="wrap">
+        <h2>Né pour <span class="display">Mr Lonely Comedy</span></h2>
+        <p class="intro">Toon Creator est né pour produire la chaîne <em>Mr Lonely Comedy</em>. Ses génériques ont été
+          réalisés avec les mêmes services d'IA que l'application (images Seedream, animation Kling) et la chanson
+          de la chaîne.</p>
+        <div class="showcase">
+          <div>
+            <div class="phone"><video src="media/generique-tv.mp4" poster="media/generique-tv-poster.jpg" controls playsinline preload="none" aria-label="Générique TV de 15 secondes"></video></div>
+            <h3>Générique TV · 15 s</h3>
+            <p class="note">5 plans calés sur le refrain · environ 2,20 $</p>
+          </div>
+          <div>
+            <div class="phone"><video src="media/clip-complet.mp4" poster="media/clip-complet-poster.jpg" controls playsinline preload="none" aria-label="Clip complet de 44 secondes"></video></div>
+            <h3>Clip complet · 44 s</h3>
+            <p class="note">12 plans sur toute la chanson · environ 3,40 $ de plus</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="alt">
+      <div class="wrap">
+        <h2>Pensé pour <span class="display">ne jamais déraper</span></h2>
+        <p class="intro">Des services payants, oui ; des surprises, non.</p>
+        <div class="features">
+          <div class="feature"><div class="ico">🔑</div><h3>Vos clés, chez vous</h3><p>OpenRouter, fal.ai, ElevenLabs : vous payez vos fournisseurs directement. Les clés vivent dans le trousseau du système, jamais dans un fichier ni un journal.</p></div>
+          <div class="feature"><div class="ico">💰</div><h3>Coût affiché avant de payer</h3><p>Estimation avant chaque étape payante, plafond par épisode appliqué par le moteur, registre des dépenses réelles.</p></div>
+          <div class="feature"><div class="ico">♻️</div><h3>Jamais payer deux fois</h3><p>Chaque génération est mise en cache. Fermez l'app ou coupez le courant : ce qui est payé est retrouvé, jamais racheté.</p></div>
+          <div class="feature"><div class="ico">🎙️</div><h3>Voix locales gratuites</h3><p>Un service de voix sur votre propre carte graphique (Voxtral, Ming) : 0 $ par réplique.</p></div>
+          <div class="feature"><div class="ico">🧩</div><h3>Modèles interchangeables</h3><p>Le catalogue des modèles et des tarifs est une donnée : on ajoute ou remplace un modèle sans toucher au logiciel.</p></div>
+          <div class="feature"><div class="ico">🇫🇷</div><h3>Français et anglais</h3><p>Interface FR/EN, vidéos dans la langue de la série, sous-titres karaoké lisibles sur TikTok.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="couts">
+      <div class="wrap">
+        <h2>Combien coûte <span class="display">un épisode ?</span></h2>
+        <p class="intro">Ordres de grandeur pour un épisode de 60 à 75 secondes, selon les modèles choisis. La vidéo
+          représente environ 80 % du prix.</p>
+        <div class="costs">
+          <div class="cost"><div class="num">5–7 $</div><p>Petit budget : Seedream + Wan 3.0 en 480p, voix locales.</p></div>
+          <div class="cost"><div class="num">9–12 $</div><p>Économique : Seedream + Kling 4.0 Flash.</p></div>
+          <div class="cost"><div class="num">14–20 $</div><p>Qualité : Nano Banana Pro ou Seedream + Kling 4.0.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="telecharger" class="alt">
+      <div class="wrap">
+        <h2><span class="display">Télécharger</span></h2>
+        <p class="intro">Chaque version publiée est compilée automatiquement pour les trois systèmes.</p>
+        <div class="platforms">
+          <div class="platform"><h3>Linux</h3><p><code>.deb</code> (installe aussi ffmpeg), <code>.rpm</code> ou <code>.AppImage</code>.</p></div>
+          <div class="platform"><h3>Windows</h3><p><code>.msi</code> ou <code>-setup.exe</code>.</p></div>
+          <div class="platform"><h3>macOS</h3><p><code>.dmg</code> pour puces Apple ou Mac Intel.</p></div>
+        </div>
+        <p><a class="btn primary" href="https://github.com/Starland9/toon-creator/releases/latest">⬇ Dernière version</a></p>
+        <p class="notice">Prérequis : <strong>ffmpeg ≥ 6</strong> (installé avec le <code>.deb</code>, à installer
+          ailleurs) et vos clés API. Les installateurs ne sont pas encore signés : sur Windows, « Informations
+          complémentaires → Exécuter quand même » ; sur macOS, ouvrez l'application une première fois par clic
+          droit → Ouvrir.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Toon Creator · cœur en Rust, interface Tauri 2 + React, montage ffmpeg.</span>
+      <a href="https://github.com/Starland9/toon-creator">github.com/Starland9/toon-creator</a>
+    </div>
+  </footer>
+
+  <script>
+    // Respect « réduire les animations » : la démo ne démarre pas seule.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.querySelectorAll("video[autoplay]").forEach((v) => { v.removeAttribute("autoplay"); v.pause(); });
+    }
+  </script>
+</body>
+</html>
