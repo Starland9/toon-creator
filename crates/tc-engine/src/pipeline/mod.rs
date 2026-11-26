@@ -4,13 +4,20 @@
 //! episode_create ──▶ script_generate ──(job: Text)──▶ ScriptDraft ──script_validate──▶ ScriptValidated
 //!   (music by rotation)   │                              ▲ script_update                   │ hook
 //!                         └── no key / over budget:      └──────── script_unlock ◀─────────┘ ScriptValidated
-//!                             the episode exists anyway
+//!                             the episode exists anyway                                      │
+//!                                  storyboard_generate: voices ──▶ key images ◀─────────────┘
+//!                                  (element_regenerate, take_select, take_import)
+//!                                                │ storyboard_validate (cost confirmed)
+//!                                                ▼ hook StoryboardValidated
+//!                                      StoryboardValidated ──▶ videos, lip-sync (US5)
 //! ```
 //!
 //! * [`script`]: the operations of the script step on [`Engine`] (`episode_create`,
 //!   `script_generate`, `script_update`, `script_validate`, `script_unlock`, `script_warnings`)
 //!   and the completion handler of the script job ([`register_pipeline_handlers`]).
 //! * [`estimate`]: [`EpisodeEstimate`], what the rest of the episode will cost (FR-013).
+//! * [`storyboard`]: the voices and key images of every shot, regenerating one element, choosing
+//!   or importing a take, and validating the storyboard (US4, FR-015, FR-016, FR-019, FR-019a).
 //! * [`StageHook`]: the points where a later step plugs in, so that this one never has to know
 //!   about it.
 //!
@@ -18,10 +25,14 @@
 //!
 //! Creating an episode launches the script by itself. Validating the script is the first pause;
 //! what follows it (the voices, then the key images) is the storyboard step, which registers
-//! itself with [`Engine::set_stage_hook`] for [`StageHook::ScriptValidated`]. The hook runs
-//! **after** the validation is saved: if it fails, the script stays validated and the failure is
-//! reported next to the episode ([`script::ScriptValidation::next_step`]), so that the user can
-//! start the step by hand.
+//! itself with [`Engine::set_stage_hook`] for [`StageHook::ScriptValidated`]
+//! ([`register_pipeline_handlers`] does it). The hook runs **after** the validation is saved: if
+//! it fails, the script stays validated and the failure is reported next to the episode
+//! ([`script::ScriptValidation::next_step`]), so that the user can start the step by hand.
+//!
+//! Validating the storyboard is the second pause: it needs the video cost to be confirmed, saves
+//! the stage, then runs [`StageHook::StoryboardValidated`], where the video step plugs in. It
+//! reports its outcome the same way ([`storyboard::StoryboardValidation::next_step`]).
 
 use std::collections::HashMap;
 use std::sync::{Arc, PoisonError, RwLock};
@@ -35,9 +46,11 @@ use crate::error::{AppError, AppErrorKind};
 
 pub mod estimate;
 pub mod script;
+pub mod storyboard;
 
 pub use estimate::EpisodeEstimate;
 pub use script::{EpisodeCreated, EpisodeDraft, ScriptValidation, register_pipeline_handlers};
+pub use storyboard::{RegenerateOutcome, StoryboardValidation, register_storyboard_handlers};
 
 /// A moment of the pipeline where another step may plug in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -45,6 +58,8 @@ pub enum StageHook {
     /// The script has just been validated and saved (stage `ScriptValidated`): the next step
     /// (voices, then key images) may start.
     ScriptValidated,
+    /// The storyboard has just been validated and saved (stage `StoryboardValidated`).
+    StoryboardValidated,
 }
 
 /// What runs at a [`StageHook`]. Registered with [`Engine::set_stage_hook`].
@@ -79,6 +94,13 @@ impl StageHooks {
             .insert(hook, handler);
     }
 
+    fn clear(&self, hook: StageHook) {
+        self.handlers
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&hook);
+    }
+
     fn get(&self, hook: StageHook) -> Option<Arc<dyn StageHookHandler>> {
         self.handlers
             .read()
@@ -95,6 +117,12 @@ impl Engine {
         self.stage_hooks.set(hook, handler);
     }
 
+    /// Removes what runs at `hook`: the step then stops at the pause and the user starts the next
+    /// one by hand (the operations stay available on the engine).
+    pub fn clear_stage_hook(&self, hook: StageHook) {
+        self.stage_hooks.clear(hook);
+    }
+
     /// The extension point of the script validation: runs the handler of
     /// [`StageHook::ScriptValidated`], if there is one.
     pub(crate) async fn on_script_validated(
@@ -103,6 +131,21 @@ impl Engine {
         episode_id: EpisodeId,
     ) -> Result<(), AppError> {
         match self.stage_hooks.get(StageHook::ScriptValidated) {
+            Some(handler) => handler.run(self, series_id, episode_id).await,
+            None => Ok(()),
+        }
+    }
+}
+
+impl Engine {
+    /// The extension point of the storyboard validation: runs the handler of
+    /// [`StageHook::StoryboardValidated`], if there is one (the video step).
+    pub(crate) async fn on_storyboard_validated(
+        &self,
+        series_id: SeriesId,
+        episode_id: EpisodeId,
+    ) -> Result<(), AppError> {
+        match self.stage_hooks.get(StageHook::StoryboardValidated) {
             Some(handler) => handler.run(self, series_id, episode_id).await,
             None => Ok(()),
         }

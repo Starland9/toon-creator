@@ -1342,6 +1342,8 @@ async fn validating_freezes_the_script_and_launches_the_next_step() {
 #[tokio::test]
 async fn validating_without_a_hook_is_enough() {
     let env = Env::new().await;
+    // `register_pipeline_handlers` also registers the storyboard launch (T047): remove it.
+    env.engine.clear_stage_hook(StageHook::ScriptValidated);
     let episode = env.store_draft(3);
     let validation = env
         .engine

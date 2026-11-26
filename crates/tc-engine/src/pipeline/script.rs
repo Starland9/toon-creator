@@ -50,6 +50,7 @@ use tc_domain::{
 use tc_providers::{GenRequest, TextRequest};
 use tc_store::{EpisodeHandle, EpisodeRepo, SeriesHandle, SeriesRepo};
 
+use super::storyboard::{max_shot_duration_s, needed_duration_s};
 use super::{model_spec, stage_locked};
 use crate::engine::Engine;
 use crate::error::{AppError, AppErrorKind};
@@ -67,9 +68,9 @@ const PROVISIONAL_TITLE_CHARS: usize = 60;
 const CHARS_PER_TOKEN: f64 = 3.5;
 /// Longest spoken line, in seconds (what the writing prompt promises the model: the default
 /// lip-sync model takes 10 s at most). A model with a tighter limit lowers it.
-const MAX_LINE_S: f32 = 10.0;
+pub(super) const MAX_LINE_S: f32 = 10.0;
 /// Slack for the float arithmetic of the durations (141 characters make exactly 10 s).
-const DURATION_EPSILON_S: f32 = 1e-3;
+pub(super) const DURATION_EPSILON_S: f32 = 1e-3;
 /// Series music is copied into the episode under this prefix: it tells it apart from the music
 /// the user imports or generates for the episode, and tells which track of the series it is.
 const SERIES_MUSIC_PREFIX: &str = "series-";
@@ -127,6 +128,7 @@ pub struct ScriptValidation {
 /// [`Engine::open`]).
 pub fn register_pipeline_handlers(engine: &Engine) {
     engine.register_job_handler(TargetKind::EpisodeScript, Arc::new(ScriptHandler));
+    super::storyboard::register_storyboard_handlers(engine);
 }
 
 /// Turns the answer of the script job into the script of the episode.
@@ -181,7 +183,7 @@ impl JobCompletionHandler for ScriptHandler {
 }
 
 /// The error for something that is wrong with a prompt or with the model's answer.
-fn prompt_error(error: PromptError) -> AppError {
+pub(super) fn prompt_error(error: PromptError) -> AppError {
     let key = match &error {
         PromptError::WrongCapability { .. } => "errors.capabilityMismatch",
         PromptError::EmptyCast => "errors.script.emptyCast",
@@ -435,9 +437,10 @@ impl Engine {
     }
 
     /// What the user should look at in the script: the lines too long for one shot (FR-012).
-    /// Recomputed from the script on disk, so it is always current. The limit is 10 s, or less
+    /// Recomputed from the episode on disk, so it is always current. The limit is 10 s, or less
     /// when the video model of the episode (or the lip-sync model, for a line spoken on screen)
-    /// accepts less.
+    /// accepts less. A shot whose voice exists is measured by that voice (lead-in, voice and
+    /// tail), not by the estimate made when the script was written.
     ///
     /// # Errors
     ///
@@ -448,13 +451,8 @@ impl Engine {
         episode_id: EpisodeId,
     ) -> Result<Vec<ScriptWarning>, AppError> {
         let episode = self.load_episode(series_id, episode_id)?;
-        let max_of = |capability| {
-            model_spec(self, &episode, capability)
-                .and_then(|spec| spec.limits.max_duration_s)
-                .map_or(f32::INFINITY, |seconds| seconds as f32)
-        };
-        let off_screen = MAX_LINE_S.min(max_of(Capability::Video));
-        let on_screen = off_screen.min(max_of(Capability::LipSync));
+        let off_screen = max_shot_duration_s(self, &episode, false);
+        let on_screen = max_shot_duration_s(self, &episode, true);
         Ok(episode
             .shots()
             .iter()
@@ -466,12 +464,12 @@ impl Engine {
                 } else {
                     off_screen
                 };
-                shot.planned_duration_s > limit + DURATION_EPSILON_S
+                needed_duration_s(shot) > limit + DURATION_EPSILON_S
             })
             .map(|(index, shot)| ScriptWarning::LineTooLong {
                 shot_id: shot.id,
                 shot_index: index,
-                estimated_duration_s: shot.planned_duration_s,
+                estimated_duration_s: needed_duration_s(shot),
             })
             .collect())
     }

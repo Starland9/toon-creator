@@ -38,7 +38,7 @@ use crate::error::AppError;
 use crate::jobs::{JobTarget, StoredJob};
 
 /// The jobs that hold money (the states counted in `reserved`).
-const PENDING: [JobState; 6] = [
+pub(super) const PENDING: [JobState; 6] = [
     JobState::Queued,
     JobState::Submitting,
     JobState::Submitted,
@@ -72,7 +72,7 @@ pub struct EpisodeEstimate {
 
 /// What is already in the queue for an episode.
 #[derive(Debug, Default)]
-struct Pending {
+pub(super) struct Pending {
     /// Elements of shots with a job in progress.
     elements: HashSet<(ShotId, TakeKind)>,
     script: bool,
@@ -80,7 +80,7 @@ struct Pending {
 }
 
 impl Pending {
-    fn of(jobs: &[JobRecord]) -> Self {
+    pub(super) fn of(jobs: &[JobRecord]) -> Self {
         let mut pending = Self::default();
         for job in jobs {
             let Ok(stored) = serde_json::from_str::<StoredJob>(&job.request_json) else {
@@ -101,9 +101,14 @@ impl Pending {
     }
 
     /// `kind` of `shot` still has to be generated: no current take, no job for it.
-    fn needs(&self, shot: &Shot, kind: TakeKind) -> bool {
+    pub(super) fn needs(&self, shot: &Shot, kind: TakeKind) -> bool {
         let current = shot.active_take(kind).is_some() && !shot.stale.get(kind);
-        !current && !self.elements.contains(&(shot.id, kind))
+        !current && !self.in_progress(shot.id, kind)
+    }
+
+    /// A job for `kind` of the shot is in the queue.
+    pub(super) fn in_progress(&self, shot_id: ShotId, kind: TakeKind) -> bool {
+        self.elements.contains(&(shot_id, kind))
     }
 }
 
