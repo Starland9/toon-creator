@@ -321,7 +321,8 @@
     "files": {
       "images": "Images",
       "audio": "Fichiers audio",
-      "videos": "Vidéos"
+      "videos": "Vidéos",
+      "media": "Images et vidéos"
     },
     "images": {
       "count": "{{count}} / {{max}} images",
@@ -546,6 +547,12 @@
       "removeImage": "Retirer l'image",
       "dropHint": "PNG, JPG ou WebP. Vous pouvez aussi glisser l'image ici.",
       "imageFirst": "Importez d'abord l'image : ses réglages apparaissent ensuite.",
+      "importMedia": "Importer une image ou une vidéo",
+      "replaceMedia": "Remplacer l'image ou la vidéo",
+      "removeMedia": "Retirer l'image ou la vidéo",
+      "dropHintMedia": "Image PNG, JPG ou WebP, ou vidéo MP4, MOV ou WebM. Vous pouvez aussi glisser le fichier ici.",
+      "mediaFirst": "Importez d'abord l'image ou la vidéo : ses réglages apparaissent ensuite.",
+      "segmentDuration": "Durée dans l'épisode : {{duration}} s",
       "logo": {
         "title": "Logo",
         "description": "Un filigrane affiché pendant tout l'épisode, dans la zone sûre de TikTok.",
@@ -564,8 +571,9 @@
       },
       "intro": {
         "title": "Générique d'ouverture",
-        "description": "Une image et un extrait d'un fichier audio (4 secondes par défaut). Placé après le premier plan, l'accroche reste en tête de l'épisode.",
+        "description": "Une image ou une courte vidéo (son d'origine retiré) et un extrait d'un fichier audio (4 secondes par défaut). Sans extrait, une vidéo dure sa propre durée et une image 3 secondes. Placé après le premier plan, l'accroche reste en tête de l'épisode.",
         "imageAlt": "Image du générique",
+        "videoAlt": "Vidéo du générique",
         "position": "Position dans l'épisode",
         "positions": {
           "AfterFirstShot": "Après l'accroche (recommandé)",
@@ -575,8 +583,9 @@
       },
       "endCard": {
         "title": "Carton de fin",
-        "description": "Une image et, si vous le souhaitez, un extrait audio. Sans son, il dure 2 secondes ; avec, la durée de l'extrait.",
+        "description": "Une image ou une courte vidéo (son d'origine retiré) et, si vous le souhaitez, un extrait audio. Sans extrait, une vidéo dure sa propre durée et une image 2 secondes ; avec un extrait, la durée de l'extrait.",
         "imageAlt": "Image du carton de fin",
+        "videoAlt": "Vidéo du carton de fin",
         "save": "Enregistrer le carton de fin"
       },
       "audio": {
@@ -1183,11 +1192,11 @@
       "imageMissing": "Importez d'abord l'image du logo."
     },
     "intro": {
-      "imageMissing": "Importez d'abord l'image du générique.",
+      "imageMissing": "Importez d'abord l'image ou la vidéo du générique.",
       "mediaUnreadable": "Cette vidéo est illisible ou n'a pas d'image : choisissez un fichier MP4, MOV ou WebM valide."
     },
     "endCard": {
-      "imageMissing": "Importez d'abord l'image du carton de fin.",
+      "imageMissing": "Importez d'abord l'image ou la vidéo du carton de fin.",
       "mediaUnreadable": "Cette vidéo est illisible ou n'a pas d'image : choisissez un fichier MP4, MOV ou WebM valide."
     },
     "audioFiles": {

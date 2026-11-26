@@ -13,6 +13,7 @@ import type {
   VoicePage,
 } from "@/bindings";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { isVideoPath } from "@/features/series/files";
 import { createTestQueryClient, makeError, plainSpaces } from "./helpers";
 
 type DragHandler = (event: { payload: unknown }) => void;
@@ -47,7 +48,7 @@ const mocks = vi.hoisted(() => ({
     voicePreview: vi.fn(),
   },
   pickFiles: vi.fn(),
-  drag: { handler: undefined as DragHandler | undefined },
+  drag: { handler: undefined as DragHandler | undefined, handlers: [] as DragHandler[] },
 }));
 vi.mock("@/bindings", () => ({ commands: mocks.commands }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: mocks.pickFiles }));
@@ -55,8 +56,10 @@ vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({
     onDragDropEvent: async (handler: DragHandler) => {
       mocks.drag.handler = handler;
+      mocks.drag.handlers.push(handler);
       return () => {
         mocks.drag.handler = undefined;
+        mocks.drag.handlers = mocks.drag.handlers.filter((other) => other !== handler);
       };
     },
   }),
@@ -224,6 +227,7 @@ beforeEach(() => {
   for (const command of Object.values(commands)) command.mockReset();
   mocks.pickFiles.mockReset();
   mocks.drag.handler = undefined;
+  mocks.drag.handlers = [];
   commands.mediaBaseUrl.mockResolvedValue(BASE);
   commands.seriesFolder.mockResolvedValue(FOLDER);
   commands.seriesList.mockResolvedValue([]);
@@ -1150,12 +1154,152 @@ describe("SeriesPage: branding", () => {
     );
   });
 
+  it("imports a video as the intro: the dialog offers images and videos, and a video previews muted on a loop", async () => {
+    const withVideo: Branding = {
+      ...BRANDING,
+      intro: {
+        media: "branding/intro.mp4",
+        audio: null,
+        durationS: 2.5,
+        position: "AfterFirstShot",
+      },
+    };
+    commands.brandingImport.mockResolvedValue(makeSeries({ branding: withVideo }));
+    mocks.pickFiles.mockResolvedValue(["/home/me/Intro.MP4"]);
+    const user = await openBranding(null);
+
+    const intro = await section("Générique d'ouverture");
+    await user.click(intro.getByRole("button", { name: "Importer une image ou une vidéo" }));
+
+    await waitFor(() =>
+      expect(commands.brandingImport).toHaveBeenCalledWith("s1", "intro", "/home/me/Intro.MP4"),
+    );
+    expect(mocks.pickFiles).toHaveBeenCalledWith(
+      expect.objectContaining({
+        multiple: false,
+        filters: [
+          expect.objectContaining({
+            extensions: ["png", "jpg", "jpeg", "webp", "mp4", "mov", "webm"],
+          }),
+        ],
+      }),
+    );
+    const preview = await intro.findByLabelText("Vidéo du générique");
+    expect(preview.tagName).toBe("VIDEO");
+    expect(preview).toHaveAttribute("src", `${BASE}${FOLDER}/branding/intro.mp4`);
+    expect((preview as HTMLVideoElement).muted).toBe(true);
+    expect(preview).toHaveAttribute("loop");
+    expect(preview).toHaveAttribute("playsinline");
+    expect(intro.queryByRole("img", { name: "Image du générique" })).toBeNull();
+    // Without an audio excerpt, the intro lasts as long as its video.
+    expect(intro.getByText("Durée dans l'épisode : 2,5 s")).toBeInTheDocument();
+    expect(
+      intro.getByRole("button", { name: "Remplacer l'image ou la vidéo" }),
+    ).toBeInTheDocument();
+  });
+
+  it("imports a video dropped on the end card", async () => {
+    const withCard: Branding = {
+      ...BRANDING,
+      endCard: { media: "branding/endcard.webm", audio: null, durationS: 1.5 },
+    };
+    commands.brandingImport.mockResolvedValue(makeSeries({ branding: withCard }));
+    (window as TauriWindow).__TAURI_INTERNALS__ = {};
+    await openBranding();
+    // The logo, the intro, the end card and the audio files each listen to the window.
+    await waitFor(() => expect(mocks.drag.handlers).toHaveLength(4));
+
+    const card = await section("Carton de fin");
+    const zone = card
+      .getByRole("button", { name: "Importer une image ou une vidéo" })
+      .closest("[data-over]");
+    expect(zone).not.toBeNull();
+    // Only the end card is under the pointer (the other zones are empty boxes in jsdom).
+    vi.spyOn(zone as HTMLElement, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(500, 500, 400, 200),
+    );
+    act(() => {
+      for (const handler of mocks.drag.handlers) {
+        handler({
+          payload: { type: "drop", position: { x: 510, y: 510 }, paths: ["/home/me/fin.webm"] },
+        });
+      }
+    });
+
+    await waitFor(() =>
+      expect(commands.brandingImport).toHaveBeenCalledWith("s1", "endCard", "/home/me/fin.webm"),
+    );
+    expect(commands.brandingImport).toHaveBeenCalledTimes(1);
+    const preview = await card.findByLabelText("Vidéo du carton de fin");
+    expect(preview.tagName).toBe("VIDEO");
+    expect(preview).toHaveAttribute("src", `${BASE}${FOLDER}/branding/endcard.webm`);
+    expect(card.getByText("Durée dans l'épisode : 1,5 s")).toBeInTheDocument();
+  });
+
+  it("keeps an <img> preview for an image intro and shows its duration", async () => {
+    await openBranding();
+
+    const intro = await section("Générique d'ouverture");
+    const image = await intro.findByRole("img", { name: "Image du générique" });
+    expect(image).toHaveAttribute("src", `${BASE}${FOLDER}/branding/intro.png`);
+    expect(image.tagName).toBe("IMG");
+    expect(intro.queryByLabelText("Vidéo du générique")).toBeNull();
+    expect(intro.getByText("Durée dans l'épisode : 3,0 s")).toBeInTheDocument();
+  });
+
+  it("offers images only for the logo", async () => {
+    mocks.pickFiles.mockResolvedValue([]);
+    const user = await openBranding();
+
+    const logo = await section("Logo");
+    expect(logo.queryByRole("button", { name: "Importer une image ou une vidéo" })).toBeNull();
+    await user.click(logo.getByRole("button", { name: "Importer l'image" }));
+
+    await waitFor(() => expect(mocks.pickFiles).toHaveBeenCalled());
+    expect(mocks.pickFiles).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filters: [expect.objectContaining({ extensions: ["png", "jpg", "jpeg", "webp"] })],
+      }),
+    );
+    expect(commands.brandingImport).not.toHaveBeenCalled();
+  });
+
+  it("says when a video cannot be read", async () => {
+    commands.brandingImport.mockRejectedValue(
+      validationError(violation("branding.intro.media", "intro.mediaUnreadable")),
+    );
+    mocks.pickFiles.mockResolvedValue(["/home/me/broken.mp4"]);
+    const user = await openBranding(null);
+
+    const intro = await section("Générique d'ouverture");
+    await user.click(intro.getByRole("button", { name: "Importer une image ou une vidéo" }));
+
+    expect(await intro.findByRole("alert")).toHaveTextContent(
+      "Cette vidéo est illisible ou n'a pas d'image",
+    );
+  });
+
+  it("says when a video of the end card cannot be read", async () => {
+    commands.brandingImport.mockRejectedValue(
+      validationError(violation("branding.endCard.media", "endCard.mediaUnreadable")),
+    );
+    mocks.pickFiles.mockResolvedValue(["/home/me/broken.mov"]);
+    const user = await openBranding();
+
+    const card = await section("Carton de fin");
+    await user.click(card.getByRole("button", { name: "Importer une image ou une vidéo" }));
+
+    expect(await card.findByRole("alert")).toHaveTextContent("illisible");
+  });
+
   it("asks for the image of a slot before showing its settings", async () => {
     await openBranding();
 
     const card = await section("Carton de fin");
-    expect(card.getByText(/Importez d'abord l'image/)).toBeInTheDocument();
-    expect(card.getByRole("button", { name: "Importer l'image" })).toBeInTheDocument();
+    expect(card.getByText(/Importez d'abord l'image ou la vidéo/)).toBeInTheDocument();
+    expect(
+      card.getByRole("button", { name: "Importer une image ou une vidéo" }),
+    ).toBeInTheDocument();
     expect(card.queryByRole("button", { name: "Enregistrer le carton de fin" })).toBeNull();
   });
 
@@ -1222,6 +1366,18 @@ describe("SeriesPage: branding", () => {
 });
 
 // ------------------------------------------------------------------------------ translations
+
+describe("isVideoPath", () => {
+  it("tells a video from an image by its extension, whatever the case", () => {
+    for (const path of ["/home/me/intro.mp4", "branding/intro.MOV", "C:\\clips\\fin.WebM"]) {
+      expect(isVideoPath(path)).toBe(true);
+    }
+    for (const path of ["branding/intro.png", "logo.JPG", "photo.webp", "intro", "mp4", ""]) {
+      expect(isVideoPath(path)).toBe(false);
+    }
+    expect(isVideoPath("folder.mp4/intro")).toBe(false);
+  });
+});
 
 describe("translations of the series screens", () => {
   const ERRORS = [

@@ -321,7 +321,8 @@
     "files": {
       "images": "Images",
       "audio": "Audio files",
-      "videos": "Videos"
+      "videos": "Videos",
+      "media": "Images and videos"
     },
     "images": {
       "count": "{{count}} / {{max}} images",
@@ -546,6 +547,12 @@
       "removeImage": "Remove the image",
       "dropHint": "PNG, JPG or WebP. You can also drop the image here.",
       "imageFirst": "Import the image first: its settings appear afterwards.",
+      "importMedia": "Import an image or a video",
+      "replaceMedia": "Replace the image or video",
+      "removeMedia": "Remove the image or video",
+      "dropHintMedia": "PNG, JPG or WebP image, or MP4, MOV or WebM video. You can also drop the file here.",
+      "mediaFirst": "Import the image or video first: its settings appear afterwards.",
+      "segmentDuration": "Length in the episode: {{duration}} s",
       "logo": {
         "title": "Logo",
         "description": "A watermark shown during the whole episode, inside the TikTok safe zone.",
@@ -564,8 +571,9 @@
       },
       "intro": {
         "title": "Opening jingle",
-        "description": "An image and an excerpt of an audio file (4 seconds by default). Placed after the first shot, the hook stays first in the episode.",
+        "description": "An image or a short video (its own sound is dropped) and an excerpt of an audio file (4 seconds by default). Without an excerpt, a video lasts its own length and an image 3 seconds. Placed after the first shot, the hook stays first in the episode.",
         "imageAlt": "Jingle image",
+        "videoAlt": "Jingle video",
         "position": "Position in the episode",
         "positions": {
           "AfterFirstShot": "After the hook (recommended)",
@@ -575,8 +583,9 @@
       },
       "endCard": {
         "title": "End card",
-        "description": "An image and, if you like, an audio excerpt. Without sound it lasts 2 seconds; with sound, as long as the excerpt.",
+        "description": "An image or a short video (its own sound is dropped) and, if you like, an audio excerpt. Without an excerpt, a video lasts its own length and an image 2 seconds; with one, as long as the excerpt.",
         "imageAlt": "End card image",
+        "videoAlt": "End card video",
         "save": "Save the end card"
       },
       "audio": {
@@ -1183,11 +1192,11 @@
       "imageMissing": "Import the logo image first."
     },
     "intro": {
-      "imageMissing": "Import the jingle image first.",
+      "imageMissing": "Import the jingle image or video first.",
       "mediaUnreadable": "This video cannot be read or has no picture: choose a valid MP4, MOV or WebM file."
     },
     "endCard": {
-      "imageMissing": "Import the end card image first.",
+      "imageMissing": "Import the end card image or video first.",
       "mediaUnreadable": "This video cannot be read or has no picture: choose a valid MP4, MOV or WebM file."
     },
     "audioFiles": {

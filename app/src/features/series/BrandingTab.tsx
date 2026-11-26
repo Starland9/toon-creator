@@ -28,7 +28,7 @@ import {
   useAudioDuration,
 } from "./AudioClipPicker";
 import { ErrorNotice } from "./ErrorNotice";
-import { pickFiles, useFileDrop } from "./files";
+import { isVideoPath, pickFiles, useFileDrop } from "./files";
 import { useSeriesAssetUrl, useSeriesMutation } from "./hooks";
 import { Field, SaveButton, Section } from "./parts";
 import { formatSeconds, violationsOf } from "./violations";
@@ -45,9 +45,10 @@ const DEFAULT_LOGO = { position: "TopLeft", opacity: 0.85, widthPct: 18 } as con
 const DEFAULT_INTRO_POSITION: IntroPosition = "AfterFirstShot";
 
 /**
- * « Habillage » (FR-008c): the watermark logo, the opening jingle (an image and an excerpt of an
- * audio file), the end card, and the audio files they draw from. Every part is optional, applied
- * to the editing of each episode, and can be turned off per episode.
+ * « Habillage » (FR-008c): the watermark logo (an image), the opening jingle (an image or a short
+ * video, and an excerpt of an audio file), the end card (an image or a short video, and an
+ * optional audio excerpt), and the audio files they draw from. Every part is optional, applied to
+ * the editing of each episode, and can be turned off per episode.
  */
 export function BrandingTab({ series }: { series: Series }) {
   const { t } = useTranslation();
@@ -74,37 +75,64 @@ export function BrandingTab({ series }: { series: Series }) {
   );
 }
 
-// ------------------------------------------------------------------------------- image of a slot
+// ------------------------------------------------------------------------------- media of a slot
 
-type ImageSlot = "logo" | "intro" | "endCard";
+type MediaSlot = "logo" | "intro" | "endCard";
 
-/** The image of a slot: shown, imported (dialog or drop), replaced or removed. */
-function SlotImage({
+/** The texts of a slot: the logo takes an image only, the intro and the end card an image or a video. */
+const SLOT_TEXTS = {
+  image: {
+    import: "series.branding.importImage",
+    replace: "series.branding.replaceImage",
+    remove: "series.branding.removeImage",
+    dropHint: "series.branding.dropHint",
+  },
+  media: {
+    import: "series.branding.importMedia",
+    replace: "series.branding.replaceMedia",
+    remove: "series.branding.removeMedia",
+    dropHint: "series.branding.dropHintMedia",
+  },
+} as const;
+
+/**
+ * The media of a slot: shown, imported (dialog or drop), replaced or removed. The logo takes an
+ * image only; the intro and the end card take an image or a short video, shown as a muted loop.
+ * `duration` is how long the segment lasts in the episode (the intro and the end card).
+ */
+function SlotMedia({
   seriesId,
   slot,
-  image,
+  media,
   alt,
+  videoAlt,
+  duration,
 }: {
   seriesId: string;
-  slot: ImageSlot;
-  image: string | undefined;
+  slot: MediaSlot;
+  media: string | undefined;
   alt: string;
+  /** The label of the preview when `media` is a video. */
+  videoAlt?: string;
+  duration?: number;
 }) {
-  const { t } = useTranslation();
-  const url = useSeriesAssetUrl(seriesId, image);
-  const importImage = useSeriesMutation((path: string) =>
+  const { t, i18n } = useTranslation();
+  const url = useSeriesAssetUrl(seriesId, media);
+  const importMedia = useSeriesMutation((path: string) =>
     commands.brandingImport(seriesId, slot, path),
   );
   const clear = useSeriesMutation(() => commands.brandingUpdate(seriesId, { clear: [slot] }));
-  const busy = importImage.isPending || clear.isPending;
+  const busy = importMedia.isPending || clear.isPending;
+  const accepts = slot === "logo" ? "image" : "media";
+  const texts = SLOT_TEXTS[accepts];
 
   function importFirst(paths: string[]) {
     const [path] = paths;
-    if (path) importImage.mutate(path);
+    if (path) importMedia.mutate(path);
   }
 
   async function pick() {
-    importFirst(await pickFiles("image", false));
+    importFirst(await pickFiles(accepts, false));
   }
 
   const { ref, over } = useFileDrop(importFirst, !busy);
@@ -119,8 +147,8 @@ function SlotImage({
           over && "border-primary bg-primary/5",
         )}
       >
-        {image ? (
-          <img src={url} alt={alt} className="h-24 max-w-40 rounded-md bg-muted object-contain" />
+        {media ? (
+          <MediaPreview url={url} video={isVideoPath(media)} alt={alt} videoAlt={videoAlt ?? alt} />
         ) : (
           <div className="flex size-24 items-center justify-center rounded-md bg-muted text-muted-foreground">
             <ImagePlus className="size-8" aria-hidden="true" />
@@ -135,14 +163,14 @@ function SlotImage({
               disabled={busy}
               onClick={() => void pick()}
             >
-              {importImage.isPending ? (
+              {importMedia.isPending ? (
                 <Loader2 className="animate-spin" aria-hidden="true" />
               ) : (
                 <ImagePlus aria-hidden="true" />
               )}
-              {image ? t("series.branding.replaceImage") : t("series.branding.importImage")}
+              {media ? t(texts.replace) : t(texts.import)}
             </Button>
-            {image ? (
+            {media ? (
               <Button
                 type="button"
                 size="sm"
@@ -151,16 +179,51 @@ function SlotImage({
                 onClick={() => clear.mutate()}
               >
                 <Trash2 aria-hidden="true" />
-                {t("series.branding.removeImage")}
+                {t(texts.remove)}
               </Button>
             ) : null}
           </div>
-          <p className="text-xs text-muted-foreground">{t("series.branding.dropHint")}</p>
+          <p className="text-xs text-muted-foreground">{t(texts.dropHint)}</p>
+          {media && duration !== undefined ? (
+            <p className="text-xs tabular-nums text-muted-foreground">
+              {t("series.branding.segmentDuration", {
+                duration: formatSeconds(duration, i18n.language),
+              })}
+            </p>
+          ) : null}
         </div>
       </div>
-      <ErrorNotice error={importImage.error ?? clear.error} />
+      <ErrorNotice error={importMedia.error ?? clear.error} />
     </div>
   );
+}
+
+/** A still image, or a video as a muted loop that plays by itself (no sound, no controls). */
+function MediaPreview({
+  url,
+  video,
+  alt,
+  videoAlt,
+}: {
+  url: string | undefined;
+  video: boolean;
+  alt: string;
+  videoAlt: string;
+}) {
+  if (video) {
+    return (
+      <video
+        src={url}
+        aria-label={videoAlt}
+        muted
+        loop
+        autoPlay
+        playsInline
+        className="h-24 max-w-40 rounded-md bg-muted object-contain"
+      />
+    );
+  }
+  return <img src={url} alt={alt} className="h-24 max-w-40 rounded-md bg-muted object-contain" />;
 }
 
 // ------------------------------------------------------------------------------------------ logo
@@ -172,10 +235,10 @@ function LogoSection({ series, logo }: { series: Series; logo: Logo | null }) {
       title={t("series.branding.logo.title")}
       description={t("series.branding.logo.description")}
     >
-      <SlotImage
+      <SlotMedia
         seriesId={series.id}
         slot="logo"
-        image={logo?.image}
+        media={logo?.image}
         alt={t("series.branding.logo.imageAlt")}
       />
       {logo ? (
@@ -308,11 +371,13 @@ function SegmentSection({
       title={t(`series.branding.${kind}.title`)}
       description={t(`series.branding.${kind}.description`)}
     >
-      <SlotImage
+      <SlotMedia
         seriesId={series.id}
         slot={kind}
-        image={segment?.media}
+        media={segment?.media}
         alt={t(`series.branding.${kind}.imageAlt`)}
+        videoAlt={t(`series.branding.${kind}.videoAlt`)}
+        duration={segment?.durationS}
       />
       {segment ? (
         <SegmentForm
@@ -324,7 +389,7 @@ function SegmentSection({
           files={files}
         />
       ) : (
-        <p className="text-sm text-muted-foreground">{t("series.branding.imageFirst")}</p>
+        <p className="text-sm text-muted-foreground">{t("series.branding.mediaFirst")}</p>
       )}
     </Section>
   );

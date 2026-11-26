@@ -8,7 +8,7 @@ import { isTauri } from "@/lib/events";
 export const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "webp"];
 /** What the engine accepts as an audio file. */
 export const AUDIO_EXTENSIONS = ["mp3", "wav", "m4a"];
-/** What the engine accepts as a video clip (a shot's own clip, FR-019a). */
+/** What the engine accepts as a video clip (a shot's own clip, FR-019a; an intro or an end card, FR-008c). */
 export const VIDEO_EXTENSIONS = ["mp4", "mov", "webm"];
 
 /** The kinds of file the dialog can ask for, with the extensions and the name of the filter. */
@@ -16,14 +16,29 @@ const FILE_KINDS = {
   image: { extensions: IMAGE_EXTENSIONS, name: "series.files.images" },
   audio: { extensions: AUDIO_EXTENSIONS, name: "series.files.audio" },
   video: { extensions: VIDEO_EXTENSIONS, name: "series.files.videos" },
+  /** An image or a video: the intro and the end card of the branding. */
+  media: {
+    extensions: [...IMAGE_EXTENSIONS, ...VIDEO_EXTENSIONS],
+    name: "series.files.media",
+  },
 } as const;
+
+/**
+ * Whether a file (a path, or an asset path of a series) is a video, from its extension (MP4, MOV
+ * or WebM, whatever the case): the engine tells an image from a video the same way.
+ */
+export function isVideoPath(path: string): boolean {
+  const dot = path.lastIndexOf(".");
+  if (dot < 0) return false;
+  return VIDEO_EXTENSIONS.includes(path.slice(dot + 1).toLowerCase());
+}
 
 /**
  * Asks the user for files with the native dialog. The paths are absolute: the engine copies the
  * files into the series. Cancelling gives `[]`.
  */
 export async function pickFiles(
-  kind: "image" | "audio" | "video",
+  kind: keyof typeof FILE_KINDS,
   multiple: boolean,
 ): Promise<string[]> {
   const { name, extensions } = FILE_KINDS[kind];
