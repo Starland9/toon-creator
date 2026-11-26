@@ -132,7 +132,8 @@ fn fixture() -> Fixture {
                 start_s: 2.0,
                 duration_s: 1.0,
                 kind: SegmentKind::Intro {
-                    image: rel(&series, &intro),
+                    media: rel(&series, &intro),
+                    video: false,
                     audio: Some(jingle_ref.clone()),
                 },
             },
@@ -142,7 +143,8 @@ fn fixture() -> Fixture {
                 start_s: 7.0,
                 duration_s: 1.0,
                 kind: SegmentKind::EndCard {
-                    image: rel(&series, &end),
+                    media: rel(&series, &end),
+                    video: false,
                     audio: Some(jingle_ref),
                 },
             },
@@ -668,4 +670,234 @@ async fn subtitles_need_libass_but_a_timeline_without_them_does_not() {
         "{result:?}"
     );
     assert!(!fx.root.join("nolibass.mp4").exists());
+}
+
+// ---------------------------------------------------------------------------------------------
+// Branding videos (FR-008c): an intro or an end card that is a short clip, not an image
+// ---------------------------------------------------------------------------------------------
+
+/// Number of video frames of `path`, decoded and counted.
+fn frame_count(path: &Path) -> u32 {
+    let out = Command::new("ffprobe")
+        .args(["-v", "error", "-count_frames", "-select_streams", "v:0"])
+        .args(["-show_entries", "stream=nb_read_frames", "-of", "csv=p=0"])
+        .arg(path)
+        .output()
+        .expect("ffprobe runs");
+    String::from_utf8_lossy(&out.stdout)
+        .trim()
+        .parse()
+        .unwrap_or_else(|e| panic!("cannot count the frames: {e}"))
+}
+
+/// The frame shown `at_s` seconds into `path`, as 54x96 grey pixels.
+fn grey_frame(path: &Path, at_s: f64) -> Vec<u8> {
+    let out = Command::new("ffmpeg")
+        .args(["-v", "error", "-ss", &at_s.to_string(), "-i"])
+        .arg(path)
+        .args(["-frames:v", "1", "-vf", "scale=54:96", "-pix_fmt", "gray"])
+        .args(["-f", "rawvideo", "-"])
+        .output()
+        .expect("ffmpeg runs");
+    assert_eq!(out.stdout.len(), 54 * 96, "one grey frame at {at_s} s");
+    out.stdout
+}
+
+/// Mean absolute difference of two grey frames, on a 0..=255 scale.
+fn frame_difference(a: &[u8], b: &[u8]) -> f64 {
+    let total: u64 = a
+        .iter()
+        .zip(b)
+        .map(|(x, y)| u64::from(x.abs_diff(*y)))
+        .sum();
+    total as f64 / a.len() as f64
+}
+
+/// Mean grey level of the rows `from..to` (of 96) of a grey frame.
+fn mean_grey(frame: &[u8], from: usize, to: usize) -> f64 {
+    let rows = &frame[from * 54..to * 54];
+    rows.iter().map(|v| f64::from(*v)).sum::<f64>() / rows.len() as f64
+}
+
+/// Highest sample level, in dB, of `len_s` seconds of the audio of `path` from `start_s`
+/// (`volumedetect`).
+fn max_volume_db(path: &Path, start_s: f64, len_s: f64) -> f64 {
+    let out = Command::new("ffmpeg")
+        .args(["-hide_banner", "-nostats", "-ss", &start_s.to_string()])
+        .args(["-t", &len_s.to_string(), "-i"])
+        .arg(path)
+        .args(["-vn", "-af", "volumedetect", "-f", "null", "-"])
+        .output()
+        .expect("ffmpeg runs");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    let line = stderr
+        .lines()
+        .find(|l| l.contains("max_volume:"))
+        .unwrap_or_else(|| panic!("no max_volume in: {stderr}"));
+    line.rsplit_once("max_volume:")
+        .unwrap()
+        .1
+        .trim()
+        .trim_end_matches("dB")
+        .trim()
+        .parse()
+        .unwrap_or_else(|e| panic!("cannot parse `{line}`: {e}"))
+}
+
+/// One shot (2 s, 1080x1920, silent) and one branding video of `video_s` seconds (1280x720, with
+/// a 440 Hz sound of its own) shown for `segment_s` seconds: first as the intro, or last as the end
+/// card. `jingle` adds a 1 s branding audio at the start of the branding segment.
+fn branding_video_fixture(video_s: f32, segment_s: f64, end_card: bool, jingle: bool) -> Fixture {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().to_path_buf();
+    let episode = dir(root.join("episode"));
+    let series = dir(root.join("series"));
+    let shot_file = make_video(&dir(episode.join("shots")), "shot", 2.0, 1080, 1920, false);
+    let branding = dir(series.join("branding"));
+    let clip = make_video(&branding, "clip", video_s, 1280, 720, true);
+    let jingle_file = make_audio(&branding, "jingle", 1.0, AudioFormat::Wav);
+
+    let (shot_at, branding_at) = if end_card {
+        (0.0, 2.0)
+    } else {
+        (segment_s, 0.0)
+    };
+    let (media, video) = (rel(&series, &clip), true);
+    let audio = jingle.then(|| AudioClipRef {
+        file: rel(&series, &jingle_file),
+        in_s: 0.0,
+        out_s: 1.0,
+        fade_out_s: 0.3,
+    });
+    let card = Segment {
+        start_s: branding_at,
+        duration_s: segment_s,
+        kind: if end_card {
+            SegmentKind::EndCard {
+                media,
+                video,
+                audio: audio.clone(),
+            }
+        } else {
+            SegmentKind::Intro {
+                media,
+                video,
+                audio: audio.clone(),
+            }
+        },
+    };
+    let shot = shot(SHOT_1, rel(&episode, &shot_file), 2.0, 0.0, shot_at);
+    let segments = if end_card {
+        vec![shot, card]
+    } else {
+        vec![card, shot]
+    };
+    let timeline = Timeline {
+        segments,
+        voice_events: vec![],
+        sfx_events: vec![],
+        branding_audio_events: audio
+            .iter()
+            .map(|a| BrandingAudioEvent {
+                file: a.file.clone(),
+                at_s: branding_at,
+                in_s: 0.0,
+                duration_s: 1.0,
+                fade_out_s: 0.3,
+            })
+            .collect(),
+        music: None,
+        subtitles: vec![],
+        logo: None,
+        total_duration_s: 2.0 + segment_s,
+    };
+    Fixture {
+        _tmp: tmp,
+        root,
+        episode,
+        series,
+        timeline,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_short_intro_video_sits_on_a_blur_holds_its_last_frame_and_loses_its_sound() {
+    require_ffmpeg!();
+    // A 2 s landscape clip in a 3 s intro, then a 2 s shot: 150 frames in all.
+    let fx = branding_video_fixture(2.0, 3.0, false, false);
+    let tools = tools().await;
+
+    let out = render(
+        fx.job(RenderProfile::Final, &tools, "intro-video.mp4"),
+        |_| {},
+        CancelToken::new(),
+    )
+    .await
+    .expect("render succeeds");
+
+    let info = probe(&tools, &out.path).await.unwrap();
+    assert_eq!(info.meta.width, Some(1080));
+    assert_eq!(info.meta.height, Some(1920));
+    assert!((f64::from(info.fps.unwrap()) - 30.0).abs() < 0.01);
+    assert_eq!(frame_count(&out.path), 150);
+    let duration = f64::from(info.meta.duration_s.unwrap());
+    assert!((duration - 5.0).abs() <= 0.05, "duration {duration}");
+
+    // The clip plays, then its last frame stays for the rest of the intro.
+    let playing = frame_difference(&grey_frame(&out.path, 0.3), &grey_frame(&out.path, 1.5));
+    assert!(playing > 1.0, "the clip moves ({playing})");
+    let held = frame_difference(&grey_frame(&out.path, 2.3), &grey_frame(&out.path, 2.9));
+    assert!(held < 0.1, "the last frame is held ({held})");
+
+    // Fitted in the middle of the frame, over a blurred copy of itself (not black bars).
+    let frame = grey_frame(&out.path, 1.0);
+    let bars = mean_grey(&frame, 0, 20);
+    assert!(bars > 20.0, "the blurred copy fills the top ({bars})");
+    assert!(mean_grey(&frame, 76, 96) > 20.0, "and the bottom");
+
+    // The sound of the clip is gone: with no branding audio the whole video is silent.
+    let loudest = max_volume_db(&out.path, 0.0, 5.0);
+    assert!(
+        loudest < -60.0,
+        "the clip's own sound is audible ({loudest} dB)"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_long_end_card_video_is_cut_and_only_the_branding_audio_is_heard() {
+    require_ffmpeg!();
+    // A 5 s clip in a 3 s end card after a 2 s shot, with a 1 s jingle at the card's start.
+    let fx = branding_video_fixture(5.0, 3.0, true, true);
+    let tools = tools().await;
+
+    let out = render(
+        fx.job(RenderProfile::Final, &tools, "endcard-video.mp4"),
+        |_| {},
+        CancelToken::new(),
+    )
+    .await
+    .expect("render succeeds");
+
+    let info = probe(&tools, &out.path).await.unwrap();
+    assert_eq!(info.meta.width, Some(1080));
+    assert_eq!(info.meta.height, Some(1920));
+    assert!((f64::from(info.fps.unwrap()) - 30.0).abs() < 0.01);
+    assert_eq!(frame_count(&out.path), 150);
+    let duration = f64::from(info.meta.duration_s.unwrap());
+    assert!((duration - 5.0).abs() <= 0.05, "duration {duration}");
+
+    // The clip is cut, not held: it still moves right up to the end of the card.
+    let moving = frame_difference(&grey_frame(&out.path, 4.5), &grey_frame(&out.path, 4.9));
+    assert!(moving > 1.0, "the clip plays until the cut ({moving})");
+
+    // Only the jingle is heard: the clip's own 440 Hz sound would fill the 3 s of the card.
+    let jingle = max_volume_db(&out.path, 2.0, 1.0);
+    assert!(jingle > -30.0, "the jingle is audible ({jingle} dB)");
+    let after = max_volume_db(&out.path, 3.4, 1.6);
+    assert!(
+        after < -60.0,
+        "the clip's own sound is audible ({after} dB)"
+    );
+    let before = max_volume_db(&out.path, 0.0, 1.9);
+    assert!(before < -60.0, "the shot is silent ({before} dB)");
 }

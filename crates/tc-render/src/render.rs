@@ -25,8 +25,9 @@ use tc_domain::SubtitlePreset;
 
 pub use crate::ffmpeg::RenderProfile;
 use crate::ffmpeg::{
-    FPS, NormalizeInput, SubtitleBurn, loudnorm_apply_args, loudnorm_measure_args, mix_args,
-    mux_args, normalize_args, parse_loudnorm_json, run_ffmpeg, video_args, video_filtergraph,
+    FPS, MediaRoot, NormalizeInput, SubtitleBurn, loudnorm_apply_args, loudnorm_measure_args,
+    mix_args, mux_args, normalize_args, parse_loudnorm_json, run_ffmpeg, video_args,
+    video_filtergraph,
 };
 use crate::probe::{FfmpegTools, ProbeError, probe};
 use crate::progress::{CancelToken, RenderProgress, fraction};
@@ -42,7 +43,7 @@ pub struct RenderJob {
     pub timeline: Timeline,
     /// Folder the shot videos, voices, effects and music of the timeline are relative to.
     pub episode_dir: PathBuf,
-    /// Folder the branding images, audio and logo of the timeline are relative to.
+    /// Folder the branding media (images, videos), audio and logo of the timeline are relative to.
     pub series_dir: PathBuf,
     /// Cache of normalized segments (the episode's `render/` folder); created if missing. Work
     /// files of the run live here too, until it ends.
@@ -291,17 +292,10 @@ pub fn cache_key(source_hash: &str, recipe: &[String]) -> String {
 // Steps
 // ---------------------------------------------------------------------------------------------
 
-/// Normalizes one segment unless the cache has it; returns its file name in `render_dir`.
-async fn normalize_segment(
-    job: &RenderJob,
-    segment: &Segment,
-    frames: u32,
-    (i, n): (usize, usize),
-    scratch: &mut Scratch,
-    progress: &(dyn Fn(RenderProgress) + Send + Sync),
-    cancel: &CancelToken,
-) -> Result<String, RenderError> {
-    let (input, source) = match &segment.kind {
+/// How a segment is made and from which file: the recipe input, the folder the file is relative
+/// to and the file. A branding video ends up cut or held to the duration of the segment.
+fn segment_source(segment: &Segment) -> (NormalizeInput, MediaRoot, &Path) {
+    match &segment.kind {
         SegmentKind::Shot {
             video,
             source_in_s,
@@ -312,11 +306,37 @@ async fn normalize_segment(
                 in_s: *source_in_s,
                 duration_s: *source_duration_s,
             },
-            job.episode_dir.join(video),
+            MediaRoot::Episode,
+            video,
         ),
-        SegmentKind::Intro { image, .. } | SegmentKind::EndCard { image, .. } => {
-            (NormalizeInput::Still, job.series_dir.join(image))
-        }
+        SegmentKind::Intro { media, video, .. } | SegmentKind::EndCard { media, video, .. } => (
+            if *video {
+                NormalizeInput::FittedClip {
+                    duration_s: segment.duration_s,
+                }
+            } else {
+                NormalizeInput::Still
+            },
+            MediaRoot::Series,
+            media,
+        ),
+    }
+}
+
+/// Normalizes one segment unless the cache has it; returns its file name in `render_dir`.
+async fn normalize_segment(
+    job: &RenderJob,
+    segment: &Segment,
+    frames: u32,
+    (i, n): (usize, usize),
+    scratch: &mut Scratch,
+    progress: &(dyn Fn(RenderProgress) + Send + Sync),
+    cancel: &CancelToken,
+) -> Result<String, RenderError> {
+    let (input, root, file) = segment_source(segment);
+    let source = match root {
+        MediaRoot::Episode => job.episode_dir.join(file),
+        MediaRoot::Series => job.series_dir.join(file),
     };
     let recipe = normalize_args(
         &input,
@@ -496,9 +516,10 @@ fn check_inputs(job: &RenderJob) -> Result<(), RenderError> {
     let series = |file: &Path| job.series_dir.join(file);
     let mut files: Vec<PathBuf> = Vec::new();
     for segment in &t.segments {
-        files.push(match &segment.kind {
-            SegmentKind::Shot { video, .. } => episode(video),
-            SegmentKind::Intro { image, .. } | SegmentKind::EndCard { image, .. } => series(image),
+        let (_, root, file) = segment_source(segment);
+        files.push(match root {
+            MediaRoot::Episode => episode(file),
+            MediaRoot::Series => series(file),
         });
     }
     files.extend(t.voice_events.iter().map(|e| episode(&e.file)));
@@ -636,8 +657,30 @@ mod tests {
             start_s,
             duration_s,
             kind: SegmentKind::Intro {
-                image: PathBuf::from("i.png"),
+                media: PathBuf::from("i.png"),
+                video: false,
                 audio: None,
+            },
+        }
+    }
+
+    fn branding_segment(duration_s: f64, media: &str, video: bool, end_card: bool) -> Segment {
+        let (media, audio) = (PathBuf::from(media), None);
+        Segment {
+            start_s: 0.0,
+            duration_s,
+            kind: if end_card {
+                SegmentKind::EndCard {
+                    media,
+                    video,
+                    audio,
+                }
+            } else {
+                SegmentKind::Intro {
+                    media,
+                    video,
+                    audio,
+                }
             },
         }
     }
@@ -682,6 +725,79 @@ mod tests {
     fn a_tiny_segment_still_gets_a_frame() {
         let t = timeline(vec![segment(0.0, 0.001)]);
         assert_eq!(segment_frames(&t), vec![1]);
+    }
+
+    #[test]
+    fn a_segment_is_made_from_its_media_in_the_right_folder() {
+        for end_card in [false, true] {
+            // A picture is filtered once and held.
+            let still = branding_segment(3.0, "branding/intro.png", false, end_card);
+            assert_eq!(
+                segment_source(&still),
+                (
+                    NormalizeInput::Still,
+                    MediaRoot::Series,
+                    Path::new("branding/intro.png")
+                )
+            );
+            // A video is read as a video, cut to the segment: its own length does not matter.
+            let video = branding_segment(2.5, "branding/intro.mp4", true, end_card);
+            assert_eq!(
+                segment_source(&video),
+                (
+                    NormalizeInput::FittedClip { duration_s: 2.5 },
+                    MediaRoot::Series,
+                    Path::new("branding/intro.mp4")
+                )
+            );
+        }
+        let shot = Segment {
+            start_s: 0.0,
+            duration_s: 4.0,
+            kind: SegmentKind::Shot {
+                shot_id: "0193b2c4-0000-7000-8000-0000000000a1".parse().unwrap(),
+                video: PathBuf::from("takes/a.mp4"),
+                source_in_s: 0.5,
+                source_duration_s: 3.0,
+                needs_extend_s: 1.0,
+                strip_audio: true,
+            },
+        };
+        assert_eq!(
+            segment_source(&shot),
+            (
+                NormalizeInput::Clip {
+                    in_s: 0.5,
+                    duration_s: 3.0
+                },
+                MediaRoot::Episode,
+                Path::new("takes/a.mp4")
+            )
+        );
+    }
+
+    #[test]
+    fn a_still_and_a_video_of_the_same_content_do_not_share_a_cache_entry() {
+        let recipe = |input: NormalizeInput| {
+            normalize_args(
+                &input,
+                90,
+                RenderProfile::Final,
+                Path::new("<input>"),
+                Path::new("<output>"),
+            )
+        };
+        let still = cache_key("aaaa", &recipe(NormalizeInput::Still));
+        let video = cache_key(
+            "aaaa",
+            &recipe(NormalizeInput::FittedClip { duration_s: 3.0 }),
+        );
+        let cut = cache_key(
+            "aaaa",
+            &recipe(NormalizeInput::FittedClip { duration_s: 2.0 }),
+        );
+        assert_ne!(still, video);
+        assert_ne!(video, cut, "the cut is part of the recipe");
     }
 
     #[test]

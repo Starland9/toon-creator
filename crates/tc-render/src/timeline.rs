@@ -8,16 +8,16 @@
 //! disk or runs a process.
 //!
 //! Paths are relative, as stored in the domain: shot videos, voices, sound effects and the music
-//! bed are relative to the **episode** folder, branding images and audio (intro, end card, logo)
-//! are relative to the **series** folder.
+//! bed are relative to the **episode** folder, branding media (an image or a short video for the
+//! intro and the end card), audio and logo are relative to the **series** folder.
 //!
 //! Rules (data-model.md §5, research.md §R5):
 //! - a shot lasts as long as its trimmed final video (active lip-sync clip, else active video),
 //!   but never less than `LEAD_IN + voice + TAIL`; a shorter video is extended (`needs_extend_s`);
 //! - the voice is placed `LEAD_IN` seconds after the start of its shot; video audio is stripped;
 //! - the intro goes after the first shot (or first, per its `position`), the end card goes last;
-//!   both are full video segments whose sound is never mixed under a line and during which the
-//!   music is muted;
+//!   both are full video segments (an image, or a short video whose own sound is dropped) whose
+//!   duration is the branding one, never the clip's, and during which the music is muted;
 //! - subtitles are chunks of `maxWordsPerChunk` words, timed from the voice's word timings (or
 //!   spread evenly over the voice when there are none or when the user corrected the text).
 
@@ -99,17 +99,22 @@ pub enum SegmentKind {
         /// The sound of the video is dropped: the voice comes from the voice take.
         strip_audio: bool,
     },
-    /// The branding intro: a still image, optionally with audio.
+    /// The branding intro: an image or a short video, optionally with audio.
     Intro {
-        /// The image (series folder).
-        image: PathBuf,
+        /// The image or video (series folder).
+        media: PathBuf,
+        /// `media` is a video (MP4, MOV or WebM): it is cut or held to the segment duration and
+        /// its own sound is dropped. `false` for a still image.
+        video: bool,
         /// The audio excerpt, if any.
         audio: Option<AudioClipRef>,
     },
-    /// The branding end card: a still image, optionally with audio.
+    /// The branding end card: an image or a short video, optionally with audio.
     EndCard {
-        /// The image (series folder).
-        image: PathBuf,
+        /// The image or video (series folder).
+        media: PathBuf,
+        /// `media` is a video (see [`SegmentKind::Intro`]); `false` for a still image.
+        video: bool,
         /// The audio excerpt, if any.
         audio: Option<AudioClipRef>,
     },
@@ -352,7 +357,7 @@ pub fn build_timeline(series: &Series, episode: &Episode) -> Result<Timeline, Ti
         items.insert(
             at,
             Item::Branding {
-                image: &intro.media,
+                media: &intro.media,
                 audio: intro.audio.as_ref(),
                 duration_s: secs(intro.duration_s),
                 is_intro: true,
@@ -361,7 +366,7 @@ pub fn build_timeline(series: &Series, episode: &Episode) -> Result<Timeline, Ti
     }
     if let Some(end_card) = end_card {
         items.push(Item::Branding {
-            image: &end_card.media,
+            media: &end_card.media,
             audio: end_card.audio.as_ref(),
             duration_s: secs(end_card.duration_s),
             is_intro: false,
@@ -410,7 +415,7 @@ pub fn build_timeline(series: &Series, episode: &Episode) -> Result<Timeline, Ti
                 )?;
             }
             Item::Branding {
-                image,
+                media,
                 audio,
                 duration_s,
                 is_intro,
@@ -427,15 +432,18 @@ pub fn build_timeline(series: &Series, episode: &Episode) -> Result<Timeline, Ti
                         fade_out_s: secs(clip.fade_out_s),
                     });
                 }
-                let image = image.as_path().to_path_buf();
+                let video = media.is_video();
+                let media = media.as_path().to_path_buf();
                 let kind = if is_intro {
                     SegmentKind::Intro {
-                        image,
+                        media,
+                        video,
                         audio: audio_ref,
                     }
                 } else {
                     SegmentKind::EndCard {
-                        image,
+                        media,
+                        video,
                         audio: audio_ref,
                     }
                 };
@@ -476,7 +484,7 @@ pub fn build_timeline(series: &Series, episode: &Episode) -> Result<Timeline, Ti
 enum Item<'a> {
     Shot(&'a Shot),
     Branding {
-        image: &'a AssetPath,
+        media: &'a AssetPath,
         audio: Option<&'a AudioClip>,
         duration_s: f64,
         is_intro: bool,
@@ -883,7 +891,7 @@ mod tests {
     }
 
     #[test]
-    fn branding_segments_carry_their_images_and_audio() {
+    fn branding_segments_carry_their_media_and_audio() {
         let mut series = branded_series();
         let clip = AudioClip::new(path("branding/audio-01.mp3"), 1.0, 3.5);
         let branding = series.branding.as_mut().unwrap();
@@ -892,19 +900,31 @@ mod tests {
         let t = build_timeline(&series, &ep).unwrap();
         // The intro lasts as long as its excerpt.
         approx(t.segments[1].duration_s, 2.5);
-        let SegmentKind::Intro { image, audio } = &t.segments[1].kind else {
+        let SegmentKind::Intro {
+            media,
+            video,
+            audio,
+        } = &t.segments[1].kind
+        else {
             panic!("intro expected");
         };
-        assert_eq!(image, &PathBuf::from("branding/intro.png"));
+        assert_eq!(media, &PathBuf::from("branding/intro.png"));
+        assert!(!video, "a PNG is a still image");
         let audio = audio.as_ref().expect("audio");
         assert_eq!(audio.file, PathBuf::from("branding/audio-01.mp3"));
         approx(audio.in_s, 1.0);
         approx(audio.out_s, 3.5);
         approx(audio.fade_out_s, 0.3);
-        let SegmentKind::EndCard { image, audio } = &t.segments[3].kind else {
+        let SegmentKind::EndCard {
+            media,
+            video,
+            audio,
+        } = &t.segments[3].kind
+        else {
             panic!("end card expected");
         };
-        assert_eq!(image, &PathBuf::from("branding/endcard.png"));
+        assert_eq!(media, &PathBuf::from("branding/endcard.png"));
+        assert!(!video, "a PNG is a still image");
         assert!(audio.is_none());
         // The branding audio is placed at the start of its segment.
         assert_eq!(t.branding_audio_events.len(), 1);
@@ -914,6 +934,50 @@ mod tests {
         approx(event.in_s, 1.0);
         approx(event.duration_s, 2.5);
         approx(event.fade_out_s, 0.3);
+    }
+
+    #[test]
+    fn a_video_intro_and_end_card_say_they_are_videos() {
+        let mut series = branded_series();
+        let branding = series.branding.as_mut().unwrap();
+        branding.intro = Some(Intro::new(path("branding/intro.mp4"), None));
+        branding.end_card = Some(EndCard::new(path("branding/endcard.WebM"), None));
+        let ep = episode_of(&series, vec![shot(4.0), shot(5.0)]);
+        let t = build_timeline(&series, &ep).unwrap();
+        // Their duration is the branding one (3 s without audio, 2 s for the end card), never
+        // the length of the clip.
+        approx(t.segments[1].duration_s, 3.0);
+        match &t.segments[1].kind {
+            SegmentKind::Intro { media, video, .. } => {
+                assert_eq!(media, &PathBuf::from("branding/intro.mp4"));
+                assert!(video);
+            }
+            other => panic!("intro expected: {other:?}"),
+        }
+        approx(t.segments[3].duration_s, 2.0);
+        match &t.segments[3].kind {
+            SegmentKind::EndCard { media, video, .. } => {
+                assert_eq!(media, &PathBuf::from("branding/endcard.WebM"));
+                assert!(video);
+            }
+            other => panic!("end card expected: {other:?}"),
+        }
+        // A video adds no audio of its own to the timeline.
+        assert!(t.branding_audio_events.is_empty());
+    }
+
+    #[test]
+    fn a_video_segment_serializes_with_a_media_and_a_video_flag() {
+        let mut series = branded_series();
+        series.branding.as_mut().unwrap().intro =
+            Some(Intro::new(path("branding/intro.mov"), None));
+        let ep = episode_of(&series, vec![shot(4.0)]);
+        let t = build_timeline(&series, &ep).unwrap();
+        let json = serde_json::to_value(&t.segments[1].kind).unwrap();
+        assert_eq!(json["kind"], "Intro");
+        assert_eq!(json["media"], "branding/intro.mov");
+        assert_eq!(json["video"], true);
+        assert!(json.get("image").is_none());
     }
 
     #[test]

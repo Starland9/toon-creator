@@ -203,6 +203,13 @@ pub enum NormalizeInput {
     },
     /// A still image (intro, end card), shown on a blurred copy of itself.
     Still,
+    /// A short video (intro, end card), shown on a blurred copy of itself like a still image:
+    /// read from its start, cut after `duration_s` (the segment duration) when longer, its last
+    /// frame held when shorter; its sound is dropped.
+    FittedClip {
+        /// Length of the segment: the clip is cut after it.
+        duration_s: f64,
+    },
 }
 
 /// `scale`+`crop` filling the whole frame (the excess is cut off, centred).
@@ -211,13 +218,33 @@ fn cover(profile: RenderProfile) -> String {
     format!("scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}")
 }
 
+/// The picture of a branding card, from `[0:v]` (after `prefix`) to `[v]`: the media fitted inside
+/// the frame over a Gaussian-blurred copy of itself scaled to cover the frame (`gblur`, LGPL; the
+/// sigma follows the profile), the last frame held for as long as the output asks.
+///
+/// The hold comes last, so a held frame is filtered once, not once per frame.
+fn fitted_over_blur(prefix: &str, profile: RenderProfile) -> String {
+    let (w, h) = (profile.width(), profile.height());
+    let sigma = num(40.0 * profile.scale());
+    format!(
+        "[0:v]{prefix}split=2[a][b];\
+         [a]{cover},gblur=sigma={sigma}[bg];\
+         [b]scale={w}:{h}:force_original_aspect_ratio=decrease[fg];\
+         [bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,format=yuv420p,{HOLD_LAST_FRAME}[v]",
+        cover = cover(profile),
+    )
+}
+
 /// Arguments turning `source` into `output`: exactly `frames` frames of the profile's size at
 /// 30 fps, `yuv420p`, no audio.
 ///
 /// - a clip is scaled to cover the frame and centre-cropped; if it has fewer frames than needed
 ///   its last frame is held (`tpad` clone), and it is cut after `frames` otherwise;
 /// - a still image is fitted inside the frame over a Gaussian-blurred copy of itself scaled to
-///   cover the frame, and held for the whole segment (the image is filtered once).
+///   cover the frame, and held for the whole segment (the image is filtered once);
+/// - a branding video ([`NormalizeInput::FittedClip`]) gets the same picture as a still, frame
+///   by frame: it is resampled to 30 fps, cut at the segment duration when longer and its last
+///   frame is held when shorter.
 #[must_use]
 pub fn normalize_args(
     input: &NormalizeInput,
@@ -226,7 +253,6 @@ pub fn normalize_args(
     source: &Path,
     output: &Path,
 ) -> Vec<String> {
-    let (w, h) = (profile.width(), profile.height());
     let mut args = base_args();
     match input {
         NormalizeInput::Clip { in_s, duration_s } => {
@@ -246,16 +272,19 @@ pub fn normalize_args(
         NormalizeInput::Still => {
             args.extend(["-framerate".to_owned(), FPS.to_string()]);
             args.extend(["-i".to_owned(), path_arg(source)]);
-            let sigma = num(40.0 * profile.scale());
             args.extend([
                 "-filter_complex".to_owned(),
-                format!(
-                    "[0:v]split=2[a][b];\
-                     [a]{cover},gblur=sigma={sigma}[bg];\
-                     [b]scale={w}:{h}:force_original_aspect_ratio=decrease[fg];\
-                     [bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,format=yuv420p,{HOLD_LAST_FRAME}[v]",
-                    cover = cover(profile),
-                ),
+                fitted_over_blur("", profile),
+                "-map".to_owned(),
+                "[v]".to_owned(),
+            ]);
+        }
+        NormalizeInput::FittedClip { duration_s } => {
+            args.extend(["-t".to_owned(), num(*duration_s)]);
+            args.extend(["-i".to_owned(), path_arg(source)]);
+            args.extend([
+                "-filter_complex".to_owned(),
+                fitted_over_blur(&format!("fps={FPS},"), profile),
                 "-map".to_owned(),
                 "[v]".to_owned(),
             ]);
@@ -286,7 +315,7 @@ pub fn normalize_args(
 pub enum MediaRoot {
     /// The episode folder (shot videos, voices, effects, music).
     Episode,
-    /// The series folder (branding images and audio, logo).
+    /// The series folder (branding images, videos and audio, logo).
     Series,
 }
 
@@ -1041,6 +1070,101 @@ mod tests {
         assert_eq!(value_of(&args, "-frames:v"), "45");
     }
 
+    #[test]
+    fn a_video_branding_clip_sits_on_a_blurred_copy_like_a_still() {
+        let args = normalize_args(
+            &NormalizeInput::FittedClip { duration_s: 3.0 },
+            90,
+            RenderProfile::Final,
+            Path::new("/series/intro.mp4"),
+            Path::new("o.mp4"),
+        );
+        // The file is read as a video, cut at the segment duration: no image-sequence options.
+        assert!(contains_seq(&args, &["-t", "3", "-i", "/series/intro.mp4"]));
+        assert!(!args.contains(&"-framerate".to_owned()));
+        assert!(!args.contains(&"-loop".to_owned()));
+        assert!(!args.contains(&"-ss".to_owned()));
+        // Same look as a still (fit over a Gaussian-blurred cover copy, LGPL `gblur`), on a
+        // 30 fps clock, the last frame held when the clip is shorter than the segment.
+        let graph = value_of(&args, "-filter_complex");
+        assert_eq!(
+            graph,
+            "[0:v]fps=30,split=2[a][b];\
+             [a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,\
+             gblur=sigma=40[bg];\
+             [b]scale=1080:1920:force_original_aspect_ratio=decrease[fg];\
+             [bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,format=yuv420p,\
+             tpad=stop_mode=clone:stop=-1[v]"
+        );
+        assert!(!graph.contains("boxblur"));
+        assert_eq!(value_of(&args, "-map"), "[v]");
+        // Its own sound never gets through, and the length is exact.
+        assert!(args.contains(&"-an".to_owned()));
+        assert_eq!(value_of(&args, "-frames:v"), "90");
+        assert_eq!(value_of(&args, "-r"), "30");
+        assert_eq!(value_of(&args, "-pix_fmt"), "yuv420p");
+        assert_eq!(args.last().unwrap(), "o.mp4");
+    }
+
+    #[test]
+    fn a_video_branding_clip_and_a_still_share_the_same_picture_graph() {
+        let still = normalize_args(
+            &NormalizeInput::Still,
+            45,
+            RenderProfile::Final,
+            Path::new("a.png"),
+            Path::new("o.mp4"),
+        );
+        let clip = normalize_args(
+            &NormalizeInput::FittedClip { duration_s: 1.5 },
+            45,
+            RenderProfile::Final,
+            Path::new("a.mp4"),
+            Path::new("o.mp4"),
+        );
+        // Only the frame clock differs: everything after the split is the same.
+        let after_split = |args: &[String]| {
+            let graph = value_of(args, "-filter_complex");
+            graph[graph.find("[a][b]").unwrap()..].to_owned()
+        };
+        assert_eq!(after_split(&still), after_split(&clip));
+        assert!(
+            value_of(&still, "-filter_complex").starts_with("[0:v]split=2[a][b];"),
+            "a still is not resampled"
+        );
+    }
+
+    #[test]
+    fn the_blur_of_a_video_branding_clip_follows_the_profile() {
+        let args = normalize_args(
+            &NormalizeInput::FittedClip { duration_s: 2.0 },
+            60,
+            RenderProfile::Preview,
+            Path::new("a.mov"),
+            Path::new("o.mp4"),
+        );
+        let graph = value_of(&args, "-filter_complex");
+        assert!(graph.contains("gblur=sigma=20"));
+        assert!(graph.contains("scale=540:960:force_original_aspect_ratio=increase,crop=540:960"));
+        assert!(graph.contains("scale=540:960:force_original_aspect_ratio=decrease"));
+        assert_eq!(value_of(&args, "-preset"), "ultrafast");
+        assert_eq!(value_of(&args, "-crf"), "28");
+    }
+
+    #[test]
+    fn a_still_keeps_its_image_input_arguments() {
+        let args = normalize_args(
+            &NormalizeInput::Still,
+            45,
+            RenderProfile::Final,
+            Path::new("/series/intro.png"),
+            Path::new("o.mp4"),
+        );
+        assert!(!args.contains(&"-t".to_owned()));
+        assert!(!args.contains(&"-loop".to_owned()));
+        assert!(args.contains(&"-an".to_owned()));
+    }
+
     // --- mix -----------------------------------------------------------------------------
 
     fn timeline() -> Timeline {
@@ -1049,7 +1173,8 @@ mod tests {
                 start_s: 0.0,
                 duration_s: 10.0,
                 kind: SegmentKind::Intro {
-                    image: PathBuf::from("i.png"),
+                    media: PathBuf::from("i.png"),
+                    video: false,
                     audio: Some(AudioClipRef {
                         file: PathBuf::from("j.wav"),
                         in_s: 0.0,
