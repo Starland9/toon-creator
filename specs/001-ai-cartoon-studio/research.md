@@ -75,6 +75,14 @@ Frontend (Node 22.20 installé) :
 - **Modèle par défaut** : `anthropic/claude-sonnet-5` (2 $/10 $ par M tokens, raisonnement
   optionnel) ; alternatives : `mistralai/mistral-large-4-0`, `anthropic/claude-haiku-5.5`.
   Coût d'un script ≈ 0,05 $.
+- **Constat du 2026-11-26** : avec `require_parameters: true`, tout paramètre non pris en charge
+  par **toutes** les routes d'un modèle donne un 404 « No endpoints found that can handle the
+  requested parameters ». Les modèles Claude 5 (`claude-sonnet-5`, `claude-haiku-5.5`) n'acceptent
+  plus `temperature` sur OpenRouter : retirée de leurs `defaults`. Vérification gratuite :
+  `GET https://openrouter.ai/api/v1/models/<id>/endpoints` → `supported_parameters` par route.
+  Ajout de `deepseek/deepseek-v4.1-flash-1017` (0,30 $/1,20 $ par M tokens, toutes les options).
+  Mistral Large 4 a répondu 403 « Provider returned error » (cause non élucidée : le message brut
+  du fournisseur, `error.metadata.raw`, n'est pas encore remonté par l'adaptateur).
 - **Alternatives rejetées** : appels directs Anthropic/OpenAI (une clé par labo, contraire à la
   simplicité BYOK v1).
 - Sources : openrouter.ai/docs (structured-outputs, usage-accounting, errors-and-debugging,

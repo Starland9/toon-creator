@@ -442,7 +442,7 @@ mod tests {
         let (catalog, warnings) = Catalog::load(Catalog::embedded(), None);
         assert_eq!(warnings, Vec::<CatalogWarning>::new());
         assert!(catalog.models().len() >= 20, "{}", catalog.models().len());
-        assert_eq!(catalog.updated_at(), "2026-11-25");
+        assert_eq!(catalog.updated_at(), "2026-11-26");
         assert_eq!(catalog.defaults().len(), Capability::ALL.len());
         for capability in Capability::ALL {
             let default = catalog

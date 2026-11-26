@@ -1,6 +1,6 @@
 {
   "catalogVersion": 1,
-  "updatedAt": "2026-11-25",
+  "updatedAt": "2026-11-26",
   "defaults": {
     "Text": "openrouter/anthropic/claude-sonnet-5",
     "Image": "fal/fal-ai/nano-banana-pro/edit",
@@ -15,7 +15,7 @@
       "provider": "openrouter", "modelId": "anthropic/claude-sonnet-5", "capability": "Text",
       "displayName": "Claude Sonnet 5 (qualité)",
       "pricing": { "kind": "PerMillionTokens", "inputUsdMicrosPerMTok": 2000000, "outputUsdMicrosPerMTok": 10000000, "estimatedOutputTokens": 4000 },
-      "defaults": { "reasoning": { "effort": "none" }, "temperature": 0.9 }
+      "defaults": { "reasoning": { "effort": "none" } }
     },
     {
       "provider": "openrouter", "modelId": "mistralai/mistral-large-4-0", "capability": "Text",
@@ -27,7 +27,13 @@
       "provider": "openrouter", "modelId": "anthropic/claude-haiku-5.5", "capability": "Text",
       "displayName": "Claude Haiku 5.5 (économique)",
       "pricing": { "kind": "PerMillionTokens", "inputUsdMicrosPerMTok": 100000, "outputUsdMicrosPerMTok": 500000, "estimatedOutputTokens": 4000 },
-      "defaults": { "temperature": 0.9 }
+      "defaults": { "reasoning": { "effort": "none" } }
+    },
+    {
+      "provider": "openrouter", "modelId": "deepseek/deepseek-v4.1-flash-1017", "capability": "Text",
+      "displayName": "DeepSeek V4.1 Flash (très économique)",
+      "pricing": { "kind": "PerMillionTokens", "inputUsdMicrosPerMTok": 300000, "outputUsdMicrosPerMTok": 1200000, "estimatedOutputTokens": 4000 },
+      "defaults": { "reasoning": { "effort": "none" }, "temperature": 0.9 }
     },
     {
       "provider": "elevenlabs", "modelId": "eleven_multilingual_v2", "capability": "Voice",
