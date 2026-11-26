@@ -1,6 +1,88 @@
-import { PlaceholderPage } from "@/components/PlaceholderPage";
+import { ArrowLeft, Loader2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Link, useParams } from "react-router";
+import type { Series } from "@/bindings";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { errorMessage } from "@/lib/ipc";
+import { BrandingTab } from "./BrandingTab";
+import { CharactersTab } from "./CharactersTab";
+import { useSeries } from "./hooks";
+import { SetsTab } from "./SetsTab";
+import { StyleBibleTab } from "./StyleBibleTab";
 
-/** `/series/:seriesId`: one series (style, characters, sets, branding). T035 replaces this placeholder. */
+/**
+ * `/series/:seriesId`: one series, in four tabs (US2): style and bible, characters (with their
+ * images and voices), sets, and the branding of the channel.
+ */
 export function SeriesPage() {
-  return <PlaceholderPage titleKey="pages.seriesDetail.title" />;
+  const { t } = useTranslation();
+  const { seriesId = "" } = useParams();
+  const series = useSeries(seriesId);
+
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
+      <Link
+        to="/"
+        className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        {t("series.page.back")}
+      </Link>
+
+      {series.data ? (
+        <SeriesView series={series.data} />
+      ) : (
+        <>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("pages.seriesDetail.title")}</h1>
+          {series.isError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {errorMessage(t, series.error)}
+            </p>
+          ) : (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              {t("common.loading")}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function SeriesView({ series }: { series: Series }) {
+  const { t } = useTranslation();
+  const language = series.language ?? "fr-FR";
+  return (
+    <>
+      <header className="flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">{series.name}</h1>
+        <Badge variant="outline">
+          {t(`series.languages.${language}`, { defaultValue: language })}
+        </Badge>
+      </header>
+
+      <Tabs defaultValue="style">
+        <TabsList>
+          <TabsTrigger value="style">{t("series.page.tabs.style")}</TabsTrigger>
+          <TabsTrigger value="characters">{t("series.page.tabs.characters")}</TabsTrigger>
+          <TabsTrigger value="sets">{t("series.page.tabs.sets")}</TabsTrigger>
+          <TabsTrigger value="branding">{t("series.page.tabs.branding")}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="style" className="pt-4">
+          <StyleBibleTab series={series} />
+        </TabsContent>
+        <TabsContent value="characters" className="pt-4">
+          <CharactersTab series={series} />
+        </TabsContent>
+        <TabsContent value="sets" className="pt-4">
+          <SetsTab series={series} />
+        </TabsContent>
+        <TabsContent value="branding" className="pt-4">
+          <BrandingTab series={series} />
+        </TabsContent>
+      </Tabs>
+    </>
+  );
 }

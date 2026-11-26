@@ -208,6 +208,320 @@
       "perRequest": "{{price}}/req"
     }
   },
+  "series": {
+    "list": {
+      "intro": "Vos séries : personnages, décors et habillage de chaque chaîne.",
+      "new": "Nouvelle série",
+      "empty": "Aucune série pour le moment. Créez la première pour y ajouter vos personnages.",
+      "episodes_one": "{{count}} épisode",
+      "episodes_other": "{{count}} épisodes",
+      "updated": "Modifiée le {{date}}"
+    },
+    "create": {
+      "title": "Nouvelle série",
+      "description": "Donnez un nom à votre série et choisissez la langue de ses vidéos. Le reste se règle ensuite sur la série.",
+      "name": "Nom de la série",
+      "namePlaceholder": "Mr Lonely Comedy",
+      "language": "Langue des vidéos",
+      "submit": "Créer la série"
+    },
+    "languages": {
+      "fr-FR": "Français (fr-FR)",
+      "en-US": "English (en-US)"
+    },
+    "page": {
+      "back": "Toutes les séries",
+      "tabs": {
+        "style": "Style & bible",
+        "characters": "Personnages",
+        "sets": "Décors",
+        "branding": "Habillage"
+      }
+    },
+    "fields": {
+      "name": "Nom",
+      "description": "Description",
+      "saveInfo": "Enregistrer les informations",
+      "delete": "Supprimer"
+    },
+    "files": {
+      "images": "Images",
+      "audio": "Fichiers audio"
+    },
+    "images": {
+      "count": "{{count}} / {{max}} images",
+      "dropHint": "Glissez des images ici, ou utilisez le bouton d'import.",
+      "import": "Importer des images",
+      "alt": {
+        "style": "Image de style {{index}}",
+        "reference": "Image de référence {{index}}"
+      },
+      "remove": {
+        "style": "Retirer l'image de style {{index}}",
+        "reference": "Retirer l'image de référence {{index}}"
+      }
+    },
+    "general": {
+      "title": "Informations générales"
+    },
+    "style": {
+      "title": "Style visuel",
+      "description": "Le rendu des images de tous les épisodes : technique, couleurs, ambiance.",
+      "promptLabel": "Style visuel (texte)",
+      "promptHint": "Par exemple : dessin animé 2D, gros contours noirs, aplats de couleurs vives. Ce texte est ajouté à chaque génération d'image.",
+      "save": "Enregistrer le style",
+      "imagesTitle": "Images de style",
+      "imagesHint": "Jusqu'à 6 images qui montrent l'ambiance voulue (facultatif).",
+      "importImages": "Importer des images de style"
+    },
+    "bible": {
+      "title": "Bible",
+      "label": "Bible de la série",
+      "hint": "Concept, personnalités, registre de langue, running gags… Ce texte est transmis à chaque génération de script.",
+      "save": "Enregistrer la bible"
+    },
+    "budget": {
+      "title": "Plafond de dépense",
+      "label": "Plafond par épisode (en dollars)",
+      "hint": "Laissez vide pour utiliser le plafond général des Réglages ({{default}}).",
+      "hintNoDefault": "Laissez vide pour utiliser le plafond général des Réglages.",
+      "invalid": "Entrez un montant en dollars, zéro ou plus.",
+      "save": "Enregistrer le plafond"
+    },
+    "characters": {
+      "title": "Personnages",
+      "add": "Ajouter un personnage",
+      "empty": "Aucun personnage pour le moment. Ajoutez le premier, puis importez ses images de référence et choisissez sa voix.",
+      "createTitle": "Nouveau personnage",
+      "createDescription": "Un nom et une description : vous importerez ses images et choisirez sa voix juste après.",
+      "create": "Ajouter le personnage",
+      "descriptionHint": "Apparence et personnalité : ce texte est ajouté à chaque génération.",
+      "back": "Tous les personnages",
+      "delete": "Supprimer le personnage",
+      "deleteTitle": "Supprimer {{name}} ?",
+      "deleteBody": "Le personnage, ses images et ses échantillons de voix seront supprimés.",
+      "infoTitle": "Informations",
+      "imagesTitle": "Images de référence",
+      "imagesHint": "Face, profil, expressions : une image par pose, un seul personnage, sans texte incrusté (PNG, JPG ou WebP, 256 px minimum).",
+      "imageAlt": "Image de {{name}}"
+    },
+    "sets": {
+      "title": "Décors",
+      "add": "Ajouter un décor",
+      "empty": "Aucun décor pour le moment. Ajoutez les lieux qui reviennent dans vos épisodes, avec leurs images.",
+      "createTitle": "Nouveau décor",
+      "createDescription": "Un nom (par exemple « Salon au rideau jaune ») et une description : vous importerez ses images juste après.",
+      "create": "Ajouter le décor",
+      "descriptionHint": "Ce que l'on y voit : ce texte est ajouté à chaque génération d'image du décor.",
+      "back": "Tous les décors",
+      "delete": "Supprimer le décor",
+      "deleteTitle": "Supprimer {{name}} ?",
+      "deleteBody": "Le décor et ses images seront supprimés.",
+      "infoTitle": "Informations",
+      "imagesTitle": "Images de référence",
+      "imagesHint": "Photos ou dessins du lieu, sans personnage ni texte incrusté (PNG, JPG ou WebP, 256 px minimum).",
+      "imageAlt": "Image de {{name}}"
+    },
+    "voice": {
+      "title": "Voix",
+      "description": "La voix qui dit les répliques du personnage. Écoutez-la avant de l'attribuer.",
+      "badge": "Voix : {{name}}",
+      "none": "Sans voix",
+      "noneYet": "Aucune voix attribuée : elle est nécessaire avant de générer les voix d'un épisode.",
+      "choose": "Choisir une voix",
+      "change": "Changer de voix",
+      "remove": "Retirer la voix",
+      "design": "Créer une voix",
+      "clone": "Cloner une voix",
+      "origin": {
+        "Library": "Bibliothèque",
+        "Designed": "Créée",
+        "Cloned": "Clonée"
+      },
+      "settings": {
+        "title": "Réglages de la voix",
+        "stability": "Stabilité",
+        "stabilityHint": "Plus bas : voix plus expressive et variable. Plus haut : voix plus régulière.",
+        "similarity": "Similarité",
+        "similarityHint": "Fidélité à la voix d'origine.",
+        "style": "Style",
+        "styleHint": "Exagération du style de la voix : à utiliser avec parcimonie.",
+        "speed": "Vitesse",
+        "speedHint": "Vitesse de la parole, de 0,7 à 1,2.",
+        "save": "Enregistrer les réglages de la voix"
+      },
+      "picker": {
+        "title": "Choisir une voix",
+        "description": "Les voix du service de voix. L'échantillon du service est gratuit ; une phrase d'essai est facturée par le service, son coût est affiché avant.",
+        "noService": "Connectez un service de voix (ElevenLabs) dans les Réglages pour parcourir les voix.",
+        "openSettings": "Ouvrir les Réglages",
+        "search": "Rechercher une voix",
+        "searchPlaceholder": "Nom, accent, style…",
+        "searchSubmit": "Rechercher",
+        "empty": "Aucune voix trouvée.",
+        "more": "Voir plus de voix",
+        "sample": "Écouter l'échantillon",
+        "tryText": "Écouter sur une phrase",
+        "assign": "Attribuer",
+        "sentence": "Phrase d'essai",
+        "sampleSentence": "Bonjour, je suis la voix de ce personnage. Comment allez-vous ?",
+        "cost": "Coût estimé : ≈ {{cost}}",
+        "costFree": "Coût estimé : gratuit",
+        "costPending": "Calcul du coût…",
+        "confirm": "Confirmer et écouter",
+        "paid": "Coût de l'écoute : {{cost}}",
+        "cached": "Déjà généré : l'écoute est gratuite."
+      }
+    },
+    "branding": {
+      "overview": "L'habillage est facultatif : il est ajouté au montage de chaque épisode, et chaque épisode peut s'en passer. Le son de l'habillage n'est jamais mélangé sous une réplique.",
+      "importImage": "Importer l'image",
+      "replaceImage": "Remplacer l'image",
+      "removeImage": "Retirer l'image",
+      "dropHint": "PNG, JPG ou WebP. Vous pouvez aussi glisser l'image ici.",
+      "imageFirst": "Importez d'abord l'image : ses réglages apparaissent ensuite.",
+      "logo": {
+        "title": "Logo",
+        "description": "Un filigrane affiché pendant tout l'épisode, dans la zone sûre de TikTok.",
+        "imageAlt": "Logo",
+        "position": "Position",
+        "positions": {
+          "TopLeft": "Haut gauche",
+          "TopRight": "Haut droite",
+          "BottomLeft": "Bas gauche",
+          "BottomRight": "Bas droite"
+        },
+        "opacity": "Opacité",
+        "width": "Largeur (% de l'image)",
+        "widthInvalid": "Entrez un pourcentage supérieur à 0 et au plus égal à 100.",
+        "save": "Enregistrer le logo"
+      },
+      "intro": {
+        "title": "Générique d'ouverture",
+        "description": "Une image et un extrait d'un fichier audio (4 secondes par défaut). Placé après le premier plan, l'accroche reste en tête de l'épisode.",
+        "imageAlt": "Image du générique",
+        "position": "Position dans l'épisode",
+        "positions": {
+          "AfterFirstShot": "Après l'accroche (recommandé)",
+          "Start": "Au début"
+        },
+        "save": "Enregistrer le générique"
+      },
+      "endCard": {
+        "title": "Carton de fin",
+        "description": "Une image et, si vous le souhaitez, un extrait audio. Sans son, il dure 2 secondes ; avec, la durée de l'extrait.",
+        "imageAlt": "Image du carton de fin",
+        "save": "Enregistrer le carton de fin"
+      },
+      "audio": {
+        "title": "Fichiers audio",
+        "description": "Les fichiers dans lesquels le générique et le carton de fin prennent leur extrait : MP3, WAV ou M4A.",
+        "import": "Importer un fichier audio",
+        "empty": "Aucun fichier audio importé.",
+        "duration": "{{duration}} s",
+        "remove": "Retirer {{name}}"
+      },
+      "clip": {
+        "file": "Fichier audio",
+        "noSound": "Aucun son",
+        "importFirst": "Importez d'abord un fichier audio, plus bas.",
+        "fileDuration": "Durée du fichier : {{duration}} s",
+        "in": "Début de l'extrait (s)",
+        "out": "Fin de l'extrait (s)",
+        "length": "Durée de l'extrait : {{length}} s",
+        "play": "Écouter l'extrait",
+        "stop": "Arrêter",
+        "invalidNumber": "Entrez un nombre de secondes, par exemple 1,5."
+      }
+    }
+  },
+  "violations": {
+    "name": {
+      "empty": "Le nom est obligatoire.",
+      "tooLong": "Le nom est trop long (au plus {{max}} caractères).",
+      "duplicate": "Un autre élément porte déjà ce nom : choisissez un nom différent."
+    },
+    "description": {
+      "tooLong": "La description est trop longue (au plus {{max}} caractères)."
+    },
+    "prompt": {
+      "tooLong": "Le style visuel est trop long (au plus {{max}} caractères)."
+    },
+    "bible": {
+      "tooLong": "La bible est trop longue (au plus {{max}} caractères)."
+    },
+    "referenceImages": {
+      "tooSmall": "Cette image est trop petite ({{width}} × {{height}} px) : il faut au moins {{min}} px de côté.",
+      "tooMany": "Il y a déjà le maximum d'images de référence ({{max}}) : retirez-en une avant d'en ajouter.",
+      "unreadable": "Cette image est illisible : choisissez un fichier PNG, JPG ou WebP valide."
+    },
+    "images": {
+      "tooMany": "Il y a déjà le maximum d'images de style ({{max}}) : retirez-en une avant d'en ajouter."
+    },
+    "file": {
+      "unknown": "Ce fichier audio ne fait pas partie de l'habillage de la série : importez-le d'abord."
+    },
+    "outS": {
+      "exceedsFile": "La fin de l'extrait ({{value}} s) dépasse la durée du fichier ({{fileDurationS}} s).",
+      "outOfRange": "La fin de l'extrait doit venir après son début."
+    },
+    "inS": {
+      "outOfRange": "Le début de l'extrait doit être un nombre de secondes positif."
+    },
+    "fadeOutS": {
+      "outOfRange": "Le fondu de sortie doit être plus court que l'extrait."
+    },
+    "durationS": {
+      "outOfRange": "La durée doit être un nombre de secondes positif."
+    },
+    "opacity": {
+      "outOfRange": "L'opacité doit être comprise entre 0 et 1."
+    },
+    "widthPct": {
+      "outOfRange": "La largeur doit être comprise entre 1 % et 100 % de l'image."
+    },
+    "stability": {
+      "outOfRange": "La stabilité doit être comprise entre 0 et 1."
+    },
+    "similarity": {
+      "outOfRange": "La similarité doit être comprise entre 0 et 1."
+    },
+    "style": {
+      "outOfRange": "Le style de la voix doit être compris entre 0 et 1."
+    },
+    "speed": {
+      "outOfRange": "La vitesse doit être comprise entre 0,7 et 1,2."
+    },
+    "logo": {
+      "imageMissing": "Importez d'abord l'image du logo."
+    },
+    "intro": {
+      "imageMissing": "Importez d'abord l'image du générique."
+    },
+    "endCard": {
+      "imageMissing": "Importez d'abord l'image du carton de fin."
+    },
+    "audioFiles": {
+      "unreadable": "Ce fichier audio est illisible ou n'a pas de son : choisissez un fichier MP3, WAV ou M4A valide."
+    },
+    "origin": {
+      "notAllowed": "Seule une voix de la bibliothèque peut être attribuée ici : créer ou cloner une voix a son propre assistant."
+    },
+    "text": {
+      "empty": "La phrase d'essai est vide.",
+      "tooLong": "La phrase d'essai est trop longue (au plus {{max}} caractères)."
+    },
+    "voiceId": {
+      "empty": "Aucune voix n'est choisie."
+    },
+    "defaultBudgetCap": {
+      "negative": "Le plafond ne peut pas être négatif."
+    },
+    "clear": {
+      "invalid": "Ce fichier ne se retire pas ainsi : retirez-le de la liste des fichiers audio."
+    },
+    "unknown": "Une information saisie est invalide ({{code}})."
+  },
   "errors": {
     "validation": "Certaines informations saisies sont invalides ({{count}}).",
     "notFound": "Introuvable : {{what}}.",
@@ -235,6 +549,12 @@
     "providerNotConnected": "Aucune clé API pour {{provider}}. Ajoutez-la dans les Réglages.",
     "budgetExceeded": "Plafond de dépense dépassé : plafond {{cap}}, déjà dépensé {{spent}}, réservé {{reserved}}, cette génération coûterait {{estimate}} (il manque {{missing}}).",
     "takeKindMismatch": "Ce résultat ne correspond pas au type de prise demandé.",
+    "characterInUse": "« {{name}} » est utilisé par des épisodes qui ne sont pas encore exportés : retirez-le d'abord de ces épisodes.",
+    "setInUse": "Le décor « {{name}} » est utilisé par des épisodes qui ne sont pas encore exportés : choisissez-en un autre pour leurs plans d'abord.",
+    "brandingAudioInUse": "Ce fichier est utilisé par le générique ou le carton de fin : détachez-le d'abord de leur extrait.",
+    "noVoiceLibrary": "Ce service n'a pas de bibliothèque de voix.",
+    "noVoiceModel": "Le catalogue n'a aucun modèle de voix pour ce service.",
+    "providerUnknown": "Ce service n'est pas pris en charge.",
     "internal": "Une erreur inattendue s'est produite.",
     "provider": {
       "invalidKey": "Le service a refusé la clé API. Vérifiez-la dans les Réglages.",

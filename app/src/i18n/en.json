@@ -208,6 +208,320 @@
       "perRequest": "{{price}}/req"
     }
   },
+  "series": {
+    "list": {
+      "intro": "Your series: the characters, sets and branding of each channel.",
+      "new": "New series",
+      "empty": "No series yet. Create the first one to add your characters.",
+      "episodes_one": "{{count}} episode",
+      "episodes_other": "{{count}} episodes",
+      "updated": "Updated {{date}}"
+    },
+    "create": {
+      "title": "New series",
+      "description": "Name your series and choose the language of its videos. Everything else is set on the series afterwards.",
+      "name": "Series name",
+      "namePlaceholder": "Mr Lonely Comedy",
+      "language": "Video language",
+      "submit": "Create the series"
+    },
+    "languages": {
+      "fr-FR": "Français (fr-FR)",
+      "en-US": "English (en-US)"
+    },
+    "page": {
+      "back": "All series",
+      "tabs": {
+        "style": "Style & bible",
+        "characters": "Characters",
+        "sets": "Sets",
+        "branding": "Branding"
+      }
+    },
+    "fields": {
+      "name": "Name",
+      "description": "Description",
+      "saveInfo": "Save the details",
+      "delete": "Delete"
+    },
+    "files": {
+      "images": "Images",
+      "audio": "Audio files"
+    },
+    "images": {
+      "count": "{{count}} / {{max}} images",
+      "dropHint": "Drop images here, or use the import button.",
+      "import": "Import images",
+      "alt": {
+        "style": "Style image {{index}}",
+        "reference": "Reference image {{index}}"
+      },
+      "remove": {
+        "style": "Remove style image {{index}}",
+        "reference": "Remove reference image {{index}}"
+      }
+    },
+    "general": {
+      "title": "General"
+    },
+    "style": {
+      "title": "Visual style",
+      "description": "How the images of every episode look: technique, colors, mood.",
+      "promptLabel": "Visual style (text)",
+      "promptHint": "For example: 2D cartoon, thick black outlines, bright flat colors. This text is added to every image generation.",
+      "save": "Save the style",
+      "imagesTitle": "Style images",
+      "imagesHint": "Up to 6 images that show the mood you want (optional).",
+      "importImages": "Import style images"
+    },
+    "bible": {
+      "title": "Bible",
+      "label": "Series bible",
+      "hint": "Concept, personalities, language register, running gags… This text is sent with every script generation.",
+      "save": "Save the bible"
+    },
+    "budget": {
+      "title": "Spending cap",
+      "label": "Cap per episode (in dollars)",
+      "hint": "Leave empty to use the general cap of the Settings ({{default}}).",
+      "hintNoDefault": "Leave empty to use the general cap of the Settings.",
+      "invalid": "Enter an amount in dollars, zero or more.",
+      "save": "Save the cap"
+    },
+    "characters": {
+      "title": "Characters",
+      "add": "Add a character",
+      "empty": "No character yet. Add the first one, then import its reference images and choose its voice.",
+      "createTitle": "New character",
+      "createDescription": "A name and a description: you will import its images and choose its voice right after.",
+      "create": "Add the character",
+      "descriptionHint": "Looks and personality: this text is added to every generation.",
+      "back": "All characters",
+      "delete": "Delete the character",
+      "deleteTitle": "Delete {{name}}?",
+      "deleteBody": "The character, its images and its voice samples will be deleted.",
+      "infoTitle": "Details",
+      "imagesTitle": "Reference images",
+      "imagesHint": "Front, profile, expressions: one image per pose, a single character, no text in the picture (PNG, JPG or WebP, 256 px minimum).",
+      "imageAlt": "Image of {{name}}"
+    },
+    "sets": {
+      "title": "Sets",
+      "add": "Add a set",
+      "empty": "No set yet. Add the places that come back in your episodes, with their images.",
+      "createTitle": "New set",
+      "createDescription": "A name (for example “Living room with the yellow curtain”) and a description: you will import its images right after.",
+      "create": "Add the set",
+      "descriptionHint": "What it looks like: this text is added to every image generation of the set.",
+      "back": "All sets",
+      "delete": "Delete the set",
+      "deleteTitle": "Delete {{name}}?",
+      "deleteBody": "The set and its images will be deleted.",
+      "infoTitle": "Details",
+      "imagesTitle": "Reference images",
+      "imagesHint": "Photos or drawings of the place, with no character and no text in the picture (PNG, JPG or WebP, 256 px minimum).",
+      "imageAlt": "Image of {{name}}"
+    },
+    "voice": {
+      "title": "Voice",
+      "description": "The voice that speaks the lines of the character. Listen to it before assigning it.",
+      "badge": "Voice: {{name}}",
+      "none": "No voice",
+      "noneYet": "No voice assigned: it is required before generating the voices of an episode.",
+      "choose": "Choose a voice",
+      "change": "Change the voice",
+      "remove": "Remove the voice",
+      "design": "Create a voice",
+      "clone": "Clone a voice",
+      "origin": {
+        "Library": "Library",
+        "Designed": "Created",
+        "Cloned": "Cloned"
+      },
+      "settings": {
+        "title": "Voice settings",
+        "stability": "Stability",
+        "stabilityHint": "Lower: a more expressive, more variable voice. Higher: a steadier voice.",
+        "similarity": "Similarity",
+        "similarityHint": "How close to the original voice.",
+        "style": "Style",
+        "styleHint": "Exaggeration of the style of the voice: use sparingly.",
+        "speed": "Speed",
+        "speedHint": "Speaking speed, from 0.7 to 1.2.",
+        "save": "Save the voice settings"
+      },
+      "picker": {
+        "title": "Choose a voice",
+        "description": "The voices of the voice service. The sample from the service is free; a test sentence is billed by the service, and its cost is shown first.",
+        "noService": "Connect a voice service (ElevenLabs) in the Settings to browse the voices.",
+        "openSettings": "Open the Settings",
+        "search": "Search for a voice",
+        "searchPlaceholder": "Name, accent, style…",
+        "searchSubmit": "Search",
+        "empty": "No voice found.",
+        "more": "Show more voices",
+        "sample": "Play the sample",
+        "tryText": "Try on a sentence",
+        "assign": "Assign",
+        "sentence": "Test sentence",
+        "sampleSentence": "Hello, I am the voice of this character. How are you?",
+        "cost": "Estimated cost: ≈ {{cost}}",
+        "costFree": "Estimated cost: free",
+        "costPending": "Working out the cost…",
+        "confirm": "Confirm and listen",
+        "paid": "Cost of this listen: {{cost}}",
+        "cached": "Already generated: listening is free."
+      }
+    },
+    "branding": {
+      "overview": "Branding is optional: it is added when each episode is edited, and any episode can go without it. The sound of the branding is never mixed under a line.",
+      "importImage": "Import the image",
+      "replaceImage": "Replace the image",
+      "removeImage": "Remove the image",
+      "dropHint": "PNG, JPG or WebP. You can also drop the image here.",
+      "imageFirst": "Import the image first: its settings appear afterwards.",
+      "logo": {
+        "title": "Logo",
+        "description": "A watermark shown during the whole episode, inside the TikTok safe zone.",
+        "imageAlt": "Logo",
+        "position": "Position",
+        "positions": {
+          "TopLeft": "Top left",
+          "TopRight": "Top right",
+          "BottomLeft": "Bottom left",
+          "BottomRight": "Bottom right"
+        },
+        "opacity": "Opacity",
+        "width": "Width (% of the picture)",
+        "widthInvalid": "Enter a percentage above 0 and at most 100.",
+        "save": "Save the logo"
+      },
+      "intro": {
+        "title": "Opening jingle",
+        "description": "An image and an excerpt of an audio file (4 seconds by default). Placed after the first shot, the hook stays first in the episode.",
+        "imageAlt": "Jingle image",
+        "position": "Position in the episode",
+        "positions": {
+          "AfterFirstShot": "After the hook (recommended)",
+          "Start": "At the very start"
+        },
+        "save": "Save the jingle"
+      },
+      "endCard": {
+        "title": "End card",
+        "description": "An image and, if you like, an audio excerpt. Without sound it lasts 2 seconds; with sound, as long as the excerpt.",
+        "imageAlt": "End card image",
+        "save": "Save the end card"
+      },
+      "audio": {
+        "title": "Audio files",
+        "description": "The files the jingle and the end card take their excerpt from: MP3, WAV or M4A.",
+        "import": "Import an audio file",
+        "empty": "No audio file imported.",
+        "duration": "{{duration}} s",
+        "remove": "Remove {{name}}"
+      },
+      "clip": {
+        "file": "Audio file",
+        "noSound": "No sound",
+        "importFirst": "Import an audio file first, below.",
+        "fileDuration": "File length: {{duration}} s",
+        "in": "Excerpt start (s)",
+        "out": "Excerpt end (s)",
+        "length": "Excerpt length: {{length}} s",
+        "play": "Play the excerpt",
+        "stop": "Stop",
+        "invalidNumber": "Enter a number of seconds, for example 1.5."
+      }
+    }
+  },
+  "violations": {
+    "name": {
+      "empty": "The name is required.",
+      "tooLong": "The name is too long (at most {{max}} characters).",
+      "duplicate": "Another item already has this name: choose a different one."
+    },
+    "description": {
+      "tooLong": "The description is too long (at most {{max}} characters)."
+    },
+    "prompt": {
+      "tooLong": "The visual style is too long (at most {{max}} characters)."
+    },
+    "bible": {
+      "tooLong": "The bible is too long (at most {{max}} characters)."
+    },
+    "referenceImages": {
+      "tooSmall": "This image is too small ({{width}} × {{height}} px): its short side must be at least {{min}} px.",
+      "tooMany": "There are already as many reference images as allowed ({{max}}): remove one before adding another.",
+      "unreadable": "This image cannot be read: choose a valid PNG, JPG or WebP file."
+    },
+    "images": {
+      "tooMany": "There are already as many style images as allowed ({{max}}): remove one before adding another."
+    },
+    "file": {
+      "unknown": "This audio file is not part of the branding of the series: import it first."
+    },
+    "outS": {
+      "exceedsFile": "The end of the excerpt ({{value}} s) is past the end of the file ({{fileDurationS}} s).",
+      "outOfRange": "The end of the excerpt must come after its start."
+    },
+    "inS": {
+      "outOfRange": "The start of the excerpt must be a positive number of seconds."
+    },
+    "fadeOutS": {
+      "outOfRange": "The fade-out must be shorter than the excerpt."
+    },
+    "durationS": {
+      "outOfRange": "The duration must be a positive number of seconds."
+    },
+    "opacity": {
+      "outOfRange": "The opacity must be between 0 and 1."
+    },
+    "widthPct": {
+      "outOfRange": "The width must be between 1% and 100% of the picture."
+    },
+    "stability": {
+      "outOfRange": "The stability must be between 0 and 1."
+    },
+    "similarity": {
+      "outOfRange": "The similarity must be between 0 and 1."
+    },
+    "style": {
+      "outOfRange": "The style of the voice must be between 0 and 1."
+    },
+    "speed": {
+      "outOfRange": "The speed must be between 0.7 and 1.2."
+    },
+    "logo": {
+      "imageMissing": "Import the logo image first."
+    },
+    "intro": {
+      "imageMissing": "Import the jingle image first."
+    },
+    "endCard": {
+      "imageMissing": "Import the end card image first."
+    },
+    "audioFiles": {
+      "unreadable": "This audio file cannot be read or has no sound: choose a valid MP3, WAV or M4A file."
+    },
+    "origin": {
+      "notAllowed": "Only a voice of the library can be assigned here: creating or cloning a voice has its own assistant."
+    },
+    "text": {
+      "empty": "The test sentence is empty.",
+      "tooLong": "The test sentence is too long (at most {{max}} characters)."
+    },
+    "voiceId": {
+      "empty": "No voice is chosen."
+    },
+    "defaultBudgetCap": {
+      "negative": "The cap cannot be negative."
+    },
+    "clear": {
+      "invalid": "This file cannot be removed that way: remove it from the list of audio files."
+    },
+    "unknown": "An entry is invalid ({{code}})."
+  },
   "errors": {
     "validation": "Some of the values entered are invalid ({{count}}).",
     "notFound": "Not found: {{what}}.",
@@ -235,6 +549,12 @@
     "providerNotConnected": "No API key for {{provider}}. Add it in Settings.",
     "budgetExceeded": "Spending cap exceeded: cap {{cap}}, already spent {{spent}}, reserved {{reserved}}, this generation would cost {{estimate}} ({{missing}} short).",
     "takeKindMismatch": "This result does not match the requested kind of take.",
+    "characterInUse": "“{{name}}” is used by episodes that are not exported yet: remove it from those episodes first.",
+    "setInUse": "The set “{{name}}” is used by episodes that are not exported yet: pick another set for their shots first.",
+    "brandingAudioInUse": "This file is used by the jingle or the end card: detach it from their excerpt first.",
+    "noVoiceLibrary": "This service has no voice library.",
+    "noVoiceModel": "The catalog has no voice model for this service.",
+    "providerUnknown": "This service is not supported.",
     "internal": "An unexpected error occurred.",
     "provider": {
       "invalidKey": "The service rejected the API key. Check it in Settings.",
