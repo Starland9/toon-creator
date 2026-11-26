@@ -1,9 +1,10 @@
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import type { Series } from "@/bindings";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { EpisodesTab } from "@/features/episode/EpisodesTab";
 import { errorMessage } from "@/lib/ipc";
 import { BrandingTab } from "./BrandingTab";
 import { CharactersTab } from "./CharactersTab";
@@ -12,8 +13,9 @@ import { SetsTab } from "./SetsTab";
 import { StyleBibleTab } from "./StyleBibleTab";
 
 /**
- * `/series/:seriesId`: one series, in four tabs (US2): style and bible, characters (with their
- * images and voices), sets, and the branding of the channel.
+ * `/series/:seriesId`: one series, in five tabs: style and bible, characters (with their images
+ * and voices), sets, the branding of the channel (US2), and the episodes (US3). `?tab=` opens
+ * another tab than the first (`episodes`, `characters`...): the episode page links back to it.
  */
 export function SeriesPage() {
   const { t } = useTranslation();
@@ -51,8 +53,13 @@ export function SeriesPage() {
   );
 }
 
+const TABS = ["style", "characters", "sets", "branding", "episodes"] as const;
+
 function SeriesView({ series }: { series: Series }) {
   const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const requested = params.get("tab");
+  const firstTab = TABS.find((tab) => tab === requested) ?? "style";
   const language = series.language ?? "fr-FR";
   return (
     <>
@@ -63,12 +70,13 @@ function SeriesView({ series }: { series: Series }) {
         </Badge>
       </header>
 
-      <Tabs defaultValue="style">
+      <Tabs defaultValue={firstTab}>
         <TabsList>
           <TabsTrigger value="style">{t("series.page.tabs.style")}</TabsTrigger>
           <TabsTrigger value="characters">{t("series.page.tabs.characters")}</TabsTrigger>
           <TabsTrigger value="sets">{t("series.page.tabs.sets")}</TabsTrigger>
           <TabsTrigger value="branding">{t("series.page.tabs.branding")}</TabsTrigger>
+          <TabsTrigger value="episodes">{t("series.page.tabs.episodes")}</TabsTrigger>
         </TabsList>
         <TabsContent value="style" className="pt-4">
           <StyleBibleTab series={series} />
@@ -81,6 +89,9 @@ function SeriesView({ series }: { series: Series }) {
         </TabsContent>
         <TabsContent value="branding" className="pt-4">
           <BrandingTab series={series} />
+        </TabsContent>
+        <TabsContent value="episodes" className="pt-4">
+          <EpisodesTab series={series} />
         </TabsContent>
       </Tabs>
     </>

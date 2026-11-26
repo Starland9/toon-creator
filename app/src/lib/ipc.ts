@@ -48,13 +48,24 @@ export function toAppError(error: unknown): AppError {
 /** Params of an `errors.budgetExceeded` error that are amounts in micro-dollars. */
 const BUDGET_AMOUNT_PARAMS = ["cap", "spent", "reserved", "estimate", "missing"] as const;
 
+/** A list of names or numbers (`characters`): a message can show it, joined. */
+function isScalarList(value: unknown): value is Array<string | number> {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((item) => typeof item === "string" || typeof item === "number")
+  );
+}
+
 /** The params as `i18next` can interpolate them: scalars only, amounts formatted as dollars. */
 function interpolationParams(error: AppError): Record<string, string | number | boolean> {
   const params: Record<string, string | number | boolean> = {};
   for (const [name, value] of Object.entries(error.params)) {
     if (value === null) params[name] = "";
+    else if (isScalarList(value))
+      params[name] = value.join(", "); // `characters: ["Bleu", "Mr Lonely"]`
     else if (typeof value === "object")
-      continue; // lists (`violations`) are shown by the screens
+      continue; // lists of objects (`violations`) are shown by the screens
     else params[name] = value;
   }
   if (error.i18nKey === "errors.budgetExceeded") {

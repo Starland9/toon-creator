@@ -235,7 +235,8 @@
         "style": "Style & bible",
         "characters": "Characters",
         "sets": "Sets",
-        "branding": "Branding"
+        "branding": "Branding",
+        "episodes": "Episodes"
       }
     },
     "fields": {
@@ -435,6 +436,180 @@
       }
     }
   },
+  "episode": {
+    "back": "Episodes of the series",
+    "soon": "This step will be available soon.",
+    "steps": {
+      "label": "Episode steps",
+      "idea": "Idea",
+      "script": "Script",
+      "storyboard": "Storyboard",
+      "video": "Video",
+      "montage": "Edit",
+      "export": "Export"
+    },
+    "stages": {
+      "Idea": "Idea",
+      "ScriptDraft": "Script to review",
+      "ScriptValidated": "Storyboard",
+      "StoryboardValidated": "Video",
+      "Assembly": "Edit",
+      "Exported": "Exported"
+    },
+    "list": {
+      "title": "Episodes",
+      "new": "New episode",
+      "empty": "No episode yet. Write an idea: the script is generated as soon as the episode is created.",
+      "needCharacter": "Add a character to the series first: an episode needs at least one character.",
+      "created": "Created on {{date}}"
+    },
+    "form": {
+      "dialogTitle": "New episode",
+      "dialogDescription": "An idea in a few sentences, the characters and the tone: the script is written as soon as you create the episode.",
+      "title": "Title (optional)",
+      "titleHint": "Leave it empty: a title will be suggested with the script.",
+      "idea": "Idea",
+      "ideaHint": "A few sentences: the situation, the punchline, what must happen.",
+      "tone": "Tone",
+      "toneHint": "Optional: absurd comedy, tender, dry…",
+      "tonePlaceholder": "absurd comedy",
+      "duration": "Target duration",
+      "min": "Minimum duration (seconds)",
+      "max": "Maximum duration (seconds)",
+      "cast": "Characters",
+      "noVoice_one": "{{names}} has no voice: choose one before validating the script, or the voices cannot be generated.",
+      "noVoice_other": "{{names}} have no voice: choose one for each before validating the script, or the voices cannot be generated.",
+      "autoScript": "Creating the episode starts writing the script right away with your text service (billed by that service). You will review it before validating.",
+      "submit": "Create the episode"
+    },
+    "idea": {
+      "title": "Idea of the episode",
+      "idea": "Idea",
+      "tone": "Tone",
+      "duration": "Target duration",
+      "durationValue": "{{min}} to {{max}} s",
+      "cast": "Characters"
+    },
+    "scriptJob": {
+      "running": "Writing the script…",
+      "none": "The script has not been generated yet.",
+      "failed": "Writing the script failed: {{reason}}",
+      "attentionHint": "Check this job in the jobs list before trying again.",
+      "retry": "Try again",
+      "generate": "Generate the script",
+      "openSettings": "Open Settings"
+    },
+    "script": {
+      "title": "Script",
+      "intro": "Review and edit the shots: everything is saved automatically, and the cost of the episode is recomputed at each save.",
+      "shot": "Shot {{number}}",
+      "drag": "Move the shot",
+      "moveUp": "Move the shot up",
+      "moveDown": "Move the shot down",
+      "deleteShot": "Delete the shot",
+      "addShot": "Add a shot",
+      "description": "Visual description",
+      "framing": {
+        "label": "Framing",
+        "Wide": "Wide shot",
+        "Medium": "Medium shot",
+        "CloseUp": "Close-up",
+        "OverShoulder": "Over the shoulder",
+        "Insert": "Insert"
+      },
+      "set": "Set",
+      "noSet": "No set",
+      "camera": "Camera movement",
+      "cameraPlaceholder": "Slight push-in…",
+      "present": "Characters on screen",
+      "line": "Line",
+      "lineText": "Text of the line",
+      "speaker": "Who speaks",
+      "emotion": "Emotion",
+      "emotionPlaceholder": "deadpan",
+      "offScreen": "Off screen",
+      "offScreenHint": "The character speaks without being seen: no lip-sync.",
+      "addLine": "Add a line",
+      "removeLine": "Remove the line",
+      "duration": "Shot duration (seconds)",
+      "seconds": "≈ {{seconds}} s",
+      "durationHint": "Estimated duration of the line: the real one is the duration of the voice, once generated.",
+      "lineTooLong": "Line too long: {{seconds}} s > {{max}} s. Split it into two shots.",
+      "lineTooLongShort": "Line too long for a single shot: {{seconds}} s. Split it into two shots.",
+      "split": "Split",
+      "stale": "To regenerate: {{kinds}}",
+      "staleKind": {
+        "voice": "voice",
+        "keyframe": "key image",
+        "video": "video",
+        "lipsync": "lip-sync"
+      },
+      "save": {
+        "saved": "Saved",
+        "pending": "Unsaved changes",
+        "saving": "Saving…",
+        "incomplete": "Fill in the empty fields to save",
+        "error": "Saving failed"
+      },
+      "dnd": {
+        "instructions": "To move a shot, press the space bar, move it with the up and down arrows, then press the space bar again to drop it. Escape cancels.",
+        "start": "Picked up shot {{number}}.",
+        "over": "Over shot {{number}}.",
+        "end": "Dropped in the place of shot {{number}}.",
+        "cancel": "Move cancelled."
+      }
+    },
+    "publication": {
+      "title": "TikTok publication",
+      "intro": "The text that goes with the video: generated with the script, editable.",
+      "summary": "Summary of the episode",
+      "summaryHint": "One sentence: it is the memory of the series, so that the next scripts do not repeat this episode.",
+      "caption": "Caption",
+      "hashtags": "Hashtags",
+      "hashtagHint": "Press Enter to add, ten at most.",
+      "addHashtag": "Add a hashtag",
+      "hashtagPlaceholder": "#comedy",
+      "hashtagInvalid": "A hashtag only has letters, digits or _.",
+      "removeHashtag": "Remove {{tag}}",
+      "aiLabel": "Remember to tick “AI-generated content” when you publish the video."
+    },
+    "estimate": {
+      "title": "Estimated cost of the episode",
+      "nothing": "Nothing to generate for now.",
+      "total": "Estimated total",
+      "projected": "Spent, reserved and estimated: {{projected}} against a cap of {{cap}}.",
+      "overCap": "The estimate exceeds the cap of the episode: a generation will be refused until the cap is raised."
+    },
+    "validate": {
+      "intro": "When the script suits you, validate it: this is the first pause.",
+      "button": "Validate the script",
+      "title": "Validate the script?",
+      "body": "The script is frozen, then the voices and key images of the storyboard are generated automatically. You can unlock it later.",
+      "cost": "Estimated cost of the rest of the episode: {{total}} (cap {{cap}}).",
+      "confirm": "Validate"
+    },
+    "readOnly": {
+      "title": "Script validated",
+      "unlock": "Unlock the script",
+      "confirmTitle": "Unlock the script?",
+      "confirmBody": "The script becomes editable again and the episode goes back to the script step. Elements already generated that depend on what you change will be flagged to regenerate; nothing is regenerated automatically.",
+      "confirm": "Unlock",
+      "present": "On screen: {{names}}"
+    },
+    "nextStep": {
+      "title": "The storyboard could not start",
+      "hint": "The script stays validated: fix the problem, then the storyboard can be started.",
+      "chooseVoices": "Choose the voices"
+    },
+    "violations": {
+      "line": {
+        "text": {
+          "empty": "The line is empty: write it or remove it from the shot.",
+          "tooLong": "The line is too long (at most {{max}} characters)."
+        }
+      }
+    }
+  },
   "violations": {
     "name": {
       "empty": "The name is required.",
@@ -520,6 +695,59 @@
     "clear": {
       "invalid": "This file cannot be removed that way: remove it from the list of audio files."
     },
+    "title": {
+      "empty": "The title is required.",
+      "tooLong": "The title is too long (at most {{max}} characters)."
+    },
+    "idea": {
+      "empty": "The idea is required.",
+      "tooLong": "The idea is too long (at most {{max}} characters)."
+    },
+    "summary": {
+      "tooLong": "The summary is too long (at most {{max}} characters)."
+    },
+    "cast": {
+      "tooFew": "Choose at least one character.",
+      "duplicate": "A character is chosen twice.",
+      "unknown": "A character of the episode no longer exists in the series."
+    },
+    "minS": {
+      "outOfRange": "The minimum duration must be between {{min}} and {{max}} seconds."
+    },
+    "maxS": {
+      "outOfRange": "The maximum duration must be between {{min}} and {{max}} seconds.",
+      "belowMin": "The maximum duration cannot be below the minimum duration ({{min}} s)."
+    },
+    "caption": {
+      "tooLong": "The caption is too long (at most {{max}} characters)."
+    },
+    "hashtags": {
+      "tooMany": "There are too many hashtags (at most {{max}}).",
+      "invalid": "A hashtag must be a # followed by letters, digits or _."
+    },
+    "visualDescription": {
+      "empty": "Every shot needs a visual description.",
+      "tooLong": "The visual description is too long (at most {{max}} characters)."
+    },
+    "plannedDurationS": {
+      "outOfRange": "The duration of a shot must be above zero."
+    },
+    "charactersPresent": {
+      "notInCast": "A character on screen in a shot is not in the episode."
+    },
+    "speaker": {
+      "notInCast": "The speaker is not in the episode.",
+      "notPresent": "A speaker on screen must be among the characters present in the shot, otherwise the line is off screen."
+    },
+    "setId": {
+      "unknown": "The set of this shot no longer exists in the series."
+    },
+    "shots": {
+      "tooFew": "There must be at least one shot."
+    },
+    "id": {
+      "duplicate": "Two shots have the same identifier."
+    },
     "unknown": "An entry is invalid ({{code}})."
   },
   "errors": {
@@ -555,6 +783,20 @@
     "noVoiceLibrary": "This service has no voice library.",
     "noVoiceModel": "The catalog has no voice model for this service.",
     "providerUnknown": "This service is not supported.",
+    "storyboard": {
+      "voiceMissing": "No voice is chosen for: {{characters}}. Choose one in the series before the voices are generated."
+    },
+    "script": {
+      "validatedMeanwhile": "The script was validated while a new one was being written: the new script was not applied.",
+      "invalidOutput": "The model returned a script that cannot be used ({{reason}}). Generate it again.",
+      "emptyCast": "Choose at least one character for the episode.",
+      "castNotInSeries": "A character of the episode no longer exists in the series."
+    },
+    "modelUnknown": "This model is not in the catalog ({{provider}} / {{model}}).",
+    "noModel": "The catalog has no model for this step ({{capability}}).",
+    "voiceModelMismatch": "The voice model {{model}} cannot speak with a voice of {{provider}}.",
+    "capabilityMismatch": "This model cannot do this step.",
+    "referenceImageUnreadable": "A reference image cannot be read ({{reason}}). Import it again in the series.",
     "internal": "An unexpected error occurred.",
     "provider": {
       "invalidKey": "The service rejected the API key. Check it in Settings.",

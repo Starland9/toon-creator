@@ -235,7 +235,8 @@
         "style": "Style & bible",
         "characters": "Personnages",
         "sets": "Décors",
-        "branding": "Habillage"
+        "branding": "Habillage",
+        "episodes": "Épisodes"
       }
     },
     "fields": {
@@ -435,6 +436,180 @@
       }
     }
   },
+  "episode": {
+    "back": "Épisodes de la série",
+    "soon": "Cette étape sera bientôt disponible.",
+    "steps": {
+      "label": "Étapes de l'épisode",
+      "idea": "Idée",
+      "script": "Script",
+      "storyboard": "Storyboard",
+      "video": "Vidéo",
+      "montage": "Montage",
+      "export": "Export"
+    },
+    "stages": {
+      "Idea": "Idée",
+      "ScriptDraft": "Script à relire",
+      "ScriptValidated": "Storyboard",
+      "StoryboardValidated": "Vidéo",
+      "Assembly": "Montage",
+      "Exported": "Exporté"
+    },
+    "list": {
+      "title": "Épisodes",
+      "new": "Nouvel épisode",
+      "empty": "Aucun épisode pour le moment. Écrivez une idée : le script est généré dès la création de l'épisode.",
+      "needCharacter": "Ajoutez d'abord un personnage à la série : un épisode a besoin d'au moins un personnage.",
+      "created": "Créé le {{date}}"
+    },
+    "form": {
+      "dialogTitle": "Nouvel épisode",
+      "dialogDescription": "Une idée en quelques phrases, les personnages et le ton : le script s'écrit dès que vous créez l'épisode.",
+      "title": "Titre (facultatif)",
+      "titleHint": "Laissez vide : un titre sera proposé avec le script.",
+      "idea": "Idée",
+      "ideaHint": "Quelques phrases : la situation, la chute, ce qui doit arriver.",
+      "tone": "Ton",
+      "toneHint": "Facultatif : comique absurde, tendre, sec…",
+      "tonePlaceholder": "comique absurde",
+      "duration": "Durée cible",
+      "min": "Durée minimale (secondes)",
+      "max": "Durée maximale (secondes)",
+      "cast": "Personnages",
+      "noVoice_one": "{{names}} n'a pas de voix : choisissez-en une avant de valider le script, sinon les voix ne pourront pas être générées.",
+      "noVoice_other": "{{names}} n'ont pas de voix : choisissez-en une pour chacun avant de valider le script, sinon les voix ne pourront pas être générées.",
+      "autoScript": "Créer l'épisode lance aussitôt l'écriture du script avec votre service de texte (facturé par ce service). Vous le relirez avant de valider.",
+      "submit": "Créer l'épisode"
+    },
+    "idea": {
+      "title": "Idée de l'épisode",
+      "idea": "Idée",
+      "tone": "Ton",
+      "duration": "Durée cible",
+      "durationValue": "{{min}} à {{max}} s",
+      "cast": "Personnages"
+    },
+    "scriptJob": {
+      "running": "Génération du script en cours…",
+      "none": "Le script n'a pas encore été généré.",
+      "failed": "La génération du script a échoué : {{reason}}",
+      "attentionHint": "Vérifiez ce travail dans la liste des travaux avant de relancer.",
+      "retry": "Relancer",
+      "generate": "Générer le script",
+      "openSettings": "Ouvrir les Réglages"
+    },
+    "script": {
+      "title": "Script",
+      "intro": "Relisez et modifiez les plans : tout est enregistré automatiquement, et le coût de l'épisode est recalculé à chaque enregistrement.",
+      "shot": "Plan {{number}}",
+      "drag": "Déplacer le plan",
+      "moveUp": "Monter le plan",
+      "moveDown": "Descendre le plan",
+      "deleteShot": "Supprimer le plan",
+      "addShot": "Ajouter un plan",
+      "description": "Description visuelle",
+      "framing": {
+        "label": "Cadrage",
+        "Wide": "Plan large",
+        "Medium": "Plan moyen",
+        "CloseUp": "Gros plan",
+        "OverShoulder": "Par-dessus l'épaule",
+        "Insert": "Plan d'insert"
+      },
+      "set": "Décor",
+      "noSet": "Aucun décor",
+      "camera": "Mouvement de caméra",
+      "cameraPlaceholder": "Léger travelling avant…",
+      "present": "Personnages présents",
+      "line": "Réplique",
+      "lineText": "Texte de la réplique",
+      "speaker": "Qui parle",
+      "emotion": "Émotion",
+      "emotionPlaceholder": "blasé",
+      "offScreen": "Hors champ",
+      "offScreenHint": "Le personnage parle sans être vu : pas de synchro labiale.",
+      "addLine": "Ajouter une réplique",
+      "removeLine": "Retirer la réplique",
+      "duration": "Durée du plan (secondes)",
+      "seconds": "≈ {{seconds}} s",
+      "durationHint": "Durée estimée de la réplique : la vraie durée est celle de la voix, une fois générée.",
+      "lineTooLong": "Réplique trop longue : {{seconds}} s > {{max}} s. Scindez-la en deux plans.",
+      "lineTooLongShort": "Réplique trop longue pour un seul plan : {{seconds}} s. Scindez-la en deux plans.",
+      "split": "Scinder",
+      "stale": "À régénérer : {{kinds}}",
+      "staleKind": {
+        "voice": "voix",
+        "keyframe": "image clé",
+        "video": "vidéo",
+        "lipsync": "synchro labiale"
+      },
+      "save": {
+        "saved": "Enregistré",
+        "pending": "Modifications non enregistrées",
+        "saving": "Enregistrement…",
+        "incomplete": "Complétez les champs vides pour enregistrer",
+        "error": "Échec de l'enregistrement"
+      },
+      "dnd": {
+        "instructions": "Pour déplacer un plan, appuyez sur la barre d'espace, déplacez-le avec les flèches haut et bas, puis appuyez de nouveau sur la barre d'espace pour le poser. Échap annule.",
+        "start": "Plan {{number}} saisi.",
+        "over": "Au-dessus du plan {{number}}.",
+        "end": "Plan posé à la place du plan {{number}}.",
+        "cancel": "Déplacement annulé."
+      }
+    },
+    "publication": {
+      "title": "Publication TikTok",
+      "intro": "Le texte qui accompagne la vidéo : généré avec le script, modifiable.",
+      "summary": "Résumé de l'épisode",
+      "summaryHint": "Une phrase : elle sert de mémoire à la série, pour que les prochains scripts ne répètent pas cet épisode.",
+      "caption": "Légende",
+      "hashtags": "Hashtags",
+      "hashtagHint": "Entrée pour ajouter, dix au plus.",
+      "addHashtag": "Ajouter un hashtag",
+      "hashtagPlaceholder": "#humour",
+      "hashtagInvalid": "Un hashtag ne contient que des lettres, des chiffres ou _.",
+      "removeHashtag": "Retirer {{tag}}",
+      "aiLabel": "Pensez à cocher « contenu généré par IA » quand vous publiez la vidéo."
+    },
+    "estimate": {
+      "title": "Coût estimé de l'épisode",
+      "nothing": "Rien à générer pour l'instant.",
+      "total": "Total estimé",
+      "projected": "Dépensé, réservé et estimé : {{projected}} sur un plafond de {{cap}}.",
+      "overCap": "L'estimation dépasse le plafond de l'épisode : une génération sera refusée tant que le plafond n'est pas relevé."
+    },
+    "validate": {
+      "intro": "Quand le script vous convient, validez-le : c'est la première pause.",
+      "button": "Valider le script",
+      "title": "Valider le script ?",
+      "body": "Le script est figé, puis les voix et les images clés du storyboard sont générées automatiquement. Vous pourrez le déverrouiller plus tard.",
+      "cost": "Coût estimé du reste de l'épisode : {{total}} (plafond {{cap}}).",
+      "confirm": "Valider"
+    },
+    "readOnly": {
+      "title": "Script validé",
+      "unlock": "Déverrouiller le script",
+      "confirmTitle": "Déverrouiller le script ?",
+      "confirmBody": "Le script redevient modifiable et l'épisode revient à l'étape du script. Les éléments déjà générés qui dépendent de ce que vous modifierez seront marqués à régénérer ; rien n'est régénéré automatiquement.",
+      "confirm": "Déverrouiller",
+      "present": "À l'écran : {{names}}"
+    },
+    "nextStep": {
+      "title": "Le storyboard n'a pas pu démarrer",
+      "hint": "Le script reste validé : corrigez le problème, le storyboard pourra ensuite être lancé.",
+      "chooseVoices": "Choisir les voix"
+    },
+    "violations": {
+      "line": {
+        "text": {
+          "empty": "La réplique est vide : écrivez-la ou retirez-la du plan.",
+          "tooLong": "La réplique est trop longue (au plus {{max}} caractères)."
+        }
+      }
+    }
+  },
   "violations": {
     "name": {
       "empty": "Le nom est obligatoire.",
@@ -520,6 +695,59 @@
     "clear": {
       "invalid": "Ce fichier ne se retire pas ainsi : retirez-le de la liste des fichiers audio."
     },
+    "title": {
+      "empty": "Le titre est obligatoire.",
+      "tooLong": "Le titre est trop long (au plus {{max}} caractères)."
+    },
+    "idea": {
+      "empty": "L'idée est obligatoire.",
+      "tooLong": "L'idée est trop longue (au plus {{max}} caractères)."
+    },
+    "summary": {
+      "tooLong": "Le résumé est trop long (au plus {{max}} caractères)."
+    },
+    "cast": {
+      "tooFew": "Choisissez au moins un personnage.",
+      "duplicate": "Un personnage est choisi deux fois.",
+      "unknown": "Un personnage de l'épisode n'existe plus dans la série."
+    },
+    "minS": {
+      "outOfRange": "La durée minimale doit être comprise entre {{min}} et {{max}} secondes."
+    },
+    "maxS": {
+      "outOfRange": "La durée maximale doit être comprise entre {{min}} et {{max}} secondes.",
+      "belowMin": "La durée maximale ne peut pas être inférieure à la durée minimale ({{min}} s)."
+    },
+    "caption": {
+      "tooLong": "La légende est trop longue (au plus {{max}} caractères)."
+    },
+    "hashtags": {
+      "tooMany": "Il y a trop de hashtags (au plus {{max}}).",
+      "invalid": "Un hashtag doit être un # suivi de lettres, de chiffres ou de _."
+    },
+    "visualDescription": {
+      "empty": "Chaque plan a besoin d'une description visuelle.",
+      "tooLong": "La description visuelle est trop longue (au plus {{max}} caractères)."
+    },
+    "plannedDurationS": {
+      "outOfRange": "La durée d'un plan doit être supérieure à zéro."
+    },
+    "charactersPresent": {
+      "notInCast": "Un personnage présent dans un plan n'est pas dans l'épisode."
+    },
+    "speaker": {
+      "notInCast": "Celui qui parle n'est pas dans l'épisode.",
+      "notPresent": "Celui qui parle à l'écran doit être parmi les personnages présents du plan, sinon la réplique est hors champ."
+    },
+    "setId": {
+      "unknown": "Le décor de ce plan n'existe plus dans la série."
+    },
+    "shots": {
+      "tooFew": "Il faut au moins un plan."
+    },
+    "id": {
+      "duplicate": "Deux plans portent le même identifiant."
+    },
     "unknown": "Une information saisie est invalide ({{code}})."
   },
   "errors": {
@@ -555,6 +783,20 @@
     "noVoiceLibrary": "Ce service n'a pas de bibliothèque de voix.",
     "noVoiceModel": "Le catalogue n'a aucun modèle de voix pour ce service.",
     "providerUnknown": "Ce service n'est pas pris en charge.",
+    "storyboard": {
+      "voiceMissing": "Aucune voix n'est choisie pour : {{characters}}. Choisissez-en une dans la série avant de générer les voix."
+    },
+    "script": {
+      "validatedMeanwhile": "Le script a été validé pendant qu'un nouveau s'écrivait : le nouveau script n'a pas été appliqué.",
+      "invalidOutput": "Le modèle a renvoyé un script inutilisable ({{reason}}). Relancez la génération.",
+      "emptyCast": "Choisissez au moins un personnage pour l'épisode.",
+      "castNotInSeries": "Un personnage de l'épisode n'existe plus dans la série."
+    },
+    "modelUnknown": "Ce modèle n'est pas dans le catalogue ({{provider}} / {{model}}).",
+    "noModel": "Le catalogue n'a aucun modèle pour cette étape ({{capability}}).",
+    "voiceModelMismatch": "Le modèle de voix {{model}} ne peut pas parler avec une voix de {{provider}}.",
+    "capabilityMismatch": "Ce modèle ne sait pas faire cette étape.",
+    "referenceImageUnreadable": "Une image de référence est illisible ({{reason}}). Importez-la de nouveau dans la série.",
     "internal": "Une erreur inattendue s'est produite.",
     "provider": {
       "invalidKey": "Le service a refusé la clé API. Vérifiez-la dans les Réglages.",
