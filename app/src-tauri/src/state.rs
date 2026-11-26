@@ -15,7 +15,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use tauri::{Manager, Runtime};
 use tc_catalog::Catalog;
 use tc_engine::pipeline::register_pipeline_handlers;
-use tc_engine::{AppError, CATALOG_OVERRIDE_FILE, Engine, EngineConfig, EventSink};
+use tc_engine::{
+    AppError, CATALOG_OVERRIDE_FILE, Engine, EngineConfig, EventSink, register_edit_handlers,
+};
 use tc_providers::default_registry_for;
 use tc_secrets::SecretStore;
 use tc_store::settings::{SETTINGS_FILE, load_settings};
@@ -78,6 +80,8 @@ impl Shell {
         };
         match open(&workspace_dir, secret_store.clone(), event_sink).await {
             Ok(app) => {
+                // The subtitles and the cover use the bundled fonts (Luckiest Guy, Montserrat).
+                app.engine.set_fonts_dir(fonts_dir.clone());
                 tracing::info!(
                     workspace = %workspace_dir.display(),
                     media = %app.media.base_url,
@@ -240,6 +244,8 @@ pub fn resolve_workspace_dir(default_dir: &Path) -> PathBuf {
 /// A service that could not start; the application keeps running and `doctor` shows the error.
 pub async fn start_background(engine: &Arc<Engine>) -> Result<(), AppError> {
     register_pipeline_handlers(engine);
+    // The music and sound effects generated for an episode land in it when their job completes.
+    register_edit_handlers(engine);
     engine.start_jobs().await.map(|_| ())
 }
 

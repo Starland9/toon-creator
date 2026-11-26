@@ -51,6 +51,9 @@ L'orchestrateur vérifie chaque tâche (tests, clippy) avant de la cocher et de 
 | T042–T043 Épisode + script (US3 terminé ✅) | ✅ | 7161a64, 9016c2b | 117 tests Rust app + 222 Vitest ; bouton « Scinder » pour les répliques trop longues (FR-012) |
 | T062 CLI `toon` | ✅ | 361b88b | 39 tests ; parcours complet script → storyboard → vidéo → rendu ; une relance n'achète rien |
 | T068 (moteur) Journaux + README + licences | ✅ partiel | 86fff1a | secrets masqués dans les journaux (vérifié par mutation) ; `cargo deny` : licences OK ; branchement shell en cours |
+| T067 Test de bout en bout | ✅ | 4f85911 | plantage simulé (SIGKILL) pendant le suivi des vidéos → reprise : 4 clips facturés au total, pas un de plus ; 15 lignes de dépenses exactes ; rendu final conforme ; audit des clés : 0 |
+| T048–T049 Storyboard (UI) | ✅ | eac07cd, e442239 | 169 tests Rust app + 48 Vitest dédiés ; coût d'une régénération affiché avant lancement (commande ajoutée) |
+| T037–T038 Voix créées/clonées + musiques (US2 terminé ✅) | ✅ | 0dac584, 49c3a64 | 295 Vitest ; consentement et droits vérifiés par mutation |
 | T026–T028 Vérification des clés | ✅ | 86d7179, 70c8b30, 3088621 | 157 tests fournisseurs (TDD) ; les clés collées sont nettoyées (retours à la ligne) |
 
 ## Écarts de méthode

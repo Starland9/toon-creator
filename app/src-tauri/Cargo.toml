@@ -37,6 +37,8 @@ tc-catalog = { workspace = true, features = ["specta"] }
 tc-domain = { workspace = true, features = ["specta"] }
 tc-engine = { workspace = true }
 tc-providers = { workspace = true }
+# The timeline the editing screen draws derives `specta::Type` (feature `specta`).
+tc-render = { workspace = true, features = ["specta"] }
 tc-secrets = { workspace = true }
 tc-store = { workspace = true }
 
@@ -56,6 +58,8 @@ uuid = { workspace = true, features = ["v4"] }
 [dev-dependencies]
 async-trait = { workspace = true }
 tc-testkit = { workspace = true }
+# `testing`: `FakeAdapter`, a scripted provider for the voice design and cloning tests.
+tc-providers = { workspace = true, features = ["testing"] }
 reqwest = { workspace = true }
 tempfile = { workspace = true }
 wiremock = { workspace = true }

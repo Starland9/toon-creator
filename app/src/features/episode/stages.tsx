@@ -1,47 +1,31 @@
-import { Hourglass } from "lucide-react";
-import { useTranslation } from "react-i18next";
 import type { Episode, Series } from "@/bindings";
+import { EditView } from "./EditView";
+import { ExportPanel } from "./ExportPanel";
 import type { StepId } from "./script";
+import { VideoView } from "./VideoView";
 
 /** What the view of a step receives. */
 export interface StageViewProps {
   series: Series;
   episode: Episode;
+  /** Goes to another step of the episode (the video view sends the user to the montage). */
+  onOpenStep?: (step: StepId) => void;
 }
 
-function ComingSoon({ step }: { step: StepId }) {
-  const { t } = useTranslation();
-  return (
-    <section
-      aria-label={t(`episode.steps.${step}`)}
-      className="flex flex-col items-start gap-2 rounded-xl border border-dashed p-8"
-    >
-      <Hourglass className="size-6 text-muted-foreground" aria-hidden="true" />
-      <h2 className="text-lg font-semibold tracking-tight">{t(`episode.steps.${step}`)}</h2>
-      <p className="text-muted-foreground">{t("episode.soon")}</p>
-    </section>
-  );
+// The views of the steps that come after the storyboard: `EpisodePage` renders them for the
+// stage the episode is at.
+
+/** Video and lip-sync: the clip of every shot, then the lip-sync of the shots that speak (US5). */
+export function VideoStage({ series, episode, onOpenStep }: StageViewProps) {
+  return <VideoView series={series} episode={episode} onOpenStep={onOpenStep} />;
 }
 
-// The views of the steps that come after the script. Each one is a placeholder that the task
-// which builds the step replaces: `EpisodePage` renders them for the stage the episode is at.
-
-/** Storyboard (voices and key images). Replaced by `StoryboardView` (US4). */
-export function StoryboardStage(_props: StageViewProps) {
-  return <ComingSoon step="storyboard" />;
+/** Montage: the timeline, the preview, the inspector, the music and the export (US6). */
+export function MontageStage({ series, episode }: StageViewProps) {
+  return <EditView series={series} episode={episode} />;
 }
 
-/** Video and lip-sync. Replaced by the video view (US5). */
-export function VideoStage(_props: StageViewProps) {
-  return <ComingSoon step="video" />;
-}
-
-/** Montage. Replaced by the editing view (US6). */
-export function MontageStage(_props: StageViewProps) {
-  return <ComingSoon step="montage" />;
-}
-
-/** Export. Replaced by the export view (US6). */
-export function ExportStage(_props: StageViewProps) {
-  return <ComingSoon step="export" />;
+/** Export: the cover and the export itself, once the episode has been exported (US6). */
+export function ExportStage({ series, episode }: StageViewProps) {
+  return <ExportPanel seriesId={series.id} episode={episode} />;
 }

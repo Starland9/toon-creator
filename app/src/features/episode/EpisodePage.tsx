@@ -12,8 +12,9 @@ import { IdeaView } from "./IdeaView";
 import { ScriptEditor } from "./ScriptEditor";
 import { ScriptReadOnly } from "./ScriptReadOnly";
 import { StageStepper } from "./StageStepper";
+import { StoryboardView } from "./StoryboardView";
 import { currentStep, isScriptLocked, type StepId } from "./script";
-import { ExportStage, MontageStage, StoryboardStage, VideoStage } from "./stages";
+import { ExportStage, MontageStage, VideoStage } from "./stages";
 
 /**
  * `/series/:seriesId/episodes/:episodeId`: one episode, from its idea to its export. The page
@@ -76,7 +77,11 @@ function EpisodeView({ series, episode, warnings }: EpisodeViewProps) {
   // What the user picked to look at, for the stage they picked it at: the page follows the
   // pipeline again as soon as the stage changes.
   const [picked, setPicked] = useState<{ stage: string; step: StepId } | null>(null);
-  const [nextStep, setNextStep] = useState<AppError | null>(null);
+  // The step that could not start after a validation, and why (the validation stands).
+  const [nextStep, setNextStep] = useState<{
+    step: "storyboard" | "video";
+    error: AppError;
+  } | null>(null);
   const view = picked && picked.stage === stage ? picked.step : currentStep(stage);
   // The error of the script that did not start, sent by the form that created the episode.
   const startError = (location.state as { scriptError?: AppError } | null)?.scriptError ?? null;
@@ -109,7 +114,12 @@ function EpisodeView({ series, episode, warnings }: EpisodeViewProps) {
       ) : null}
 
       {nextStep ? (
-        <NextStepNotice seriesId={series.id} error={nextStep} onDismiss={() => setNextStep(null)} />
+        <NextStepNotice
+          seriesId={series.id}
+          step={nextStep.step}
+          error={nextStep.error}
+          onDismiss={() => setNextStep(null)}
+        />
       ) : null}
 
       <StepBody
@@ -118,7 +128,13 @@ function EpisodeView({ series, episode, warnings }: EpisodeViewProps) {
         episode={episode}
         warnings={warnings}
         startError={startError}
-        onValidated={(validation) => setNextStep(validation.nextStep)}
+        onScriptValidated={(validation) =>
+          setNextStep(validation.nextStep && { step: "storyboard", error: validation.nextStep })
+        }
+        onStoryboardValidated={(validation) =>
+          setNextStep(validation.nextStep && { step: "video", error: validation.nextStep })
+        }
+        onOpenStep={(step) => setPicked({ stage, step })}
       />
     </>
   );
@@ -130,14 +146,18 @@ function StepBody({
   episode,
   warnings,
   startError,
-  onValidated,
+  onScriptValidated,
+  onStoryboardValidated,
+  onOpenStep,
 }: {
   view: StepId;
   series: Series;
   episode: Episode;
   warnings: ScriptWarning[];
   startError: AppError | null;
-  onValidated: (validation: { nextStep: AppError | null }) => void;
+  onScriptValidated: (validation: { nextStep: AppError | null }) => void;
+  onStoryboardValidated: (validation: { nextStep: AppError | null }) => void;
+  onOpenStep: (step: StepId) => void;
 }) {
   const stage = episode.stage ?? "Idea";
   switch (view) {
@@ -151,13 +171,15 @@ function StepBody({
           series={series}
           episode={episode}
           warnings={warnings}
-          onValidated={onValidated}
+          onValidated={onScriptValidated}
         />
       );
     case "storyboard":
-      return <StoryboardStage series={series} episode={episode} />;
+      return (
+        <StoryboardView series={series} episode={episode} onValidated={onStoryboardValidated} />
+      );
     case "video":
-      return <VideoStage series={series} episode={episode} />;
+      return <VideoStage series={series} episode={episode} onOpenStep={onOpenStep} />;
     case "montage":
       return <MontageStage series={series} episode={episode} />;
     case "export":
@@ -166,15 +188,17 @@ function StepBody({
 }
 
 /**
- * The script is validated but the storyboard did not start (FR-014): says why, and where to fix
- * it. The validation stands.
+ * A step was validated but the one that follows did not start (FR-014): the storyboard after the
+ * script, the video after the storyboard. Says why, and where to fix it. The validation stands.
  */
 function NextStepNotice({
   seriesId,
+  step,
   error,
   onDismiss,
 }: {
   seriesId: string;
+  step: "storyboard" | "video";
   error: AppError;
   onDismiss: () => void;
 }) {
@@ -186,9 +210,13 @@ function NextStepNotice({
     >
       <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="font-medium">{t("episode.nextStep.title")}</p>
+        <p className="font-medium">
+          {t(step === "video" ? "episode.nextStep.videoTitle" : "episode.nextStep.title")}
+        </p>
         <p>{errorMessage(t, error)}</p>
-        <p className="text-muted-foreground">{t("episode.nextStep.hint")}</p>
+        <p className="text-muted-foreground">
+          {t(step === "video" ? "episode.nextStep.videoHint" : "episode.nextStep.hint")}
+        </p>
         {error.i18nKey === "errors.storyboard.voiceMissing" ? (
           <Link
             to={`/series/${seriesId}?tab=characters`}

@@ -17,15 +17,17 @@ pub mod events;
 pub mod media_server;
 pub mod state;
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use specta_typescript::Typescript;
 use tauri::{Manager, RunEvent};
 use tauri_specta::{Builder, collect_commands};
 use tc_engine::AppError;
+use tc_engine::logging::{LoggingGuard, RedactingMakeWriter};
 use tracing_subscriber::EnvFilter;
 
-use crate::commands::{episode, series, settings, system};
+use crate::commands::{edit, episode, jobs, ledger, pipeline, series, settings, system, voices};
 use crate::events::TauriEventSink;
 use crate::state::{Shell, ShellConfig};
 
@@ -53,6 +55,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             settings::provider_delete_key,
             settings::catalog_list,
             settings::catalog_warnings,
+            settings::catalog_reload,
             settings::default_model_get,
             settings::default_model_set,
             series::series_list,
@@ -78,6 +81,15 @@ fn specta_builder() -> Builder<tauri::Wry> {
             series::voices_list,
             series::estimate_voice_preview,
             series::voice_preview,
+            voices::voice_design_estimate,
+            voices::voice_design_previews,
+            voices::voice_design_save,
+            voices::voice_clone,
+            voices::audio_files_durations,
+            voices::series_music_import,
+            voices::series_music_remove,
+            voices::series_music_estimate,
+            voices::series_music_generate,
             episode::episode_list,
             episode::episode_create,
             episode::episode_get,
@@ -86,6 +98,31 @@ fn specta_builder() -> Builder<tauri::Wry> {
             episode::script_update,
             episode::script_validate,
             episode::script_unlock,
+            pipeline::storyboard_generate,
+            pipeline::storyboard_estimate,
+            pipeline::element_estimate,
+            pipeline::storyboard_validate,
+            pipeline::video_generate,
+            pipeline::element_regenerate,
+            pipeline::take_select,
+            pipeline::take_import,
+            pipeline::budget_raise,
+            pipeline::episode_folder,
+            jobs::jobs_list,
+            jobs::job_cancel,
+            jobs::job_resolve_ambiguous,
+            ledger::ledger_episode,
+            ledger::ledger_series,
+            edit::timeline_get,
+            edit::edit_update,
+            edit::media_import,
+            edit::media_estimate,
+            edit::music_generate,
+            edit::sfx_generate,
+            edit::preview_render,
+            edit::export_render,
+            edit::cover_preview,
+            edit::render_cancel,
         ])
         // The payloads of the engine's events (`job://updated`...): events are not commands, so
         // they are registered by hand to reach `bindings.ts`.
@@ -113,17 +150,53 @@ fn export_bindings(
     builder.export(Typescript::default(), path)
 }
 
-/// Logs to the terminal: `RUST_LOG=debug` for more, `info` by default.
-fn init_tracing() {
-    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-    // Fails only when a subscriber is already installed (tests): keep that one.
-    let _ = tracing_subscriber::fmt().with_env_filter(filter).try_init();
+/// The folder of the log files: `logs/` of the workspace the shell is about to open (the same one
+/// [`Shell::start`] opens). `None` when even the default location is unknown.
+fn logs_dir_of(default_workspace_dir: &Result<PathBuf, AppError>) -> Option<PathBuf> {
+    let default_dir = default_workspace_dir.as_ref().ok()?;
+    Some(state::resolve_workspace_dir(default_dir).join(tc_store::workspace::LOGS_DIR))
+}
+
+/// Installs the logging (T068): a daily rotating file in `logs_dir` and the terminal, every line
+/// redacted (constitution II). `RUST_LOG` sets the filter. The returned guard must live as long as
+/// the application: dropping it stops the file writer.
+///
+/// When the file cannot be opened the terminal alone gets the logs (still redacted) and the
+/// reason is logged there: the application starts anyway.
+fn install_logging(logs_dir: Option<&Path>) -> Option<LoggingGuard> {
+    let level_env = std::env::var("RUST_LOG").ok();
+    let level_env = level_env.as_deref();
+    let failure = match logs_dir {
+        Some(dir) => match tc_engine::logging::init_logging(dir, level_env) {
+            Ok(guard) => return Some(guard),
+            Err(error) => Some(error),
+        },
+        None => None,
+    };
+    install_stderr_logging(level_env);
+    if let Some(error) = failure {
+        tracing::warn!(%error, "the log file cannot be used: logging to the terminal only");
+    }
+    None
+}
+
+/// The terminal-only logging of [`install_logging`]: no file, same redaction.
+fn install_stderr_logging(level_env: Option<&str>) {
+    let filter = level_env
+        .and_then(|spec| EnvFilter::try_new(spec).ok())
+        .unwrap_or_else(|| EnvFilter::new(tc_engine::logging::DEFAULT_FILTER));
+    // Fails only when a subscriber is already installed: keep that one.
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_ansi(false)
+        .with_writer(RedactingMakeWriter::new(std::io::stderr))
+        .try_init();
 }
 
 /// Opens the engine and the media server. Never fails: see [`Shell::start`].
-fn start_shell(app: &tauri::App) -> Shell {
+fn start_shell(app: &tauri::App, default_workspace_dir: Result<PathBuf, AppError>) -> Shell {
     let config = ShellConfig {
-        default_workspace_dir: tc_store::workspace::default_workspace_dir().map_err(AppError::from),
+        default_workspace_dir,
         fonts_dir: state::fonts_dir(app),
         secret_store: tc_secrets::from_env(),
         event_sink: Arc::new(TauriEventSink::new(app.handle().clone())),
@@ -137,7 +210,6 @@ fn start_shell(app: &tauri::App) -> Shell {
 ///
 /// Panics if the bindings cannot be exported (debug builds only) or if Tauri fails to start.
 pub fn run() {
-    init_tracing();
     let builder = specta_builder();
 
     // Keep `app/src/bindings.ts` in sync every time a debug build starts.
@@ -150,8 +222,14 @@ pub fn run() {
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);
+            // Logging first, in the workspace the shell then opens: its own start is logged too.
+            let default_workspace_dir =
+                tc_store::workspace::default_workspace_dir().map_err(AppError::from);
+            if let Some(guard) = install_logging(logs_dir_of(&default_workspace_dir).as_deref()) {
+                app.manage(guard);
+            }
             // The window opens even when the engine could not start: the UI shows why.
-            app.manage(start_shell(app));
+            app.manage(start_shell(app, default_workspace_dir));
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -169,6 +247,32 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_logs_go_to_the_workspace_the_shell_opens() {
+        let default_dir = tempfile::tempdir().expect("temp dir");
+        assert_eq!(
+            logs_dir_of(&Ok(default_dir.path().to_owned())),
+            Some(default_dir.path().join("logs"))
+        );
+
+        // The settings of the default location may designate another workspace.
+        let elsewhere = tempfile::tempdir().expect("temp dir");
+        let settings = serde_json::json!({ "workspaceDir": elsewhere.path().to_str().unwrap() });
+        std::fs::write(
+            default_dir.path().join("settings.json"),
+            settings.to_string(),
+        )
+        .expect("settings");
+        assert_eq!(
+            logs_dir_of(&Ok(default_dir.path().to_owned())),
+            Some(elsewhere.path().join("logs"))
+        );
+
+        // No home folder: no file, the terminal alone gets the logs.
+        let unknown = Err(AppError::internal("no home"));
+        assert_eq!(logs_dir_of(&unknown), None);
+    }
 
     /// Regenerates `app/src/bindings.ts` without opening a window:
     /// `cargo test -p toon-creator-app`.
@@ -191,8 +295,17 @@ mod tests {
             "providerDeleteKey",
             "catalogList",
             "catalogWarnings",
+            "catalogReload",
             "defaultModelGet",
             "defaultModelSet",
+            // The spending commands (US7).
+            "ledgerEpisode",
+            "ledgerSeries",
+            "export type LedgerSummary",
+            "export type LedgerEntry",
+            "export type LedgerAmounts",
+            "export type EstimateVsActual",
+            "export type EpisodeSpend",
             // The series, characters, sets, branding and voices commands (US2).
             "seriesList",
             "seriesCreate",
@@ -226,6 +339,41 @@ mod tests {
             "scriptUpdate",
             "scriptValidate",
             "scriptUnlock",
+            // The storyboard, takes, budget and jobs commands (US4).
+            "storyboardGenerate",
+            "storyboardEstimate",
+            "elementEstimate",
+            "storyboardValidate",
+            "elementRegenerate",
+            "takeSelect",
+            "takeImport",
+            "budgetRaise",
+            "episodeFolder",
+            "jobsList",
+            "jobCancel",
+            "jobResolveAmbiguous",
+            // The editing, music and export commands (US6).
+            "timelineGet",
+            "editUpdate",
+            "mediaImport",
+            "mediaEstimate",
+            "musicGenerate",
+            "sfxGenerate",
+            "previewRender",
+            "exportRender",
+            "coverPreview",
+            "renderCancel",
+            "export type Timeline",
+            "export type SegmentKind",
+            "export type EditPatch",
+            "export type SubtitlePatch",
+            "export type CoverPatch",
+            "export type MediaGeneration",
+            "export type ImportedMedia",
+            "export type CoverPreview",
+            "export type RegenerateOutcome",
+            "export type StoryboardValidation",
+            "export type ResolveAction",
             "export type EpisodeSummary",
             "export type EpisodeDetail",
             "export type EpisodeCreated",

@@ -663,13 +663,13 @@ describe("EpisodePage: the steps and the budget", () => {
     );
   });
 
-  it("leaves the steps that are not there yet as a placeholder, as the stage moves on", async () => {
+  it("follows the stage to the video step, and lets the user go back to a step behind", async () => {
     const user = userEvent.setup();
     renderEpisode(makeEpisode({ stage: "StoryboardValidated" }));
 
     const steps = await screen.findByRole("navigation", { name: "Étapes de l'épisode" });
     expect(within(steps).getByRole("button", { current: "step" })).toHaveTextContent("Vidéo");
-    expect(await screen.findByText(/bientôt/i)).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Étape vidéo" })).toBeInTheDocument();
     // What is ahead cannot be opened; what is behind can.
     expect(within(steps).getByRole("button", { name: /Montage/ })).toBeDisabled();
     await user.click(within(steps).getByRole("button", { name: /Script/ }));

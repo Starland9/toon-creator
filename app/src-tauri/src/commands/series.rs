@@ -278,8 +278,9 @@ impl From<BrandingPatch> for engine_series::BrandingPatch {
     }
 }
 
-/// Seconds, for the commands that answer with a duration. In TypeScript it is a plain `number`.
-#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, Type)]
+/// Seconds, for the commands that take or answer with a duration. In TypeScript it is a plain
+/// `number` (a bare `f32` argument would be typed `number | null`).
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, Deserialize, Type)]
 #[serde(transparent)]
 pub struct Seconds(#[specta(type = Number)] pub f32);
 

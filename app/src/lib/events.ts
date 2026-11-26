@@ -14,7 +14,7 @@ import type {
 } from "@/bindings";
 import i18n from "@/i18n";
 import { queryKeys } from "@/lib/ipc";
-import { upsertJob } from "@/lib/jobs";
+import { rememberJob } from "@/lib/jobs";
 import { formatUsd } from "@/lib/money";
 
 /** The events of the engine, by name (contracts/tauri-commands.md « Événements »). */
@@ -150,13 +150,7 @@ export const useRenderStore = create<RenderStoreState>()((set) => ({
 
 /** `job://updated`: the job joins the jobs cache, and its episode (new take, new cost) reloads. */
 export function handleJobUpdated(queryClient: QueryClient, job: JobDto): void {
-  queryClient.setQueryData<JobDto[]>(queryKeys.jobs(), (jobs) => upsertJob(jobs, job));
-  // Filtered lists (`{ episodeId }`...) cannot be patched without knowing the filter: reload them.
-  void queryClient.invalidateQueries({
-    queryKey: ["jobs"],
-    predicate: (query) => JSON.stringify(query.queryKey) !== JSON.stringify(queryKeys.jobs()),
-  });
-  void queryClient.invalidateQueries({ queryKey: queryKeys.episode(job.episodeId) });
+  rememberJob(queryClient, job);
 }
 
 /** `episode://updated`: `episode.json` was written, the screens reload it. */

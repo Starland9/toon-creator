@@ -60,6 +60,13 @@ export const commands = {
 	 */
 	catalogWarnings: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("catalog_warnings", undefined, options),
 	/**
+	 *  Reads `<workspace>/catalog.override.json` again and merges it with the embedded catalog (US8,
+	 *  SC-009), with no restart: the models the file adds are offered at once. Returns what was wrong
+	 *  with it, as `catalog_warnings` does (an invalid entry is ignored on its own, a malformed file
+	 *  as a whole, a missing file is normal). Free: no service is called.
+	 */
+	catalogReload: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("catalog_reload", undefined, options),
+	/**
 	 *  The model used for a step when nothing says otherwise: the user's choice, else the catalog's.
 	 *  `null` when the catalog has no model for that step. Its service may not be connected.
 	 */
@@ -145,6 +152,58 @@ export const commands = {
 	 *  was already made: then it is free and `cached` is true).
 	 */
 	voicePreview: (providerId: string, voiceId: string, text: string, settings: VoiceSettings, options?: InvokeOptions) => __TAURI_INVOKE<VoicePreview>("voice_preview", { providerId, voiceId, text, settings }, options),
+	/**
+	 *  What designing the voices of `description` will cost (free to ask). Show it before
+	 *  `voice_design_previews`. `sampleText` is what the voices say (100 to 1000 characters); `null`
+	 *  or blank, the service writes one and the price is the one of the longest text.
+	 */
+	voiceDesignEstimate: (providerId: string, sampleText: string | null, options?: InvokeOptions) => __TAURI_INVOKE<UsdMicros>("voice_design_estimate", { providerId, sampleText }, options),
+	/**
+	 *  The voices a voice service proposes for a description (20 to 1000 characters), each with a
+	 *  sample saved under `previews/` to listen to (paid: the estimate is `costEstimate`, shown
+	 *  before). Never retried. `Provider` errors carry `params.providerCode`: `plan_insufficient`
+	 *  when the plan of the user does not include the feature.
+	 */
+	voiceDesignPreviews: (providerId: string, description: string, sampleText: string | null, options?: InvokeOptions) => __TAURI_INVOKE<VoiceDesignPreviews>("voice_design_previews", { providerId, description, sampleText }, options),
+	/**
+	 *  Keeps one of the proposed voices under a name (it takes a voice slot of the plan of the user)
+	 *  and gives it to the character.
+	 */
+	voiceDesignSave: (seriesId: SeriesId, characterId: CharacterId, providerId: string, generatedVoiceId: string, voiceName: string, description: string, options?: InvokeOptions) => __TAURI_INVOKE<Series>("voice_design_save", { seriesId, characterId, providerId, generatedVoiceId, voiceName, description }, options),
+	/**
+	 *  Creates a voice from recordings of a person (at least 10 s in total, MP3, WAV or M4A) and gives
+	 *  it to the character. Refused with a `Validation` error (`consent.required`) unless the user
+	 *  confirmed that the person agreed; the recordings are copied into the series with the proof.
+	 *  `Provider` errors carry `params.providerCode`: `plan_insufficient`,
+	 *  `voice_requires_verification`.
+	 */
+	voiceClone: (seriesId: SeriesId, characterId: CharacterId, providerId: string, voiceName: string, samplePaths: string[], consent: CloneConsentInput, options?: InvokeOptions) => __TAURI_INVOKE<Series>("voice_clone", { seriesId, characterId, providerId, voiceName, samplePaths, consent }, options),
+	/**
+	 *  The length, in seconds, of audio files the user has just chosen (free, nothing is imported):
+	 *  one answer per path, in order. A file that cannot be read, or has no sound, has `null`: the
+	 *  engine refuses it when it is imported. Without ffmpeg every answer is `null`.
+	 */
+	audioFilesDurations: (paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<(Seconds | null)[]>("audio_files_durations", { paths }, options),
+	/**
+	 *  Adds a music file (MP3, WAV or M4A) of the user to the series (at most 5). Refused with a
+	 *  `Validation` error (`rights.required`) unless the user confirmed that they have the rights.
+	 */
+	seriesMusicImport: (seriesId: SeriesId, path: string, title: string, rightsConfirmed: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Series>("series_music_import", { seriesId, path, title, rightsConfirmed }, options),
+	/**
+	 *  Forgets the music `index` (from 0) of the series and deletes its file. The episodes that took
+	 *  it keep their own copy.
+	 */
+	seriesMusicRemove: (seriesId: SeriesId, index: number, options?: InvokeOptions) => __TAURI_INVOKE<Series>("series_music_remove", { seriesId, index }, options),
+	/**
+	 *  What generating a music of `durationS` seconds will cost (free to ask). Show it before
+	 *  `series_music_generate`.
+	 */
+	seriesMusicEstimate: (durationS: number | null, options?: InvokeOptions) => __TAURI_INVOKE<UsdMicros>("series_music_estimate", { durationS }, options),
+	/**
+	 *  Generates an instrumental music from a description (paid: the estimate is shown before, the
+	 *  call is never retried) and adds it to the series (at most 5).
+	 */
+	seriesMusicGenerate: (seriesId: SeriesId, prompt: string, durationS: number | null, title: string, options?: InvokeOptions) => __TAURI_INVOKE<GeneratedMusic>("series_music_generate", { seriesId, prompt, durationS, title }, options),
 	/**  The episodes of a series, oldest first. */
 	episodeList: (seriesId: SeriesId, options?: InvokeOptions) => __TAURI_INVOKE<EpisodeSummary[]>("episode_list", { seriesId }, options),
 	/**
@@ -180,6 +239,142 @@ export const commands = {
 	 *  user then changes is flagged « to regenerate ».
 	 */
 	scriptUnlock: (seriesId: SeriesId, episodeId: EpisodeId, options?: InvokeOptions) => __TAURI_INVOKE<Episode>("script_unlock", { seriesId, episodeId }, options),
+	/**
+	 *  Queues the voice of every line and the key image of every shot that has none (idempotent: what
+	 *  is current, or already in the queue, is left alone, so it also starts again what the cap or a
+	 *  missing key had stopped). Returns the jobs it queued.
+	 */
+	storyboardGenerate: (seriesId: SeriesId, episodeId: EpisodeId, options?: InvokeOptions) => __TAURI_INVOKE<JobId[]>("storyboard_generate", { seriesId, episodeId }, options),
+	/**
+	 *  What the video and the lip-sync of the shots that are left will cost: the amount the user
+	 *  confirms to validate the storyboard. Free; recomputed at every call.
+	 */
+	storyboardEstimate: (seriesId: SeriesId, episodeId: EpisodeId, options?: InvokeOptions) => __TAURI_INVOKE<UsdMicros>("storyboard_estimate", { seriesId, episodeId }, options),
+	/**
+	 *  What making a new voice, key image, clip or lip-sync of a shot would cost: the number the
+	 *  regeneration dialog shows before the user confirms. Free, and the same figure
+	 *  `element_regenerate` then returns.
+	 *  `prompt_override` is the text to say (it changes the price of a voice); `model_override` the
+	 *  model to use instead of the default one.
+	 */
+	elementEstimate: (seriesId: SeriesId, episodeId: EpisodeId, shotId: ShotId, kind: TakeKind, promptOverride: string | null, modelOverride: ModelRef | null, options?: InvokeOptions) => __TAURI_INVOKE<UsdMicros>("element_estimate", { seriesId, episodeId, shotId, kind, promptOverride, modelOverride }, options),
+	/**
+	 *  Validates the storyboard (the second pause): every shot needs its voice and its key image, and
+	 *  `confirm_cost_usd_micros` must cover the estimate of the video step. The video step then
+	 *  starts by itself; `nextStep` tells why it could not.
+	 */
+	storyboardValidate: (seriesId: SeriesId, episodeId: EpisodeId, confirmCostUsdMicros: UsdMicros, options?: InvokeOptions) => __TAURI_INVOKE<StoryboardValidation>("storyboard_validate", { seriesId, episodeId, confirmCostUsdMicros }, options),
+	/**
+	 *  Launches the video step (US5): a clip for every shot that has none, then, as each clip
+	 *  arrives, the lip-sync of the shots whose line is spoken on screen. Idempotent: what is current,
+	 *  or already in the queue, is left alone, so it is also how the user **resumes** after raising
+	 *  the cap, topping up an account or connecting a service. Returns the jobs it queued; when the
+	 *  cap (or anything else) refuses a job it rejects, and the `launched` parameter of the error
+	 *  names the jobs that were queued before the refusal (they run).
+	 */
+	videoGenerate: (seriesId: SeriesId, episodeId: EpisodeId, options?: InvokeOptions) => __TAURI_INVOKE<JobId[]>("video_generate", { seriesId, episodeId }, options),
+	/**
+	 *  Makes a new take of one element of one shot (a voice, a key image, a clip, a lip-sync): the
+	 *  previous takes stay. `prompt_override` replaces the prompt (or the spoken text, for a voice),
+	 *  `model_override` picks another model. Only that element is billed; the estimate is returned.
+	 */
+	elementRegenerate: (seriesId: SeriesId, episodeId: EpisodeId, shotId: ShotId, kind: TakeKind, promptOverride: string | null, modelOverride: ModelRef | null, options?: InvokeOptions) => __TAURI_INVOKE<RegenerateOutcome>("element_regenerate", { seriesId, episodeId, shotId, kind, promptOverride, modelOverride }, options),
+	/**  Makes `take_id` the take in use for `kind` in the shot. */
+	takeSelect: (seriesId: SeriesId, episodeId: EpisodeId, shotId: ShotId, kind: TakeKind, takeId: TakeId, options?: InvokeOptions) => __TAURI_INVOKE<Episode>("take_select", { seriesId, episodeId, shotId, kind, takeId }, options),
+	/**
+	 *  Copies the user's own key image or clip into the shot: free, and at once the take in use. A
+	 *  clip replaces the video step of the shot. `path` is absolute.
+	 */
+	takeImport: (seriesId: SeriesId, episodeId: EpisodeId, shotId: ShotId, kind: TakeKind, path: string, options?: InvokeOptions) => __TAURI_INVOKE<Episode>("take_import", { seriesId, episodeId, shotId, kind, path }, options),
+	/**
+	 *  Raises (or changes) the spending cap of the episode: the explicit action that unblocks a
+	 *  generation the cap refused.
+	 */
+	budgetRaise: (seriesId: SeriesId, episodeId: EpisodeId, newCap: UsdMicros, options?: InvokeOptions) => __TAURI_INVOKE<Episode>("budget_raise", { seriesId, episodeId, newCap }, options),
+	/**
+	 *  The folder of an episode, relative to the workspace (`series/<slug>-<id8>/episodes/<slug>-<id8>`).
+	 *  The files of the takes (`takes/<shotId>/...`) are relative to it: put it in front of one to get
+	 *  the path the media server serves.
+	 */
+	episodeFolder: (seriesId: SeriesId, episodeId: EpisodeId, options?: InvokeOptions) => __TAURI_INVOKE<string>("episode_folder", { seriesId, episodeId }, options),
+	/**  The jobs, oldest first, of one episode and/or in some states (`null` = no filter). */
+	jobsList: (episodeId: EpisodeId | null, states: JobState[] | null, options?: InvokeOptions) => __TAURI_INVOKE<JobDto[]>("jobs_list", { episodeId, states }, options),
+	/**
+	 *  Cancels a job that is queued or at the provider (the provider is asked to cancel it). A job
+	 *  being sent or downloaded cannot be stopped without losing what is being paid for: `Conflict`.
+	 */
+	jobCancel: (jobId: JobId, options?: InvokeOptions) => __TAURI_INVOKE<JobDto>("job_cancel", { jobId }, options),
+	/**
+	 *  Settles a job in `needs_attention`. `retry` risks paying twice (the user confirmed it first);
+	 *  `abandon` gives up.
+	 */
+	jobResolveAmbiguous: (jobId: JobId, action: ResolveAction, options?: InvokeOptions) => __TAURI_INVOKE<JobDto>("job_resolve_ambiguous", { jobId, action }, options),
+	/**
+	 *  What an episode cost (FR-024): the total, the detail by step and by service, every line of the
+	 *  ledger and the gap between estimated and real costs. `NotFound` when the series or the
+	 *  episode does not exist.
+	 */
+	ledgerEpisode: (seriesId: SeriesId, episodeId: EpisodeId, options?: InvokeOptions) => __TAURI_INVOKE<LedgerSummary>("ledger_episode", { seriesId, episodeId }, options),
+	/**
+	 *  The spending page of a series: every episode with what it cost and its cap, oldest first.
+	 *  `NotFound` when the series does not exist.
+	 */
+	ledgerSeries: (seriesId: SeriesId, options?: InvokeOptions) => __TAURI_INVOKE<EpisodeSpend[]>("ledger_series", { seriesId }, options),
+	/**
+	 *  The timeline of the episode: its segments, voices, sound effects, music, subtitles and logo,
+	 *  in seconds. Free. Paths are relative to the **episode** folder (shots, voices, sounds, music)
+	 *  or to the **series** folder (branding).
+	 */
+	timelineGet: (seriesId: SeriesId, episodeId: EpisodeId, options?: InvokeOptions) => __TAURI_INVOKE<Timeline>("timeline_get", { seriesId, episodeId }, options),
+	/**
+	 *  Applies the decisions of the user (trim, volumes, subtitles, music, branding, cover, sound
+	 *  cues) and returns the episode as saved. The patch is checked as a whole: when something is
+	 *  wrong nothing is written and `params.violations` lists every fault. Free.
+	 */
+	editUpdate: (seriesId: SeriesId, episodeId: EpisodeId, patch: EditPatch, options?: InvokeOptions) => __TAURI_INVOKE<Episode>("edit_update", { seriesId, episodeId, patch }, options),
+	/**
+	 *  Copies a sound file of the user into the episode: music (it becomes the music of the episode)
+	 *  or a sound effect. `rights_confirmed` must be `true` ("I have the rights"), else the import is
+	 *  refused.
+	 */
+	mediaImport: (seriesId: SeriesId, episodeId: EpisodeId, kind: TakeKind, path: string, rightsConfirmed: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ImportedMedia>("media_import", { seriesId, episodeId, kind, path, rightsConfirmed }, options),
+	/**
+	 *  What generating `duration_s` seconds of music (`kind` = `Music`) or of a sound effect (`Sfx`)
+	 *  will cost. Free: shown before the user launches the generation.
+	 */
+	mediaEstimate: (seriesId: SeriesId, episodeId: EpisodeId, kind: TakeKind, durationS: Seconds, options?: InvokeOptions) => __TAURI_INVOKE<UsdMicros>("media_estimate", { seriesId, episodeId, kind, durationS }, options),
+	/**
+	 *  Queues the generation of an instrumental music for the episode (paid: the estimate is
+	 *  returned and held against the cap). When it completes it becomes the music of the episode.
+	 */
+	musicGenerate: (seriesId: SeriesId, episodeId: EpisodeId, prompt: string, durationS: Seconds, options?: InvokeOptions) => __TAURI_INVOKE<MediaGeneration>("music_generate", { seriesId, episodeId, prompt, durationS }, options),
+	/**
+	 *  Queues the generation of a sound effect for a shot, to start `at_s` seconds into the shot
+	 *  (paid, like [`music_generate`]). When it completes the cue is added to the shot.
+	 */
+	sfxGenerate: (seriesId: SeriesId, episodeId: EpisodeId, shotId: ShotId, prompt: string, durationS: Seconds, atS: Seconds, options?: InvokeOptions) => __TAURI_INVOKE<MediaGeneration>("sfx_generate", { seriesId, episodeId, shotId, prompt, durationS, atS }, options),
+	/**
+	 *  Starts a fast preview (540x960, `render/preview.mp4`) in the background and returns the id of
+	 *  the render. Free.
+	 */
+	previewRender: (seriesId: SeriesId, episodeId: EpisodeId, options?: InvokeOptions) => __TAURI_INVOKE<RenderId>("preview_render", { seriesId, episodeId }, options),
+	/**
+	 *  Starts the export in the background and returns the id of the render: the final 1080x1920
+	 *  video, the cover and the publication text, in a new folder `exports/<date>-<time>/`. Free:
+	 *  exporting again after an edit costs nothing.
+	 */
+	exportRender: (seriesId: SeriesId, episodeId: EpisodeId, options?: InvokeOptions) => __TAURI_INVOKE<RenderId>("export_render", { seriesId, episodeId }, options),
+	/**
+	 *  Draws the cover as it would be exported, for the chosen shot (default: the cover shot of the
+	 *  episode) and title (default: the cover title, else the title of the episode). Free; the
+	 *  episode is not changed (the choice is saved with `edit_update`).
+	 */
+	coverPreview: (seriesId: SeriesId, episodeId: EpisodeId, shotId: ShotId | null, title: string | null, options?: InvokeOptions) => __TAURI_INVOKE<CoverPreview>("cover_preview", { seriesId, episodeId, shotId, title }, options),
+	/**
+	 *  Asks a render to stop; it then ends with `render://failed` (`errors.render.cancelled`).
+	 *  Answers whether the render was running: one that already ended is not an error.
+	 */
+	renderCancel: (renderId: RenderId, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("render_cancel", { renderId }, options),
 };
 
 /* Types */
@@ -245,6 +440,18 @@ export type AudioClip = {
 	fadeOutS?: number,
 };
 
+/**  An excerpt of a branding audio file (series folder). */
+export type AudioClipRef = {
+	/**  The audio file. */
+	file: string,
+	/**  Start of the excerpt in the file. */
+	inS: number,
+	/**  End of the excerpt in the file. */
+	outS: number,
+	/**  Fade-out length. */
+	fadeOutS: number,
+};
+
 /**  A background music track of the series (instrumental). */
 export type BackgroundMusic = {
 	/**  The audio file (`music/music-NN.<ext>`). */
@@ -268,6 +475,20 @@ export type Branding = {
 	endCard?: EndCard | null,
 	/**  Imported branding audio files (`branding/audio-NN.<ext>`), e.g. the channel jingle. */
 	audioFiles?: string[],
+};
+
+/**  The audio of the intro or the end card placed on the timeline. */
+export type BrandingAudioEvent = {
+	/**  The audio file (series folder). */
+	file: string,
+	/**  Position in the final video (start of the intro / end card segment). */
+	atS: number,
+	/**  Start of the excerpt in the file. */
+	inS: number,
+	/**  Length played: the excerpt, cut to the segment if the segment is shorter. */
+	durationS: number,
+	/**  Fade-out length. */
+	fadeOutS: number,
 };
 
 /**  Which branding elements of the series are applied to this episode. */
@@ -396,6 +617,17 @@ export type CloneConsent = {
 	sampleFiles: string[],
 };
 
+/**
+ *  The sentence the user confirms before a voice is cloned. In TypeScript it is
+ *  `CloneConsentInput`.
+ */
+export type CloneConsentInput = {
+	/**  Whose voice is recorded. */
+	personName: string,
+	/**  « I have the agreement of the person recorded » was ticked. */
+	confirmed: boolean,
+};
+
 /**  Result of the last connection check of a provider. */
 export type ConnectionStatus = 
 /**  Never verified. */
@@ -409,12 +641,36 @@ export type ConnectionStatus =
 /**  The provider could not be reached. */
 "Unreachable";
 
+/**  The changes to the cover. */
+export type CoverPatch = {
+	/**  The shot whose key image is the cover; `null` = the first shot. */
+	shotId?: ShotId | null,
+	/**  The title (at most 60 characters); `null` or blank = the title of the episode. */
+	title?: string | null,
+};
+
+/**  The cover as it would be exported (`cover_preview`). In TypeScript it is `CoverPreview`. */
+export type CoverPreview = {
+	/**  The image (1080 x 1920 PNG), relative to the workspace with `/` separators. */
+	imagePath: string,
+};
+
 /**  Cover image choice; `None` = first shot and the episode title. */
 export type CoverSettings = {
 	/**  Shot whose key image is the cover. */
 	shotId?: ShotId | null,
 	/**  Cover title, at most 60 characters. */
 	title?: string | null,
+};
+
+/**  One voice proposed by `voice_design_previews`. In TypeScript it is `DesignedPreview`. */
+export type DesignedPreview = {
+	/**  What to give to `voice_design_save` to keep this voice. */
+	generatedVoiceId: string,
+	/**  The sample to listen to, relative to the workspace (`previews/design-<id>.mp3`). */
+	audioPath: string,
+	/**  Its length, in seconds, when known. */
+	durationS: number | null,
 };
 
 /**  Result of `doctor`: what works on this machine, and what to fix. */
@@ -447,6 +703,31 @@ export type EditDecisions = {
 	brandingEnabled?: BrandingEnabled,
 	/**  Cover. */
 	cover?: CoverSettings,
+};
+
+/**  What `edit_update` changes: only the fields that are present. */
+export type EditPatch = {
+	/**  The background music: a track sets it, `null` removes it. */
+	music?: MusicTrack | null,
+	/**  Voice gain in dB (-60 to 12). */
+	voiceVolumeDb?: number | null,
+	/**  Sound-effects gain in dB (-60 to 12). */
+	sfxVolumeDb?: number | null,
+	/**  The subtitles. */
+	subtitles?: SubtitlePatch,
+	/**  Loudness target in LUFS (-30 to -5). */
+	loudnessTargetLufs?: number | null,
+	/**  Which branding elements of the series apply to this episode (the three flags together). */
+	brandingEnabled?: BrandingEnabled | null,
+	/**  The cover. */
+	cover?: CoverPatch,
+	/**  The trim of the final clip of the shots named: replaces their trim. */
+	shotTrims?: { [key in ShotId]: Trim },
+	/**
+	 *  The sound-effect cues of the shots named: replaces **all** the cues of each (an empty
+	 *  list removes them).
+	 */
+	sfxCues?: { [key in ShotId]: SfxCue[] },
 };
 
 /**
@@ -561,6 +842,18 @@ export type EpisodeEstimate = {
 /**  Identifier of an episode (`episode.json`). */
 export type EpisodeId = string;
 
+/**  One episode on the spending page (`ledger_series`). In TypeScript it is `EpisodeSpend`. */
+export type EpisodeSpend = {
+	/**  The episode. */
+	episodeId: EpisodeId,
+	/**  Its title. */
+	title: string,
+	/**  What it cost: the real cost of each row when known, else its estimate. */
+	total: UsdMicros,
+	/**  Its spending cap. */
+	cap: UsdMicros,
+};
+
 /**
  *  Where an episode is in the production pipeline. Ordered: `Idea < ScriptDraft < …`, so that
  *  « stage ≥ ScriptValidated » is a plain comparison. Serialized as the variant name.
@@ -629,6 +922,27 @@ export type ErrorKind =
 /**  A bug or an impossible situation. */
 "Internal";
 
+/**
+ *  The estimates of the rows that have a real cost, against those real costs. In TypeScript it
+ *  is `EstimateVsActual`.
+ */
+export type EstimateVsActual = {
+	/**  Sum of the estimates of the rows whose real cost is known. */
+	estimatedTotalForEntriesWithActual: UsdMicros,
+	/**  Sum of those real costs. */
+	actualTotal: UsdMicros,
+	/**
+	 *  `actualTotal - estimatedTotalForEntriesWithActual`: positive when it cost more than
+	 *  estimated.
+	 */
+	delta: UsdMicros,
+	/**
+	 *  The gap as a percentage of the estimate (`12.5` is 12.5 % more than estimated); `null`
+	 *  when there is no estimate to compare with.
+	 */
+	deltaPct: number | null,
+};
+
 /**  ffmpeg as found at startup. */
 export type FfmpegReport = {
 	/**  ffmpeg and ffprobe were found and are recent enough. */
@@ -655,6 +969,25 @@ export type Framing =
 "OverShoulder" | 
 /**  Insert (detail). */
 "Insert";
+
+/**  What `series_music_generate` returns. In TypeScript it is `GeneratedMusic`. */
+export type GeneratedMusic = {
+	/**  The series, with the new track last. */
+	series: Series,
+	/**  What this call cost: the cost reported by the provider, else the estimate. */
+	cost: UsdMicros,
+};
+
+/**  A sound the user imported (`media_import`). In TypeScript it is `ImportedMedia`. */
+export type ImportedMedia = {
+	/**  The episode after the import (for music: with the new music). */
+	episode: Episode,
+	/**
+	 *  The copy, relative to the episode folder (`media/music-01.mp3`): a sound effect is placed
+	 *  with `edit_update` (`sfxCues`) using it.
+	 */
+	asset: string,
+};
 
 /**  Intro segment: a still image, optionally with an audio clip. */
 export type Intro = {
@@ -688,7 +1021,10 @@ export type IntroPosition =
 /**  Before everything. */
 "Start";
 
-/**  What the UI needs to know about a job (`job://updated`, `jobs_list`). */
+/**
+ *  What the UI needs to know about a job (`job://updated`, `jobs_list`, `job_cancel`,
+ *  `job_resolve_ambiguous`).
+ */
 export type JobDto = {
 	/**  The job. */
 	id: JobId,
@@ -727,7 +1063,10 @@ export type JobDto = {
 /**  Identifier of a generation job (SQLite `jobs` table). */
 export type JobId = string;
 
-/**  Where a job is. `needs_attention`: the billing outcome is unknown and the user must decide. */
+/**
+ *  Where a job is. `needs_attention`: the billing outcome is unknown and the user must decide.
+ *  Also read from the UI: `jobs_list` filters by state.
+ */
 export type JobState = 
 /**  Waiting for a worker (also: back after a transient error). */
 "queued" | 
@@ -754,6 +1093,56 @@ export type KeychainReport = {
 	available: boolean,
 	/**  Why it did not. */
 	error: AppError | null,
+};
+
+/**  What a group of ledger rows (a step, a service) cost. In TypeScript it is `LedgerAmounts`. */
+export type LedgerAmounts = {
+	/**  Sum of the estimates. */
+	estimated: UsdMicros,
+	/**  Sum of the real costs, each row counting its estimate when its real cost is unknown. */
+	actualOrEstimated: UsdMicros,
+	/**  Number of generations. */
+	count: number,
+};
+
+/**  One line of the ledger of an episode. In TypeScript it is `LedgerEntry`. */
+export type LedgerEntry = {
+	/**
+	 *  The row id: unique, increasing with the order of recording (a key for the list). Far
+	 *  below 2^53, so a plain `number` in TypeScript.
+	 */
+	id: number,
+	/**  When the spending was recorded. */
+	createdAt: string,
+	/**  The step that was generated. */
+	capability: Capability,
+	/**  The service that billed. */
+	provider: string,
+	/**  The model at that service. */
+	model: string,
+	/**  The estimated cost. */
+	estimated: UsdMicros,
+	/**  The real cost, when the service reported it (`null` is unknown, not zero). */
+	actual: UsdMicros | null,
+};
+
+/**  What an episode cost (`ledger_episode`). In TypeScript it is `LedgerSummary`. */
+export type LedgerSummary = {
+	/**  Sum of the estimates of every row. */
+	totalEstimated: UsdMicros,
+	/**
+	 *  What the episode cost: the real cost of each row when known, else its estimate (the
+	 *  `spent` of the budget).
+	 */
+	totalActualOrEstimated: UsdMicros,
+	/**  The detail by step. A step that cost nothing is absent. */
+	byCapability: Partial<{ [key in Capability]: LedgerAmounts }>,
+	/**  The detail by service. A service that cost nothing is absent. */
+	byProvider: { [key in string]: LedgerAmounts },
+	/**  Every row, oldest first. */
+	entries: LedgerEntry[],
+	/**  How far the estimates were from the real costs. */
+	estimateVsActual: EstimateVsActual,
 };
 
 /**  A line of dialogue (at most one per shot). */
@@ -783,6 +1172,23 @@ export type Logo = {
 	widthPct?: number,
 };
 
+/**  The logo watermark. */
+export type LogoOverlay = {
+	/**  The logo image (series folder). */
+	image: string,
+	/**  Corner of the frame. */
+	position: LogoPosition,
+	/**  Opacity, `0..=1`. */
+	opacity: number,
+	/**  Width as a percentage of the frame width. */
+	widthPct: number,
+	/**
+	 *  `(start, end)` ranges of the final video where the logo shows: the shot segments (the
+	 *  full-frame intro and end card are left clean).
+	 */
+	visibleRanges: ([number, number])[],
+};
+
 /**  The settings of the logo: only the fields that are present change. */
 export type LogoPatch = {
 	/**  Corner of the picture (inside the safe zone). */
@@ -803,6 +1209,23 @@ export type LogoPosition =
 "BottomLeft" | 
 /**  Bottom right. */
 "BottomRight";
+
+/**
+ *  What a music or sound-effect generation queued (`music_generate`, `sfx_generate`). In
+ *  TypeScript it is `MediaGeneration`.
+ */
+export type MediaGeneration = {
+	/**
+	 *  The job that makes the sound, `null` when the identical request was served by the cache:
+	 *  the sound is already attached and cost nothing.
+	 */
+	jobId: JobId | null,
+	/**
+	 *  What the generation costs (what it would have cost, for a cache hit): the amount the
+	 *  screen showed before the user launched it.
+	 */
+	estimate: UsdMicros,
+};
 
 /**
  *  Technical metadata of a media file (from ffprobe or the provider). Absent values are omitted
@@ -888,6 +1311,23 @@ export type ModelSpec = {
 	stripAudio?: boolean,
 	/**  Withdrawn model: still resolvable for old projects, but not to be offered any more. */
 	deprecated?: boolean,
+};
+
+/**  The background music. */
+export type MusicBed = {
+	/**  The music file (episode folder). */
+	file: string,
+	/**  Gain in dB. */
+	gainDb: number,
+	/**  Lower the music under the voices. */
+	ducking: boolean,
+	/**  Where in the file the music starts. */
+	startOffsetS: number,
+	/**
+	 *  `(start, end)` ranges of the final video where the music is silent: the branding segments
+	 *  (touching ranges are merged).
+	 */
+	muteRanges: ([number, number])[],
 };
 
 /**
@@ -1038,6 +1478,25 @@ export type Publication = {
 	aiLabelReminder?: boolean,
 };
 
+/**
+ *  What `element_regenerate` queued (`element_regenerate`). In TypeScript it is
+ *  `RegenerateOutcome`.
+ */
+export type RegenerateOutcome = {
+	/**
+	 *  The job that makes the new take, `null` when the identical request was served by the cache
+	 *  (see `cacheHitTake`).
+	 */
+	jobId: JobId | null,
+	/**
+	 *  What the generation costs (what it would have cost, for a cache hit): shown before it is
+	 *  billed.
+	 */
+	estimate: UsdMicros,
+	/**  The take made from the cache when there is no job: free, already in the shot. */
+	cacheHitTake: Take | null,
+};
+
 /**  `render://done`: a render finished. */
 export type RenderDone = {
 	/**  The render. */
@@ -1068,6 +1527,16 @@ export type RenderProgress = {
 	/**  Progress of the whole render, from 0 to 1. */
 	progress: number,
 };
+
+/**  What the user decides about a job whose billing is uncertain (`job_resolve_ambiguous`). */
+export type ResolveAction = 
+/**
+ *  Go on. A job the provider already has resumes polling (nothing is paid again); a job
+ *  whose submission itself was ambiguous is submitted again, which may be billed twice.
+ */
+"retry" | 
+/**  Give up: the job is cancelled, and its reservation released. */
+"abandon";
 
 /**
  *  Version of the on-disk schema of `series.json` / `episode.json` / `settings.json`.
@@ -1118,8 +1587,50 @@ dropped: number } |
 /**  The field (`title`, `shots[2].visualDescription`). */
 field: string };
 
-/**  Seconds, for the commands that answer with a duration. In TypeScript it is a plain `number`. */
+/**
+ *  Seconds, for the commands that take or answer with a duration. In TypeScript it is a plain
+ *  `number` (a bare `f32` argument would be typed `number | null`).
+ */
 export type Seconds = number;
+
+/**  One video segment of the timeline. */
+export type Segment = {
+	/**  Start in the final video. */
+	startS: number,
+	/**  Duration in the final video (a shot extended with `needs_extend_s` included). */
+	durationS: number,
+	/**  What the segment shows. */
+	kind: SegmentKind,
+};
+
+/**  What a [`Segment`] shows. */
+export type SegmentKind = 
+/**  A shot of the script. */
+{ kind: "Shot"; 
+/**  The shot. */
+shotId: ShotId; 
+/**  Its final video (episode folder): the active lip-sync clip, else the active video. */
+video: string; 
+/**  Where the used part of the video starts (the trim `inS`). */
+sourceInS: number; 
+/**  Length of the used part of the video (trimmed), before any extension. */
+sourceDurationS: number; 
+/**  Seconds the last frame must be held to reach the segment duration (0 = none). */
+needsExtendS: number; 
+/**  The sound of the video is dropped: the voice comes from the voice take. */
+stripAudio: boolean } | 
+/**  The branding intro: a still image, optionally with audio. */
+{ kind: "Intro"; 
+/**  The image (series folder). */
+image: string; 
+/**  The audio excerpt, if any. */
+audio: AudioClipRef | null } | 
+/**  The branding end card: a still image, optionally with audio. */
+{ kind: "EndCard"; 
+/**  The image (series folder). */
+image: string; 
+/**  The audio excerpt, if any. */
+audio: AudioClipRef | null };
 
 /**  A series (`series.json`): the recurring universe of the channel. */
 export type Series = {
@@ -1236,6 +1747,20 @@ export type SfxCue = {
 /**  Identifier of a sound-effect cue placed on a shot. */
 export type SfxCueId = string;
 
+/**  A sound effect placed on the timeline. */
+export type SfxEvent = {
+	/**  The shot the cue belongs to. */
+	shotId: ShotId,
+	/**  The cue. */
+	cueId: SfxCueId,
+	/**  The sound (episode folder). */
+	file: string,
+	/**  Position in the final video (shot start + cue position). */
+	atS: number,
+	/**  Gain in dB: the cue's own gain plus `sfxVolumeDb`. */
+	gainDb: number,
+};
+
 /**  One shot of the script. */
 export type Shot = {
 	/**  Stable identifier (unchanged by reordering). */
@@ -1316,6 +1841,47 @@ export type StaleFlags = {
 	lipsync?: boolean,
 };
 
+/**
+ *  A storyboard that was validated and what became of the video step (`storyboard_validate`). In
+ *  TypeScript it is `StoryboardValidation`.
+ */
+export type StoryboardValidation = {
+	/**  The episode, validated (stage `StoryboardValidated`). */
+	episode: Episode,
+	/**
+	 *  Why the video step could not start (no key image for a shot...), `null` when it did. The
+	 *  validation stands either way.
+	 */
+	nextStep: AppError | null,
+};
+
+/**  A group of subtitle words shown together. */
+export type SubtitleChunk = {
+	/**  The shot of the line. */
+	shotId: ShotId,
+	/**  Start in the final video (start of the first word). */
+	startS: number,
+	/**  End in the final video (end of the last word). */
+	endS: number,
+	/**  The words with their own timing (final video clock). */
+	words: SubtitleWord[],
+};
+
+/**  The changes to the subtitles. */
+export type SubtitlePatch = {
+	/**  Burn the subtitles in. */
+	enabled?: boolean | null,
+	/**  The look. */
+	preset?: SubtitlePreset | null,
+	/**  Words shown at once (at least 1). */
+	maxWordsPerChunk?: number | null,
+	/**
+	 *  The corrected text of the subtitles of the shots named: a text sets it, `null` (or a blank
+	 *  text) goes back to the words of the voice.
+	 */
+	overrides?: { [key in ShotId]: string | null },
+};
+
 /**  Subtitle look. */
 export type SubtitlePreset = 
 /**  Big bold TikTok-style captions (default; more presets may be added later). */
@@ -1331,6 +1897,16 @@ export type SubtitleSettings = {
 	maxWordsPerChunk?: number,
 	/**  Manually corrected subtitle text, by shot. */
 	overrides?: { [key in ShotId]: string },
+};
+
+/**  One word of a [`SubtitleChunk`]. */
+export type SubtitleWord = {
+	/**  The word, as displayed. */
+	text: string,
+	/**  Start in the final video. */
+	startS: number,
+	/**  End in the final video. */
+	endS: number,
 };
 
 /**  One version of an element of a shot. */
@@ -1408,6 +1984,26 @@ export type TargetDuration = {
 	maxS: number,
 };
 
+/**  Everything the renderer and the editing UI need to know about the final video. */
+export type Timeline = {
+	/**  Video segments, back to back, in playback order. */
+	segments: Segment[],
+	/**  The voice lines, in playback order. */
+	voiceEvents: VoiceEvent[],
+	/**  Sound effects, sorted by position. */
+	sfxEvents: SfxEvent[],
+	/**  Audio of the intro and the end card. */
+	brandingAudioEvents: BrandingAudioEvent[],
+	/**  The background music, if the episode has one. */
+	music: MusicBed | null,
+	/**  Subtitle chunks (empty when subtitles are disabled), in playback order. */
+	subtitles: SubtitleChunk[],
+	/**  The logo watermark, if the series has one and the episode enables it. */
+	logo: LogoOverlay | null,
+	/**  Length of the final video: the sum of the segment durations. */
+	totalDurationS: number,
+};
+
 /**  Trim of the final clip of a shot. */
 export type Trim = {
 	/**  Start, in seconds (default 0). */
@@ -1461,6 +2057,31 @@ export type VoiceAssignment = {
 	origin: VoiceOrigin,
 	/**  Synthesis settings. */
 	settings?: VoiceSettings,
+};
+
+/**
+ *  The samples of `voice_design_previews` and what they cost. In TypeScript it is
+ *  `VoiceDesignPreviews`.
+ */
+export type VoiceDesignPreviews = {
+	/**  The voices proposed (three in practice). */
+	previews: DesignedPreview[],
+	/**  The price of this call, from the catalog. */
+	costEstimate: UsdMicros,
+};
+
+/**  A voice line placed on the timeline. */
+export type VoiceEvent = {
+	/**  The shot the line belongs to. */
+	shotId: ShotId,
+	/**  The voice audio (episode folder). */
+	file: string,
+	/**  Position in the final video. */
+	atS: number,
+	/**  Length of the voice. */
+	durationS: number,
+	/**  Gain in dB (`voiceVolumeDb`). */
+	gainDb: number,
 };
 
 /**  A voice of the library of a voice service (`voices_list`). In TypeScript it is `VoiceInfo`. */

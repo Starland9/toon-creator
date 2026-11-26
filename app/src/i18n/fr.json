@@ -8,7 +8,9 @@
     "cancel": "Annuler",
     "confirm": "Confirmer",
     "save": "Enregistrer",
-    "close": "Fermer"
+    "close": "Fermer",
+    "play": "Lecture",
+    "pause": "Pause"
   },
   "nav": {
     "label": "Navigation principale",
@@ -57,7 +59,15 @@
       "warning": "Proche du plafond",
       "exceeded": "Plafond atteint"
     },
-    "blockedToast": "Génération refusée : le plafond de {{cap}} serait dépassé (coût estimé {{estimate}}, déjà dépensé {{spent}}, réservé {{reserved}})."
+    "blockedToast": "Génération refusée : le plafond de {{cap}} serait dépassé (coût estimé {{estimate}}, déjà dépensé {{spent}}, réservé {{reserved}}).",
+    "blocked": {
+      "title": "Plafond de dépense atteint",
+      "body": "Cette génération coûterait {{estimate}}, mais l'épisode a déjà dépensé {{spent}} et réservé {{reserved}} sur un plafond de {{cap}}. Rien n'a été lancé.",
+      "newCap": "Nouveau plafond (en dollars)",
+      "invalid": "Entrez un montant supérieur au plafond actuel ({{cap}}).",
+      "hint": "Une fois le plafond relevé, relancez la génération : celle qui a été refusée n'a pas été mise en file d'attente.",
+      "raise": "Relever le plafond"
+    }
   },
   "jobs": {
     "title": "Travaux",
@@ -94,6 +104,63 @@
       "title": "Réessayer cette génération ?",
       "body": "Le fournisseur a peut-être déjà facturé cette requête : la relancer peut vous la faire payer deux fois.",
       "confirm": "Réessayer quand même"
+    }
+  },
+  "spending": {
+    "intro": "Ce que chaque épisode a coûté : le total, le détail par étape et par service, et l'écart entre l'estimation et le coût réel.",
+    "series": {
+      "label": "Série",
+      "empty": "Aucune série pour l'instant : créez-en une pour suivre ses dépenses."
+    },
+    "episodes": {
+      "title": "Épisodes",
+      "hint": "Cliquez sur le titre d'un épisode pour voir le détail de ses dépenses.",
+      "empty": "Cette série n'a pas encore d'épisode.",
+      "columns": {
+        "episode": "Épisode",
+        "spent": "Dépensé",
+        "cap": "Plafond",
+        "share": "Part du plafond"
+      },
+      "total": "Total de la série"
+    },
+    "detail": {
+      "title": "Détail : {{title}}",
+      "spent": "Dépensé",
+      "spentHint": "Le coût réel quand le service l'a communiqué, sinon son estimation.",
+      "estimated": "Estimé",
+      "estimatedHint": "Ce que les générations devaient coûter d'après le catalogue.",
+      "count": "Générations",
+      "empty": "Aucune dépense enregistrée pour cet épisode.",
+      "byStep": { "title": "Par étape", "step": "Étape" },
+      "byProvider": { "title": "Par service", "provider": "Service" },
+      "gap": {
+        "title": "Estimé et réel",
+        "estimated": "Estimation des générations facturées",
+        "actual": "Coût réel",
+        "delta": "Écart",
+        "trend": {
+          "over": "Plus cher que prévu",
+          "under": "Moins cher que prévu",
+          "same": "Conforme à l'estimation"
+        },
+        "explain": "Seules les générations dont le service a communiqué le coût réel sont comparées.",
+        "none": "Aucun coût réel n'est connu pour l'instant : les montants ci-dessus reposent sur les estimations."
+      },
+      "entries": {
+        "title": "Journal des dépenses",
+        "date": "Date",
+        "model": "Modèle",
+        "actual": "Coût réel",
+        "actualUnknown": "non communiqué"
+      }
+    },
+    "defaultCap": {
+      "label": "Plafond par défaut d'un nouvel épisode",
+      "description": "S'applique aux nouveaux épisodes seulement : les épisodes existants gardent leur plafond, qui se modifie épisode par épisode.",
+      "save": "Enregistrer le plafond",
+      "invalid": "Entrez un montant en dollars, zéro ou plus.",
+      "saved": "Plafond par défaut enregistré : {{amount}}."
     }
   },
   "settings": {
@@ -164,7 +231,12 @@
       "defaultUnavailable": "Le modèle par défaut dépend de {{provider}}, qui n'est pas connecté.",
       "warnings_one": "{{count}} entrée du catalogue a été ignorée",
       "warnings_other": "{{count}} entrées du catalogue ont été ignorées",
-      "warningsHint": "Le reste du catalogue est utilisé normalement."
+      "warningsHint": "Le reste du catalogue est utilisé normalement.",
+      "reloadButton": "Recharger le catalogue",
+      "reloadHint": "Pour ajouter ou corriger un modèle sans attendre une mise à jour, éditez le fichier <dossier de travail>/catalog.override.json puis rechargez le catalogue : pas besoin de redémarrer.",
+      "reloadedClean": "Catalogue rechargé : aucun avertissement.",
+      "reloadedWithWarnings_one": "Catalogue rechargé : {{count}} avertissement.",
+      "reloadedWithWarnings_other": "Catalogue rechargé : {{count}} avertissements."
     },
     "general": {
       "language": {
@@ -236,6 +308,7 @@
         "characters": "Personnages",
         "sets": "Décors",
         "branding": "Habillage",
+        "music": "Musiques",
         "episodes": "Épisodes"
       }
     },
@@ -247,7 +320,8 @@
     },
     "files": {
       "images": "Images",
-      "audio": "Fichiers audio"
+      "audio": "Fichiers audio",
+      "videos": "Vidéos"
     },
     "images": {
       "count": "{{count}} / {{max}} images",
@@ -322,6 +396,97 @@
       "imagesTitle": "Images de référence",
       "imagesHint": "Photos ou dessins du lieu, sans personnage ni texte incrusté (PNG, JPG ou WebP, 256 px minimum).",
       "imageAlt": "Image de {{name}}"
+    },
+    "audio": {
+      "play": "Écouter",
+      "pause": "Pause"
+    },
+    "voiceService": {
+      "none": "Connectez un service de voix (ElevenLabs) dans les Réglages pour créer ou cloner une voix.",
+      "openSettings": "Ouvrir les Réglages"
+    },
+    "voiceDesign": {
+      "title": "Créer une voix",
+      "description": "Décrivez la voix voulue : le service propose des échantillons à écouter, et vous gardez celui que vous préférez.",
+      "descriptionLabel": "Description de la voix",
+      "descriptionPlaceholder": "Homme, 30 ans, accent camerounais, voix grave et blasée, débit lent",
+      "descriptionHint": "De {{min}} à {{max}} caractères : sexe, âge, accent, timbre, débit, caractère.",
+      "descriptionTooShort": "Il faut au moins {{min}} caractères pour décrire la voix.",
+      "sampleLabel": "Texte des échantillons (facultatif)",
+      "sampleHint": "De {{min}} à {{max}} caractères, ou laissez vide pour laisser le service écrire le texte.",
+      "sampleInvalid": "Le texte doit faire entre {{min}} et {{max}} caractères, ou rester vide.",
+      "cost": "Coût estimé : ≈ {{cost}}",
+      "costNote": "Facturé par le service à chaque génération d'échantillons.",
+      "costPending": "Calcul du coût…",
+      "generate": "Générer des échantillons",
+      "generateAgain": "Générer d'autres échantillons",
+      "resultsTitle": "Échantillons à écouter",
+      "resultsHint": "Écoutez les échantillons, choisissez-en un et donnez un nom à la voix.",
+      "sample": "Échantillon {{n}}",
+      "playSample": "Écouter l'échantillon {{n}}",
+      "duration": "{{duration}} s",
+      "paid": "Coût de la génération : ≈ {{cost}}",
+      "voiceName": "Nom de la voix",
+      "voiceNameHint": "Le nom sous lequel la voix est gardée chez le service.",
+      "keep": "Garder cette voix",
+      "keepNote": "Garder une voix prend une place de voix sur votre compte du service."
+    },
+    "voiceClone": {
+      "title": "Cloner une voix",
+      "description": "Créez une voix à partir d'enregistrements d'une personne : au moins 10 secondes de parole claire au total (MP3, WAV ou M4A).",
+      "recordings": "Enregistrements",
+      "pick": "Choisir des fichiers audio",
+      "pickMore": "Ajouter des fichiers",
+      "none": "Aucun enregistrement choisi.",
+      "listLabel": "Enregistrements choisis",
+      "remove": "Retirer {{name}}",
+      "duration": "{{duration}} s",
+      "durationUnknown": "durée inconnue",
+      "total": "Durée totale : {{duration}} s",
+      "personName": "Nom de la personne enregistrée",
+      "voiceName": "Nom de la voix",
+      "consent": "J'ai l'accord explicite de la personne enregistrée pour cloner sa voix",
+      "consentHint": "Sans cet accord, la voix ne peut pas être clonée. Il est conservé avec la voix et les enregistrements.",
+      "submit": "Cloner la voix"
+    },
+    "music": {
+      "title": "Musiques de la série",
+      "overview": "Chaque nouvel épisode reçoit automatiquement une de ces musiques, à tour de rôle, sans coût.",
+      "count": "{{count}} sur {{max}}",
+      "empty": "Aucune musique pour le moment : les nouveaux épisodes n'auront pas de musique de fond.",
+      "origin": {
+        "Imported": "Importée",
+        "Generated": "Générée"
+      },
+      "play": "Écouter {{title}}",
+      "remove": "Retirer",
+      "removeLabel": "Retirer {{title}}",
+      "removeTitle": "Retirer « {{title}} » ?",
+      "removeBody": "La musique est retirée de la série et son fichier est supprimé. Les épisodes qui l'ont déjà reçue la gardent.",
+      "full": "La série a déjà {{max}} musiques : retirez-en une pour en ajouter.",
+      "import": {
+        "title": "Importer une musique",
+        "description": "Un fichier MP3, WAV ou M4A de musique instrumentale.",
+        "pick": "Choisir un fichier audio",
+        "noFile": "Aucun fichier choisi.",
+        "titleLabel": "Titre",
+        "rights": "J'ai les droits sur cette musique",
+        "rightsHint": "N'importez que de la musique que vous avez le droit d'utiliser dans vos vidéos.",
+        "submit": "Importer la musique"
+      },
+      "generate": {
+        "title": "Générer une musique",
+        "description": "Une musique instrumentale créée par le service de musique. La génération est payante : le coût estimé est affiché avant.",
+        "prompt": "Description de la musique",
+        "promptPlaceholder": "Ukulélé joyeux et léger, ambiance dessin animé",
+        "duration": "Durée (secondes)",
+        "durationHint": "De {{min}} à {{max}} secondes ({{default}} par défaut).",
+        "titleLabel": "Titre",
+        "cost": "Coût estimé : ≈ {{cost}}",
+        "costPending": "Calcul du coût…",
+        "submit": "Générer la musique",
+        "done": "Musique générée. Coût : {{cost}}"
+      }
     },
     "voice": {
       "title": "Voix",
@@ -599,7 +764,347 @@
     "nextStep": {
       "title": "Le storyboard n'a pas pu démarrer",
       "hint": "Le script reste validé : corrigez le problème, le storyboard pourra ensuite être lancé.",
-      "chooseVoices": "Choisir les voix"
+      "chooseVoices": "Choisir les voix",
+      "videoTitle": "L'étape vidéo n'a pas pu démarrer",
+      "videoHint": "Le storyboard reste validé : corrigez le problème, l'étape vidéo pourra ensuite être lancée."
+    },
+    "storyboard": {
+      "title": "Storyboard",
+      "intro": "Écoutez les voix, regardez les images clés, régénérez ce qui ne va pas, puis validez : c'est la deuxième pause, juste avant l'étape vidéo, la plus chère.",
+      "noShots": "Ce script n'a aucun plan.",
+      "progress": {
+        "label": "Avancement du storyboard",
+        "voices": "Voix : {{done}}/{{total}}",
+        "keyframes": "Images clés : {{done}}/{{total}}"
+      },
+      "generate": {
+        "start": "Lancer le storyboard",
+        "restart": "Relancer le storyboard",
+        "hint": "Génère les voix et les images clés qui manquent ou qui sont à régénérer."
+      },
+      "validate": {
+        "button": "Valider le storyboard",
+        "done": "Storyboard validé",
+        "incomplete": "Chaque plan doit avoir sa voix et son image clé (ou votre propre clip) avant la validation.",
+        "busy": "Attendez la fin des générations en cours pour valider."
+      },
+      "confirm": {
+        "title": "Valider le storyboard ?",
+        "body": "Les voix et les images clés sont retenues, puis l'étape vidéo démarre : c'est l'étape la plus chère. Confirmez son coût estimé.",
+        "estimate": "Coût estimé de l'étape vidéo (vidéo et synchro labiale)",
+        "loading": "Calcul de l'estimation…",
+        "failed": "L'estimation n'a pas pu être calculée.",
+        "free": "Aucun plan à animer : l'étape vidéo ne coûtera rien.",
+        "submit": "Confirmer {{cost}} et lancer la vidéo"
+      },
+      "card": {
+        "keyframe": "Image clé",
+        "voice": "Voix",
+        "keyframeAlt": "Image clé du plan {{number}}",
+        "noKeyframe": "Pas encore d'image clé",
+        "noVoice": "Pas encore de voix",
+        "silent": "Plan sans réplique",
+        "listen": "Écouter la voix",
+        "regenerate": "Régénérer",
+        "importImage": "Importer mon image",
+        "importClip": "Importer mon clip",
+        "takes": "Prises ({{count}})",
+        "stale": "À régénérer",
+        "ownClip": "Votre clip remplace l'étape vidéo de ce plan.",
+        "origin": {
+          "Imported": "Importée · gratuit",
+          "CacheHit": "Depuis le cache · gratuit"
+        }
+      },
+      "regenerate": {
+        "title": {
+          "Voice": "Régénérer la voix",
+          "Keyframe": "Régénérer l'image clé",
+          "Video": "Régénérer la vidéo",
+          "LipSync": "Régénérer le lip-sync"
+        },
+        "description": "Une nouvelle prise est créée : l'ancienne reste disponible. Seul cet élément est facturé.",
+        "prompt": {
+          "Voice": "Texte à dire (remplace la réplique)",
+          "Keyframe": "Consigne (remplace la description du plan)",
+          "Video": "Consigne de mouvement (remplace celle générée pour le plan)"
+        },
+        "promptHint": "Facultatif : laissez vide pour reprendre la réplique ou la description du plan.",
+        "model": "Modèle",
+        "defaultModel": "Modèle par défaut",
+        "estimate": "Coût estimé",
+        "estimating": "Calcul de l'estimation…",
+        "confirm": "Régénérer ({{cost}})",
+        "launched": "Régénération lancée (estimation {{cost}}). La nouvelle prise apparaîtra dans le plan dès qu'elle sera prête.",
+        "cacheHit": "Servi depuis le cache, gratuit : cette demande identique avait déjà été payée. La nouvelle prise est déjà dans les prises du plan.",
+        "descriptionClip": "Une nouvelle prise est créée et remplace celle utilisée ; l'ancienne reste disponible dans « Comparer les prises ». Seul ce plan est facturé.",
+        "launchedClip": "Régénération lancée (estimation {{cost}}). La nouvelle prise remplacera l'actuelle dès qu'elle sera prête.",
+        "cacheHitClip": "Servi depuis le cache, gratuit : cette demande identique avait déjà été payée, le résultat est le même. Changez la consigne ou le modèle pour obtenir un autre clip.",
+        "lipsyncHint": "La synchro labiale est refaite à partir du clip et de la voix en cours : elle n'a pas de consigne.",
+        "lipsyncFollows": "La synchro labiale de ce plan sera refaite sur le nouveau clip, en plus :"
+      },
+      "takes": {
+        "title": {
+          "Voice": "Prises de la voix du plan {{number}}",
+          "Keyframe": "Prises de l'image clé du plan {{number}}"
+        },
+        "description": "Parcourez les prises et gardez celle qui convient : les autres restent disponibles.",
+        "position": "Prise {{index}} sur {{count}}",
+        "previous": "Prise précédente",
+        "next": "Prise suivante",
+        "active": "Prise utilisée",
+        "use": "Utiliser cette prise",
+        "image": "Image clé, prise {{index}}",
+        "prompt": "Consigne : {{prompt}}"
+      }
+    },
+    "video": {
+      "label": "Étape vidéo",
+      "title": "Vidéo",
+      "intro": "Chaque image clé est animée en un plan, puis les lèvres du personnage qui parle sont synchronisées avec sa voix. Les générations tournent en arrière-plan : vous pouvez fermer le logiciel, ce qui est déjà payé est retrouvé et jamais refacturé.",
+      "noShots": "Ce script n'a aucun plan.",
+      "progress": {
+        "label": "Avancement de l'étape vidéo",
+        "videos": "Vidéos : {{done}}/{{total}}",
+        "lipsyncs": "Lip-sync : {{done}}/{{total}}"
+      },
+      "cost": {
+        "label": "Coûts de l'étape vidéo",
+        "committed": "Coût engagé",
+        "estimate": "Estimation de l'étape"
+      },
+      "continue": {
+        "button": "Continuer / relancer",
+        "remaining": "Reste à générer",
+        "hint": "Lance ce qui manque ou a échoué (après avoir relevé le plafond, rechargé un compte ou connecté un service). Ce qui est déjà fait n'est jamais refacturé."
+      },
+      "ready": {
+        "title": "Tous les plans sont prêts",
+        "message": "Tous les plans sont prêts — passez au montage",
+        "open": "Ouvrir le montage"
+      },
+      "card": {
+        "line": {
+          "Video": "Vidéo",
+          "LipSync": "Lip-sync"
+        },
+        "player": "Clip du plan {{number}}",
+        "noClip": "Pas encore de clip",
+        "final": {
+          "video": "Clip vidéo",
+          "lipsync": "Version synchronisée"
+        },
+        "ownClip": "Clip importé",
+        "offScreen": "Hors champ (pas de lip-sync)",
+        "state": {
+          "done": "Prêt",
+          "stale": "À régénérer",
+          "afterClip": "En attente du clip",
+          "todo": "Pas encore lancé"
+        },
+        "elapsed": "Écoulé : {{time}}",
+        "regenerate": {
+          "Video": "Régénérer la vidéo",
+          "LipSync": "Régénérer le lip-sync"
+        },
+        "compare": "Comparer les prises ({{count}})",
+        "importClip": "Importer un clip"
+      },
+      "compare": {
+        "title": {
+          "Video": "Comparer les prises de la vidéo du plan {{number}}",
+          "LipSync": "Comparer les prises du lip-sync du plan {{number}}"
+        },
+        "description": "Regardez la prise utilisée à côté d'une autre, puis gardez la meilleure : les autres restent disponibles.",
+        "active": "Prise utilisée",
+        "activeLabel": "Prise utilisée",
+        "other": "Autre prise",
+        "otherLabel": "Prise à comparer",
+        "pick": "Choisir la prise à comparer"
+      }
+    },
+    "edit": {
+      "title": "Montage",
+      "intro": "L'épisode est assemblé. Recoupez un plan, corrigez un sous-titre, réglez la musique et les volumes, regardez l'aperçu, puis exportez. Monter, prévisualiser et exporter ne coûtent rien : seule la génération d'une musique ou d'un bruitage est payante, et son coût est affiché avant.",
+      "loading": "Assemblage de la timeline…",
+      "time": "{{value}} s",
+      "tick": "{{value}} s",
+      "timeline": {
+        "label": "Timeline de l'épisode",
+        "title": "Timeline",
+        "total": "Durée totale : {{time}}",
+        "zoom": "Zoom",
+        "position": "Position de lecture",
+        "playhead": "Tête de lecture : {{time}}",
+        "tracks": {
+          "video": "Vidéo",
+          "voice": "Voix",
+          "music": "Musique",
+          "sfx": "Bruitages",
+          "subtitles": "Sous-titres"
+        },
+        "shot": "Plan {{number}}",
+        "intro": "Générique",
+        "endCard": "Carton de fin",
+        "voiceOf": "Voix du plan {{number}}",
+        "musicOf": "Musique : {{name}}",
+        "sfxOf": "Bruitage du plan {{number}}",
+        "muted": "Musique coupée de {{from}} à {{to}}",
+        "noMusic": "Aucune musique",
+        "noSfx": "Aucun bruitage",
+        "subtitlesOff": "Aucun sous-titre",
+        "selectHint": "Cliquez sur un plan pour le régler ; déplacez la tête de lecture sur la règle du temps."
+      },
+      "preview": {
+        "title": "Aperçu",
+        "empty": "L'aperçu n'est pas encore généré.",
+        "video": "Aperçu de l'épisode",
+        "generate": "Générer l'aperçu",
+        "again": "Régénérer l'aperçu",
+        "outdated": "Le montage a changé depuis cet aperçu : régénérez-le pour voir les modifications.",
+        "free": "Un aperçu rapide en basse définition : gratuit, aucun service n'est appelé."
+      },
+      "render": {
+        "progress": "{{phase}} — {{percent}} %",
+        "progressLabel": "Avancement du rendu",
+        "cancel": "Annuler",
+        "phases": {
+          "normalize": "Préparation des plans",
+          "mix": "Mixage du son",
+          "loudness": "Réglage du niveau sonore",
+          "encode": "Encodage de la vidéo",
+          "cover": "Couverture",
+          "publish": "Finalisation"
+        }
+      },
+      "inspector": {
+        "title": "Inspecteur",
+        "noSelection": "Cliquez sur un plan de la timeline pour le recouper, changer de prise, corriger son sous-titre ou lui ajouter un bruitage.",
+        "shot": "Plan {{number}}",
+        "trim": {
+          "title": "Découpe",
+          "in": "Début de la découpe (s)",
+          "out": "Fin de la découpe (s)",
+          "outHint": "Laissez vide pour aller jusqu'à la fin du clip.",
+          "clip": "Clip utilisé : {{time}}",
+          "reset": "Tout garder",
+          "invalid": "Entrez un nombre de secondes, par exemple 1,5."
+        },
+        "takes": {
+          "title": "Prises",
+          "video": "Vidéo",
+          "lipsync": "Synchro labiale",
+          "voice": "Voix",
+          "choose": "Prise utilisée : {{kind}}",
+          "take": "Prise {{index}}",
+          "imported": "(importée)",
+          "only": "Une seule prise"
+        },
+        "subtitle": {
+          "title": "Sous-titre",
+          "label": "Texte du sous-titre",
+          "hint": "Corrige le texte affiché pour ce plan. Videz le champ pour revenir aux mots de la voix.",
+          "reset": "Rétablir le texte de la voix",
+          "noLine": "Ce plan n'a pas de réplique : il n'a pas de sous-titre."
+        },
+        "sfx": {
+          "title": "Bruitages",
+          "empty": "Aucun bruitage sur ce plan.",
+          "at": "Début (s)",
+          "volume": "Volume (dB)",
+          "remove": "Retirer le bruitage {{name}}",
+          "addImport": "Importer un bruitage",
+          "addGenerate": "Générer un bruitage",
+          "startsAt": "Démarre à (s dans le plan)"
+        }
+      },
+      "mix": {
+        "title": "Réglages de l'épisode",
+        "voice": "Volume des voix",
+        "music": "Volume de la musique",
+        "sfx": "Volume des bruitages",
+        "db": "{{value}} dB",
+        "subtitles": "Afficher les sous-titres",
+        "words": "Mots par groupe",
+        "wordsInvalid": "Entrez un nombre entier de mots, au moins 1.",
+        "loudness": "Niveau sonore cible (LUFS)",
+        "loudnessHint": "Entre {{min}} et {{max}} ; TikTok recommande -14.",
+        "loudnessInvalid": "Entrez un nombre, par exemple -14.",
+        "branding": {
+          "title": "Habillage de la série",
+          "logo": "Logo",
+          "intro": "Générique d'ouverture",
+          "endCard": "Carton de fin",
+          "none": "Cette série n'a pas d'habillage : importez-en un dans la série."
+        }
+      },
+      "music": {
+        "title": "Musique",
+        "intro": "La musique de fond baisse d'elle-même pendant les répliques.",
+        "current": "Musique actuelle",
+        "none": "Cet épisode n'a pas de musique.",
+        "play": "Écouter la musique",
+        "ducking": "Baisser la musique pendant les répliques",
+        "remove": "Retirer la musique",
+        "importTitle": "Importer un fichier",
+        "generateTitle": "Générer une musique",
+        "replaces": "La musique générée remplace la musique actuelle quand elle est prête."
+      },
+      "import": {
+        "rights": "J'ai les droits pour utiliser ce fichier",
+        "music": "Choisir une musique…",
+        "sfx": "Choisir un son…"
+      },
+      "generate": {
+        "prompt": "Décrivez le son",
+        "musicPlaceholder": "Ex. : ukulélé joyeux, instrumental, léger",
+        "sfxPlaceholder": "Ex. : claquement de porte, coup de sonnette",
+        "duration": "Durée (s)",
+        "button": "Générer",
+        "estimate": "Coût estimé",
+        "cached": "Ce son avait déjà été généré : il est appliqué sans frais.",
+        "started": "Génération lancée : le son sera ajouté dès qu'il est prêt (suivez-la dans les Travaux)."
+      },
+      "export": {
+        "title": "Couverture et export",
+        "intro": "L'export produit la vidéo verticale 1080 × 1920, l'image de couverture et le texte de publication.",
+        "cover": "Couverture",
+        "coverAlt": "Aperçu de la couverture",
+        "noCover": "Aucune image clé pour dessiner la couverture.",
+        "coverShot": "Plan de la couverture",
+        "firstShot": "Premier plan",
+        "coverTitle": "Titre de la couverture",
+        "button": "Exporter",
+        "again": "Exporter à nouveau",
+        "free": "Re-monter et ré-exporter ne coûte rien.",
+        "done": "Export terminé",
+        "video": "Vidéo",
+        "publication": "Texte de publication",
+        "openFolder": "Ouvrir le dossier",
+        "copyCaption": "Copier la légende",
+        "copied": "Légende et hashtags copiés.",
+        "openFailed": "Impossible d'ouvrir le dossier avec le gestionnaire de fichiers.",
+        "alreadyExported": "Cet épisode a déjà été exporté. Vous pouvez l'exporter à nouveau après l'avoir modifié.",
+        "aiLabel": "Active l'étiquette « Contenu généré par IA » dans TikTok."
+      },
+      "violations": {
+        "inS": {
+          "outOfRange": "Le début de la découpe doit être positif et avant la fin du clip ({{max}} s)."
+        },
+        "outS": {
+          "outOfRange": "La fin de la découpe doit venir après son début."
+        },
+        "prompt": {
+          "empty": "Décrivez le son voulu.",
+          "tooLong": "La description du son est trop longue (au plus {{max}} caractères)."
+        },
+        "rights": {
+          "required": "Cochez « J'ai les droits pour utiliser ce fichier » pour l'importer."
+        },
+        "text": {
+          "tooLong": "Le sous-titre est trop long (au plus {{max}} caractères)."
+        }
+      }
     },
     "violations": {
       "line": {
@@ -617,9 +1122,12 @@
       "duplicate": "Un autre élément porte déjà ce nom : choisissez un nom différent."
     },
     "description": {
+      "empty": "Décrivez la voix voulue.",
+      "tooShort": "La description est trop courte (au moins {{min}} caractères).",
       "tooLong": "La description est trop longue (au plus {{max}} caractères)."
     },
     "prompt": {
+      "empty": "Décrivez la musique voulue.",
       "tooLong": "Le style visuel est trop long (au plus {{max}} caractères)."
     },
     "bible": {
@@ -647,7 +1155,10 @@
       "outOfRange": "Le fondu de sortie doit être plus court que l'extrait."
     },
     "durationS": {
-      "outOfRange": "La durée doit être un nombre de secondes positif."
+      "outOfRange": "La durée doit être un nombre de secondes positif.",
+      "invalid": "La durée doit être un nombre de secondes positif.",
+      "tooShort": "La durée est trop courte (au moins {{min}} s).",
+      "tooLong": "La durée est trop longue (au plus {{max}} s)."
     },
     "opacity": {
       "outOfRange": "L'opacité doit être comprise entre 0 et 1."
@@ -748,6 +1259,67 @@
     "id": {
       "duplicate": "Deux plans portent le même identifiant."
     },
+    "voice": {
+      "missing": "La voix n'est pas encore faite.",
+      "stale": "La voix est à régénérer."
+    },
+    "keyframe": {
+      "missing": "L'image clé n'est pas encore faite.",
+      "stale": "L'image clé est à régénérer."
+    },
+    "sampleText": {
+      "tooShort": "Le texte des échantillons est trop court (au moins {{min}} caractères) : écrivez-en plus ou laissez le champ vide.",
+      "tooLong": "Le texte des échantillons est trop long (au plus {{max}} caractères)."
+    },
+    "generatedVoiceId": {
+      "empty": "Choisissez d'abord un échantillon."
+    },
+    "voiceName": {
+      "empty": "Donnez un nom à la voix.",
+      "tooLong": "Le nom de la voix est trop long (au plus {{max}} caractères)."
+    },
+    "consent": {
+      "required": "L'accord de la personne enregistrée est obligatoire pour cloner sa voix : cochez la case et indiquez son nom."
+    },
+    "samples": {
+      "empty": "Choisissez au moins un enregistrement.",
+      "tooLarge": "Les enregistrements sont trop volumineux : choisissez des fichiers plus courts ou plus légers.",
+      "tooShort": "Les enregistrements sont trop courts ({{totalS}} s) : il en faut au moins {{min}} s au total.",
+      "unreadable": "Un enregistrement est illisible ou n'a pas de son : choisissez des fichiers MP3, WAV ou M4A valides."
+    },
+    "rights": {
+      "required": "Cochez « J'ai les droits sur cette musique » pour l'importer."
+    },
+    "backgroundMusic": {
+      "tooMany": "La série a déjà le maximum de musiques ({{max}}) : retirez-en une avant d'en ajouter.",
+      "unreadable": "Ce fichier n'a pas de son : choisissez un fichier audio valide."
+    },
+    "media": {
+      "missing": "Le fichier de ce son est introuvable dans l'épisode : importez-le de nouveau.",
+      "unknown": "Ce son pointe vers une prise qui n'existe plus.",
+      "invalid": "Ce son n'est pas un fichier de l'épisode."
+    },
+    "shotId": {
+      "unknown": "Ce plan n'existe plus dans l'épisode."
+    },
+    "atS": {
+      "outOfRange": "La position d'un bruitage ne peut pas être négative."
+    },
+    "volumeDb": {
+      "outOfRange": "Le volume doit être compris entre {{min}} et {{max}} dB."
+    },
+    "voiceVolumeDb": {
+      "outOfRange": "Le volume des voix doit être compris entre {{min}} et {{max}} dB."
+    },
+    "sfxVolumeDb": {
+      "outOfRange": "Le volume des bruitages doit être compris entre {{min}} et {{max}} dB."
+    },
+    "loudnessTargetLufs": {
+      "outOfRange": "Le niveau sonore cible doit être compris entre {{min}} et {{max}} LUFS."
+    },
+    "maxWordsPerChunk": {
+      "outOfRange": "Un groupe de sous-titres compte au moins {{min}} mot."
+    },
     "unknown": "Une information saisie est invalide ({{code}})."
   },
   "errors": {
@@ -784,8 +1356,29 @@
     "noVoiceModel": "Le catalogue n'a aucun modèle de voix pour ce service.",
     "providerUnknown": "Ce service n'est pas pris en charge.",
     "storyboard": {
-      "voiceMissing": "Aucune voix n'est choisie pour : {{characters}}. Choisissez-en une dans la série avant de générer les voix."
+      "voiceMissing": "Aucune voix n'est choisie pour : {{characters}}. Choisissez-en une dans la série avant de générer les voix.",
+      "costNotConfirmed": "Le coût de l'étape vidéo ({{estimate}}) n'a pas été confirmé en entier (confirmé : {{confirmed}}). Rouvrez la validation pour voir le montant à jour."
     },
+    "regenerate": {
+      "kindNotSupported": "Cet élément ne peut pas être régénéré ici : seuls une voix, une image clé, un clip ou une synchro labiale le peuvent.",
+      "noLine": "Ce plan n'a pas de réplique : il n'y a pas de voix à refaire.",
+      "inProgress": "Cet élément est déjà en cours de génération : attendez qu'il soit terminé.",
+      "noOnScreenLine": "Ce plan n'a pas de réplique dite à l'écran : il n'y a rien à synchroniser.",
+      "noInstruction": "La synchro labiale se fait à partir du clip et de la voix : elle n'a pas de consigne."
+    },
+    "takeSelect": {
+      "kindNotSupported": "Ce type de prise ne peut pas être choisi pour un plan."
+    },
+    "takeImport": {
+      "kindNotSupported": "Seules une image clé ou un clip peuvent être importés.",
+      "unreadable": "Ce fichier ne peut pas servir ({{reason}}). Choisissez une image ou un clip valide."
+    },
+    "video": {
+      "inputMissing": "Un plan n'a pas son image de départ (image clé ou clip) : l'étape vidéo ne peut pas démarrer. Revenez au storyboard pour la refaire.",
+      "inputUnreadable": "Un fichier nécessaire à la vidéo est illisible ({{reason}}). Régénérez-le ou importez-le de nouveau."
+    },
+    "jobNotCancellable": "Ce travail ne peut plus être annulé : son envoi ou son téléchargement est en cours, ou il est déjà terminé.",
+    "jobNotWaiting": "Ce travail n'attend aucune décision : il a peut-être déjà été traité.",
     "script": {
       "validatedMeanwhile": "Le script a été validé pendant qu'un nouveau s'écrivait : le nouveau script n'a pas été appliqué.",
       "invalidOutput": "Le modèle a renvoyé un script inutilisable ({{reason}}). Relancez la génération.",
@@ -797,6 +1390,43 @@
     "voiceModelMismatch": "Le modèle de voix {{model}} ne peut pas parler avec une voix de {{provider}}.",
     "capabilityMismatch": "Ce modèle ne sait pas faire cette étape.",
     "referenceImageUnreadable": "Une image de référence est illisible ({{reason}}). Importez-la de nouveau dans la série.",
+    "noVoiceDesigner": "Ce service ne sait pas créer de voix à partir d'une description.",
+    "noVoiceCloner": "Ce service ne sait pas cloner de voix.",
+    "noMusicModel": "Le catalogue n'a aucun modèle de musique.",
+    "musicModelUnsupported": "Le modèle de musique choisi ne peut pas générer la musique d'une série : choisissez-en un autre dans les Réglages.",
+    "voiceDesignNoPreview": "Le service n'a proposé aucune voix pour cette description : reformulez-la.",
+    "providerCodes": {
+      "plan_insufficient": "Votre abonnement ElevenLabs ne permet pas cette fonction. Vérifiez votre offre (ou le nombre de voix autorisées) chez ElevenLabs.",
+      "voice_requires_verification": "La voix doit être vérifiée chez ElevenLabs avant usage. Terminez la vérification sur le site du service, puis réessayez.",
+      "generation_in_progress": "Le service est déjà en train de générer pour votre compte : patientez un instant, puis réessayez."
+    },
+    "noSfxModel": "Le catalogue n'a aucun modèle de bruitage.",
+    "timeline": {
+      "noShots": "L'épisode n'a aucun plan : il n'y a rien à monter.",
+      "missingVideo": "Le plan {{shotNumber}} n'a pas encore sa vidéo : terminez l'étape vidéo avant de monter.",
+      "missingVideoDuration": "La durée de la vidéo du plan {{shotNumber}} est inconnue : régénérez ou importez de nouveau ce clip.",
+      "invalidTrim": "La découpe du plan {{shotNumber}} ne laisse rien de son clip : modifiez le début ou la fin.",
+      "missingVoice": "Le plan {{shotNumber}} a une réplique mais pas de voix : générez-la dans le storyboard.",
+      "missingVoiceDuration": "La durée de la voix du plan {{shotNumber}} est inconnue : régénérez cette voix.",
+      "unknownTake": "Un élément du montage pointe vers une prise qui n'existe plus."
+    },
+    "render": {
+      "inProgress": "Un rendu de cet épisode est déjà en cours : attendez qu'il se termine ou annulez-le.",
+      "cancelled": "Rendu annulé.",
+      "emptyTimeline": "Il n'y a rien à rendre : la timeline est vide.",
+      "missingInput": "Un fichier nécessaire au rendu est introuvable ({{path}}).",
+      "spawn": "Impossible de lancer {{program}} : vérifiez l'installation de ffmpeg.",
+      "ffmpegFailed": "ffmpeg a échoué pendant l'étape « {{step}} » du rendu.",
+      "io": "Un fichier du rendu n'a pas pu être lu ou écrit ({{context}}). Vérifiez l'espace disque."
+    },
+    "cover": {
+      "noKeyframe": "Aucun plan n'a d'image clé : il n'y a rien pour dessiner la couverture.",
+      "shotWithoutKeyframe": "Le plan choisi n'a pas d'image clé : choisissez-en un autre."
+    },
+    "media": {
+      "kindNotSupported": "Seules une musique ou un bruitage peuvent être importés ou générés ici.",
+      "unreadable": "Ce fichier n'a pas pu être utilisé comme son ({{reason}}). Choisissez un fichier MP3, WAV ou M4A valide."
+    },
     "internal": "Une erreur inattendue s'est produite.",
     "provider": {
       "invalidKey": "Le service a refusé la clé API. Vérifiez-la dans les Réglages.",

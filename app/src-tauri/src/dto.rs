@@ -18,12 +18,12 @@
 
 use std::collections::BTreeMap;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use specta::Type;
 use specta_typescript::Number;
 use tc_domain::{
     AssetPath, Capability, ConnectionStatus, Episode, EpisodeId, EpisodeStage, JobId, ProviderId,
-    SeriesId, ShotId, TakeId, Timestamp, UsdMicros,
+    SeriesId, ShotId, Take, TakeId, Timestamp, UsdMicros,
 };
 use tc_engine::EngineEvent;
 use tc_providers::AccountStatus;
@@ -31,9 +31,17 @@ use tc_providers::AccountStatus;
 use crate::error::CommandError;
 
 /// Identifier of a preview or export render (`render://*` events, `render_cancel`): a UUID string.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
 #[serde(transparent)]
 pub struct RenderId(String);
+
+impl RenderId {
+    /// The id as the engine writes it (a hyphenated UUID).
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
 
 impl From<tc_engine::RenderId> for RenderId {
     fn from(id: tc_engine::RenderId) -> Self {
@@ -42,7 +50,8 @@ impl From<tc_engine::RenderId> for RenderId {
 }
 
 /// Where a job is. `needs_attention`: the billing outcome is unknown and the user must decide.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+/// Also read from the UI: `jobs_list` filters by state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum JobState {
     /// Waiting for a worker (also: back after a transient error).
@@ -82,7 +91,24 @@ impl From<tc_store::db::JobState> for JobState {
     }
 }
 
-/// What the UI needs to know about a job (`job://updated`, `jobs_list`).
+impl From<JobState> for tc_store::db::JobState {
+    fn from(state: JobState) -> Self {
+        match state {
+            JobState::Queued => Self::Queued,
+            JobState::Submitting => Self::Submitting,
+            JobState::Submitted => Self::Submitted,
+            JobState::Running => Self::Running,
+            JobState::Downloading => Self::Downloading,
+            JobState::Succeeded => Self::Succeeded,
+            JobState::Failed => Self::Failed,
+            JobState::Cancelled => Self::Cancelled,
+            JobState::NeedsAttention => Self::NeedsAttention,
+        }
+    }
+}
+
+/// What the UI needs to know about a job (`job://updated`, `jobs_list`, `job_cancel`,
+/// `job_resolve_ambiguous`).
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct JobDto {
@@ -601,6 +627,59 @@ pub struct ScriptValidationDto {
     pub next_step: Option<CommandError>,
 }
 
+// ---------------------------------------------------------------------------------- storyboard
+
+/// What `element_regenerate` queued (`element_regenerate`). In TypeScript it is
+/// `RegenerateOutcome`.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename = "RegenerateOutcome", rename_all = "camelCase")]
+pub struct RegenerateOutcomeDto {
+    /// The job that makes the new take, `null` when the identical request was served by the cache
+    /// (see `cacheHitTake`).
+    pub job_id: Option<JobId>,
+    /// What the generation costs (what it would have cost, for a cache hit): shown before it is
+    /// billed.
+    pub estimate: UsdMicros,
+    /// The take made from the cache when there is no job: free, already in the shot.
+    pub cache_hit_take: Option<Take>,
+}
+
+impl From<tc_engine::pipeline::RegenerateOutcome> for RegenerateOutcomeDto {
+    fn from(outcome: tc_engine::pipeline::RegenerateOutcome) -> Self {
+        let tc_engine::pipeline::RegenerateOutcome {
+            job_id,
+            estimate,
+            cache_hit_take,
+        } = outcome;
+        Self {
+            job_id,
+            estimate,
+            cache_hit_take,
+        }
+    }
+}
+
+/// A storyboard that was validated and what became of the video step (`storyboard_validate`). In
+/// TypeScript it is `StoryboardValidation`.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename = "StoryboardValidation", rename_all = "camelCase")]
+pub struct StoryboardValidationDto {
+    /// The episode, validated (stage `StoryboardValidated`).
+    pub episode: Episode,
+    /// Why the video step could not start (no key image for a shot...), `null` when it did. The
+    /// validation stands either way.
+    pub next_step: Option<CommandError>,
+}
+
+impl From<tc_engine::pipeline::StoryboardValidation> for StoryboardValidationDto {
+    fn from(validation: tc_engine::pipeline::StoryboardValidation) -> Self {
+        Self {
+            episode: validation.episode,
+            next_step: validation.next_step.err().map(Into::into),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::{Value, json};
@@ -857,5 +936,78 @@ mod tests {
             json.get("folder").is_none(),
             "the folder is not the UI's business"
         );
+    }
+
+    // ------------------------------------------------------------------------------- storyboard
+
+    #[test]
+    fn regenerate_outcome_dto_is_the_engine_outcome_on_the_wire() {
+        use tc_domain::{AssetPath, Take, TakeKind, TakeOrigin};
+        let take = Take::new(
+            TakeKind::Voice,
+            AssetPath::new("takes/s/voice.mp3").expect("path"),
+            TakeOrigin::CacheHit {
+                from_fingerprint: tc_domain::Fingerprint::from_hex("0".repeat(64))
+                    .expect("fingerprint"),
+            },
+        );
+        let outcomes = [
+            tc_engine::pipeline::RegenerateOutcome {
+                job_id: Some(JobId::new()),
+                estimate: UsdMicros::new(150_000),
+                cache_hit_take: None,
+            },
+            tc_engine::pipeline::RegenerateOutcome {
+                job_id: None,
+                estimate: UsdMicros::new(20_000),
+                cache_hit_take: Some(take),
+            },
+        ];
+        for engine in outcomes {
+            let mirrored = RegenerateOutcomeDto::from(engine.clone());
+
+            assert_eq!(wire(&mirrored), wire(&engine), "{engine:?}");
+        }
+    }
+
+    #[test]
+    fn storyboard_validation_dto_says_why_the_video_step_did_not_start() {
+        let episode = tc_testkit::builders::TestEpisode::idea(
+            &tc_testkit::builders::TestSeries::mr_lonely().series,
+        )
+        .episode;
+        let started = tc_engine::pipeline::StoryboardValidation {
+            episode: episode.clone(),
+            next_step: Ok(()),
+        };
+        let refused = tc_engine::pipeline::StoryboardValidation {
+            episode,
+            next_step: Err(AppError::new(
+                tc_engine::AppErrorKind::Validation,
+                "no keyframe",
+                "errors.video.inputMissing",
+            )),
+        };
+
+        let started = wire(&StoryboardValidationDto::from(started));
+        let refused = wire(&StoryboardValidationDto::from(refused));
+
+        assert_eq!(started["nextStep"], Value::Null);
+        assert_eq!(
+            refused["nextStep"]["i18nKey"],
+            json!("errors.video.inputMissing")
+        );
+        assert_eq!(refused["episode"]["id"], started["episode"]["id"]);
+    }
+
+    #[test]
+    fn a_job_state_can_be_read_back_from_the_wire() {
+        for state in EngineJobState::ALL {
+            let name = wire(&state);
+
+            let read: JobState = serde_json::from_value(name).expect("state");
+
+            assert_eq!(EngineJobState::from(read), state);
+        }
     }
 }

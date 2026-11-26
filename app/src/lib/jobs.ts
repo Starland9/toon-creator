@@ -116,6 +116,8 @@ export function rememberJob(queryClient: QueryClient, job: JobDto): void {
     predicate: (query) => JSON.stringify(query.queryKey) !== JSON.stringify(queryKeys.jobs()),
   });
   void queryClient.invalidateQueries({ queryKey: queryKeys.episode(job.episodeId) });
+  // A job that ended may have added a row to the ledger (the spending screen).
+  if (!isActiveJob(job)) void queryClient.invalidateQueries({ queryKey: queryKeys.ledgerAll() });
 }
 
 /** How many jobs are going right now (the badge of the top bar). */

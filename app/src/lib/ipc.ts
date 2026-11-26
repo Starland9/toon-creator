@@ -11,7 +11,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import type { AppError, Capability } from "@/bindings";
+import type { AppError, Capability, JobState } from "@/bindings";
 import i18n from "@/i18n";
 import { formatUsd } from "@/lib/money";
 
@@ -45,8 +45,21 @@ export function toAppError(error: unknown): AppError {
   return { kind: "Internal", message, i18nKey: INTERNAL_ERROR_KEY, params: {} };
 }
 
-/** Params of an `errors.budgetExceeded` error that are amounts in micro-dollars. */
-const BUDGET_AMOUNT_PARAMS = ["cap", "spent", "reserved", "estimate", "missing"] as const;
+/** Params of the errors below that are amounts in micro-dollars. */
+const BUDGET_AMOUNT_PARAMS = [
+  "cap",
+  "spent",
+  "reserved",
+  "estimate",
+  "missing",
+  "confirmed",
+] as const;
+
+/** The errors whose params are amounts of money: the message shows them as dollars. */
+const MONEY_ERRORS: ReadonlySet<string> = new Set([
+  "errors.budgetExceeded",
+  "errors.storyboard.costNotConfirmed",
+]);
 
 /** A list of names or numbers (`characters`): a message can show it, joined. */
 function isScalarList(value: unknown): value is Array<string | number> {
@@ -68,7 +81,9 @@ function interpolationParams(error: AppError): Record<string, string | number | 
       continue; // lists of objects (`violations`) are shown by the screens
     else params[name] = value;
   }
-  if (error.i18nKey === "errors.budgetExceeded") {
+  // `shotIndex` counts from 0 (the position of the shot in the script): messages say « plan 1 ».
+  if (typeof error.params.shotIndex === "number") params.shotNumber = error.params.shotIndex + 1;
+  if (MONEY_ERRORS.has(error.i18nKey)) {
     for (const name of BUDGET_AMOUNT_PARAMS) {
       const value = error.params[name];
       if (typeof value === "number") params[name] = formatUsd(value, i18n.language);
@@ -81,14 +96,20 @@ function interpolationParams(error: AppError): Record<string, string | number | 
  * The message to show for an error: the translation of its `i18nKey`, interpolated with its
  * `params`. The technical `message` is never shown (it is English, for the logs). A key the UI
  * does not know yet gives the generic message, a missing param gives an empty string.
+ *
+ * A refusal of a service that carries a `providerCode` the UI has a message for
+ * (`errors.providerCodes.plan_insufficient`...) is shown with that more precise message.
  */
 export function errorMessage(t: TFunction, error: unknown): string {
   const appError = toAppError(error);
-  return t(appError.i18nKey, {
+  const options = {
     ...interpolationParams(appError),
-    defaultValue: t(INTERNAL_ERROR_KEY),
     interpolation: { escapeValue: false, missingInterpolationHandler: () => "" },
-  });
+  };
+  const message = t(appError.i18nKey, { ...options, defaultValue: t(INTERNAL_ERROR_KEY) });
+  const providerCode = appError.params.providerCode;
+  if (typeof providerCode !== "string" || providerCode === "") return message;
+  return t(`errors.providerCodes.${providerCode}`, { ...options, defaultValue: message });
 }
 
 // ---------------------------------------------------------------------------- query keys
@@ -96,7 +117,7 @@ export function errorMessage(t: TFunction, error: unknown): string {
 /** What `jobs_list` can be filtered by (contracts/tauri-commands.md). */
 export interface JobFilter {
   episodeId?: string;
-  states?: string[];
+  states?: JobState[];
 }
 
 /**
@@ -119,6 +140,14 @@ export const queryKeys = {
   catalogWarnings: () => ["catalogWarnings"] as const,
   providers: () => ["providers"] as const,
   defaultModel: (capability: Capability) => ["defaultModel", capability] as const,
+  /** Every `defaultModel(...)` query: the catalog default of a step changes when it is reloaded. */
+  defaultModelAll: () => ["defaultModel"] as const,
+  /** The spending of every episode of a series (`ledger_series`). */
+  ledgerSeries: (seriesId: string) => ["ledger", "series", seriesId] as const,
+  /** The spending detail of an episode (`ledger_episode`). */
+  ledgerEpisode: (episodeId: string) => ["ledger", "episode", episodeId] as const,
+  /** Every ledger query: a generation that ends adds a row to the ledger. */
+  ledgerAll: () => ["ledger"] as const,
 };
 
 // ------------------------------------------------------------------------------- client
