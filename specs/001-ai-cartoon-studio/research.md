@@ -212,6 +212,25 @@ Décision (clarification 2026-11-25) : trois sources de voix. Sources : OpenAPI 
   griser l'action avant tout appel.
 Le consentement au clonage est enregistré localement (data-model.md `VoiceAssignment.consent`).
 
+## R9. Service de voix local « voix » (Voxtral, Ming) — lu le 2026-11-26
+
+- **Source** : `GET http://127.0.0.1:8767/llms.txt` et `GET /voix` (service du créateur, local,
+  carte graphique ; commande `voix`, API lancée par `voix api on`, arrêtée par `voix api off`).
+- **Points d'accès** : `GET /etat` (moteurs chargés, mémoire GPU), `GET /voix` (catalogue à jour),
+  `POST /synthese` (un texte → un fichier), `POST /clips` (un clip par segment + manifest).
+- **Moteurs** : Voxtral 4B (20 voix fixes `fr_female`, `fr_male`, `casual_male`…, voix stable d'une
+  requête à l'autre, taux natif 24 kHz) ; Ming 3.0 0.5B (style enregistré `claude`, `conteuse`… ou
+  `description` libre, langues fr/en/de/es/zh/ja/ko, 44,1 kHz ; la voix peut varier légèrement :
+  garder la même description par personnage ; balises d'expression `[Laughter]`, `[Sigh]`…).
+- **Contraintes** : une synthèse à la fois, un seul moteur chargé (changer de moteur coûte quelques
+  secondes : regrouper par moteur) ; premier appel lent (chargement) ; requêtes avec en-tête
+  `Origin` refusées (le cœur Rust n'en envoie pas) ; `vitesse` 0,5–2 ; sortie WAV 48 kHz mono par
+  défaut ; texte nettoyé (nombres en lettres, tirets retirés) sauf `brut: true`.
+- **Licences** : Voxtral **CC BY-NC 4.0 (non commercial)** ; Ming **MIT**. Décision (FR-041) : les
+  deux sont proposés, Voxtral étiqueté et confirmé à l'export.
+- **Erreurs** : `{"erreur"}` 400 (paramètre), 403 (navigateur/autre hôte), 415 (Content-Type),
+  500 (moteur ou ffmpeg : réessayer une fois).
+
 ## R8. Lecture vidéo dans l'interface
 
 - **Constat vérifié** : sur WebKitGTK 2.52.6, `<video src="asset://…">` échoue

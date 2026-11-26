@@ -77,6 +77,12 @@ ma propre chaîne, ensuite vendu à d'autres créateurs."
   audio s'il y en a un, sinon celle de la vidéo (sinon 3 s / 2 s pour une image) ; une vidéo plus
   courte que le segment garde sa dernière image, une vidéo plus longue est coupée. Une vidéo d'un
   autre format que 9:16 est ajustée en 1080×1920 sur fond flou, comme une image.
+- Q: Peut-on générer les voix gratuitement avec le service de voix local du créateur (« voix »,
+  http://127.0.0.1:8767, moteurs Voxtral et Ming) ? → A: Oui : un service de voix local, sans clé
+  et gratuit, s'ajoute aux services existants. Ses deux moteurs sont proposés ; Voxtral (20 voix
+  fixes, CC BY-NC 4.0) est étiqueté « usage non commercial » et l'export d'un épisode qui contient
+  une voix Voxtral demande une confirmation explicite ; Ming (MIT, voix décrite par un texte) est
+  autorisé en usage commercial.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -378,7 +384,8 @@ reste.
   données mises à jour sans modifier le pipeline ; une entrée invalide est ignorée avec
   avertissement.
 - **FR-005**: La v1 DOIT prendre en charge trois services : un agrégateur de modèles de texte, un
-  agrégateur de modèles média (image, vidéo, lip-sync, musique, bruitage) et un service de voix.
+  agrégateur de modèles média (image, vidéo, lip-sync, musique, bruitage) et un service de voix ;
+  plus, en option, un service de voix local sans clé (FR-040).
 
 **Séries et personnages**
 
@@ -511,6 +518,15 @@ reste.
   expliquer comment l'installer s'il manque.
 - **FR-039**: Le même pipeline DOIT pouvoir être piloté sans interface graphique (ligne de
   commande) pour rendre un épisode existant.
+- **FR-040**: Le système DOIT pouvoir utiliser un service de voix local (« voix », adresse
+  réglable, défaut http://127.0.0.1:8767) : sans clé, coût 0 $, vérifié par un simple appel d'état ;
+  ses voix (Voxtral : voix fixes ; Ming : styles enregistrés ou voix décrite par un texte, écoute
+  gratuite) s'attribuent aux personnages comme les autres, et chaque voix reste liée à son moteur.
+  Service arrêté → message clair indiquant la commande `voix api on`.
+- **FR-041**: Un modèle du catalogue PEUT déclarer une licence de sortie ; un modèle à usage non
+  commercial (Voxtral) DOIT être signalé dans les choix de modèle et de voix, et l'export d'un
+  épisode dont une prise de voix active vient d'un tel modèle DOIT demander une confirmation
+  explicite (FR/EN).
 
 ### Key Entities
 

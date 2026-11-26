@@ -54,7 +54,7 @@ Tous les chemins stockés dans les JSON sont **relatifs** au dossier qui contien
 | `ffmpegPath` | Option<String> | `None` = recherche dans le PATH |
 | `defaultBudgetCap` | UsdMicros | défaut 25 000 000 (25 $) |
 | `defaultModels` | Map<Capability, ModelRef> | choix par étape |
-| `providers` | Map<ProviderId, ProviderSettings> | `{ enabled: bool, lastVerifiedAt: Option<DateTime>, lastStatus: ConnectionStatus }` |
+| `providers` | Map<ProviderId, ProviderSettings> | `{ enabled: bool, lastVerifiedAt: Option<DateTime>, lastStatus: ConnectionStatus, baseUrl: Option<String> }` — `baseUrl` : adresse d'un service local (`voix`, défaut `http://127.0.0.1:8767`), sans clé (2026-11-26) |
 | `maxConcurrentJobsPerProvider` | u8 | défaut 3 |
 
 `ConnectionStatus` : `Unknown | Connected | InvalidKey | NoCredit | Unreachable`.
@@ -74,6 +74,7 @@ Tous les chemins stockés dans les JSON sont **relatifs** au dossier qui contien
 | `defaults` | JSON object | paramètres par défaut envoyés au modèle |
 | `paramMap` | Map<String,String> | correspondance paramètres génériques → noms du modèle (`durationS → duration`, `audioOff → generate_audio:false`…) |
 | `deprecated` | bool | modèle retiré : visible pour les vieux projets, non proposable |
+| `license` | Option<`{ name: String, commercialUse: bool }`> | licence des sorties (2026-11-26) ; absent = conditions du service ; `commercialUse: false` → signalé dans l'interface et confirmation à l'export (FR-041) |
 
 `Pricing` (enum, tagué `kind`) : `PerSecond`, `PerMinute`, `PerImage`, `PerThousandChars`,
 `PerMillionTokens`, `PerRequest` — définition normative et champs dans
@@ -111,7 +112,10 @@ cas sur chaque variante.
 | `referenceImages` | Vec<AssetPath> | 1–8 images PNG/JPG/WebP, ≤ 20 Mo chacune, ≥ 256 px de côté |
 | `voice` | Option<VoiceAssignment> | requis avant la génération des voix |
 
-`VoiceAssignment { provider, voiceId, voiceName, origin: VoiceOrigin, settings: VoiceSettings }` ;
+`VoiceAssignment { provider, voiceId, voiceName, origin: VoiceOrigin, settings: VoiceSettings, model: Option<String> }` ;
+`model` (2026-11-26) : le modèle du catalogue auquel la voix est liée (`None` = tout modèle de voix
+du service, cas d'ElevenLabs) ; service local `voix` : `voxtral:<voix>` → `voxtral`,
+`ming:style:<style>` et `ming:description` (texte dans `origin.Designed.description`) → `ming` ;
 `VoiceOrigin = Library | Designed { description: String ≤ 1000 } | Cloned { consent: CloneConsent }` ;
 `CloneConsent { personName: String, confirmedAt: DateTime, sampleFiles: Vec<AssetPath> }` (échantillons
 copiés dans `characters/<id>/voice-samples/`, consentement obligatoire avant tout clonage) ;

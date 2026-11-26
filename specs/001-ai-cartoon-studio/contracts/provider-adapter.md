@@ -169,6 +169,26 @@ Fixtures : `pricing_ok.json`, `pricing_401.json`, `upload_initiate_ok.json`, `su
 `result_lipsync_ok.json`, `result_audio_ok.json`, `error_422_content_policy.json`,
 `error_403_locked.json`, `error_401.json`, `cancel_ok.json`.
 
+## 5bis. Service de voix local « voix » (capacité `Voice` + `VoiceLibrary`) — 2026-11-26
+
+Service HTTP local du créateur (research.md §R9), **sans clé** (aucune entrée de trousseau ;
+l'adaptateur n'envoie aucun en-tête d'autorisation), adresse `ProviderSettings.baseUrl` (défaut
+`http://127.0.0.1:8767`). Coût 0 $ (catalogue `PerThousandChars` à 0). Une seule synthèse à la fois :
+concurrence du service forcée à 1. Modèles du catalogue : `voxtral` (licence CC BY-NC 4.0,
+`commercialUse: false`) et `ming` (MIT, `commercialUse: true`).
+
+| Opération | Appel |
+|-----------|-------|
+| État (vérification) | `GET /etat` → 200 = connecté ; connexion refusée → `Unreachable` (message : lancer `voix api on`) |
+| Voix (liste) | `GET /voix` → `moteurs.voxtral.parametres.voix[]` → voix `voxtral:<voix>` ; `moteurs.ming.parametres.style[]` → `ming:style:<style>` |
+| TTS | `POST /synthese` JSON (`Content-Type: application/json`, **sans** `sortie` → la réponse est l'audio, durée dans l'en-tête `X-Duree`) : `{texte, moteur, format:"wav", vitesse: settings.speed}` + `voix` (Voxtral) ou `style` / `description` + `langue` (Ming, langue de la série) → `MediaPayload::Bytes` (wav), `word_timings: None` (sous-titres : mots répartis régulièrement, déjà géré), coût 0 |
+| Voix décrite (Ming) | écoute = `POST /synthese` avec `description` (gratuite) ; enregistrement = `VoiceAssignment { voiceId: "ming:description", model: Some("ming"), origin: Designed{description} }` sans appel |
+
+Erreurs (`{"erreur": "…"}`) : 400/403/415 → `InvalidRequest` (message du service) ; 500 →
+`Transient` (une relance) ; connexion refusée / délai → `Unreachable`/`Transient`. Délai de
+requête 180 s (chargement du moteur, changement de moteur). Un `voiceId` dont le moteur ne
+correspond pas au modèle → `InvalidRequest` avant tout appel. Tests : faux serveur wiremock.
+
 ## 6. Téléchargement des médias (moteur)
 
 `tc-engine` télécharge chaque `MediaPayload::Url` (sans en-tête d'authentification) vers
