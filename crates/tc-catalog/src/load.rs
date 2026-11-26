@@ -402,7 +402,7 @@ mod tests {
     use tc_domain::UsdMicros;
 
     use super::*;
-    use crate::Pricing;
+    use crate::{ModelLicense, Pricing};
 
     fn model_json(provider: &str, model: &str, capability: &str, price: i64) -> String {
         json!({
@@ -489,7 +489,7 @@ mod tests {
     }
 
     #[test]
-    fn embedded_catalog_covers_all_six_pricing_kinds_and_three_providers() {
+    fn embedded_catalog_covers_all_six_pricing_kinds_and_four_providers() {
         let (catalog, _) = Catalog::load(Catalog::embedded(), None);
         let mut kinds: Vec<&str> = catalog
             .models()
@@ -511,7 +511,65 @@ mod tests {
             .into_iter()
             .map(ProviderId::as_str)
             .collect();
-        assert_eq!(providers, ["elevenlabs", "fal", "openrouter"]);
+        assert_eq!(providers, ["elevenlabs", "fal", "openrouter", "voix"]);
+    }
+
+    #[test]
+    fn embedded_catalog_has_the_free_local_voices_with_their_licenses() {
+        let (catalog, warnings) = Catalog::load(Catalog::embedded(), None);
+        assert_eq!(warnings, Vec::<CatalogWarning>::new());
+
+        let voxtral = catalog
+            .get(&mref("voix", "voxtral"))
+            .expect("voix/voxtral is in the catalog");
+        assert_eq!(voxtral.key(), "voix/voxtral");
+        assert_eq!(voxtral.capability, Capability::Voice);
+        assert_eq!(
+            voxtral.license,
+            Some(ModelLicense {
+                name: "CC BY-NC 4.0".to_owned(),
+                commercial_use: false,
+            })
+        );
+        assert!(!voxtral.commercial_use_allowed());
+
+        let ming = catalog
+            .get(&mref("voix", "ming"))
+            .expect("voix/ming is in the catalog");
+        assert_eq!(ming.capability, Capability::Voice);
+        assert_eq!(
+            ming.license,
+            Some(ModelLicense {
+                name: "MIT".to_owned(),
+                commercial_use: true,
+            })
+        );
+        assert!(ming.commercial_use_allowed());
+
+        for spec in [voxtral, ming] {
+            assert_eq!(
+                spec.pricing,
+                Pricing::PerThousandChars {
+                    usd_micros_per_1k_chars: UsdMicros::new(0)
+                },
+                "{} is free",
+                spec.key()
+            );
+            assert!(!spec.deprecated, "{}", spec.key());
+            spec.validate().unwrap();
+        }
+
+        // The paid voices declare no license: the service's own conditions apply.
+        let eleven = catalog
+            .get(&mref("elevenlabs", "eleven_multilingual_v2"))
+            .unwrap();
+        assert_eq!(eleven.license, None);
+        assert!(eleven.commercial_use_allowed());
+        // The free local voices are offered, but never chosen for the user.
+        assert_eq!(
+            catalog.default_for(Capability::Voice).unwrap().key(),
+            "elevenlabs/eleven_multilingual_v2"
+        );
     }
 
     #[test]
@@ -523,7 +581,13 @@ mod tests {
             .collect();
         assert_eq!(
             voices,
-            ["eleven_multilingual_v2", "eleven_flash_v2_5", "eleven_v3"]
+            [
+                "eleven_multilingual_v2",
+                "eleven_flash_v2_5",
+                "eleven_v3",
+                "voxtral",
+                "ming"
+            ]
         );
         assert!(catalog.get(&mref("fal", "nope")).is_none());
         assert!(

@@ -11,6 +11,6 @@ pub mod model;
 pub use estimate::{EstimateInput, estimate};
 pub use load::{Catalog, CatalogSource, CatalogWarning};
 pub use model::{
-    DEFAULT_ESTIMATED_OUTPUT_TOKENS, DEFAULT_MAX_WAIT_S, ModelLimits, ModelSpec, ModelSpecError,
-    Pricing,
+    DEFAULT_ESTIMATED_OUTPUT_TOKENS, DEFAULT_MAX_WAIT_S, ModelLicense, ModelLimits, ModelSpec,
+    ModelSpecError, Pricing,
 };

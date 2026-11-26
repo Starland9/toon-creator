@@ -58,6 +58,20 @@
       "paramMap": { "language": "language_code" }
     },
     {
+      "provider": "voix", "modelId": "voxtral", "capability": "Voice",
+      "displayName": "Voxtral local (gratuit, usage non commercial)",
+      "notes": "Service de voix local « voix » (voix fixes), sans clé. Sortie sous licence non commerciale : confirmation demandée à l'export.",
+      "pricing": { "kind": "PerThousandChars", "usdMicrosPer1kChars": 0 },
+      "license": { "name": "CC BY-NC 4.0", "commercialUse": false }
+    },
+    {
+      "provider": "voix", "modelId": "ming", "capability": "Voice",
+      "displayName": "Ming local (gratuit, voix décrite)",
+      "notes": "Service de voix local « voix » (styles enregistrés ou voix décrite par un texte), sans clé.",
+      "pricing": { "kind": "PerThousandChars", "usdMicrosPer1kChars": 0 },
+      "license": { "name": "MIT", "commercialUse": true }
+    },
+    {
       "provider": "fal", "modelId": "fal-ai/nano-banana-pro/edit", "capability": "Image",
       "displayName": "Nano Banana Pro Edit (cohérence persos, 14 réf.)",
       "pricing": { "kind": "PerImage", "usdMicrosPerImage": 150000 },

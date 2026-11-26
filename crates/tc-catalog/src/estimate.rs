@@ -537,6 +537,9 @@ mod tests {
                 800_000,
                 "the character limit",
             ),
+            // PerThousandChars at 0 $: the local voice service
+            ("voix/voxtral", chars(1_234), 0, "Voxtral is free"),
+            ("voix/ming", chars(1_234), 0, "Ming is free"),
             // PerMillionTokens
             (
                 "openrouter/anthropic/claude-sonnet-5",
@@ -583,6 +586,20 @@ mod tests {
             }
         }
         assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    #[test]
+    fn the_local_voices_cost_nothing_whatever_the_text_length() {
+        for key in ["voix/voxtral", "voix/ming"] {
+            let spec = model(key);
+            for chars_count in [0, 1, 999, 1_000, 1_001, 10_000, 1_000_000, u32::MAX] {
+                assert_eq!(
+                    estimate(&spec, &chars(chars_count)),
+                    UsdMicros::new(0),
+                    "{key} with {chars_count} chars"
+                );
+            }
+        }
     }
 
     #[test]

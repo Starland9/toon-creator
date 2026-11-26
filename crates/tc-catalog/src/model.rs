@@ -51,6 +51,22 @@ pub struct ModelSpec {
     /// Withdrawn model: still resolvable for old projects, but not to be offered any more.
     #[serde(default)]
     pub deprecated: bool,
+    /// Licence of what the model produces. Absent: the conditions of the service apply, and
+    /// nothing is flagged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub license: Option<ModelLicense>,
+}
+
+/// Licence of a model's outputs (FR-041).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ModelLicense {
+    /// Name shown to the user (`"CC BY-NC 4.0"`, `"MIT"`...).
+    pub name: String,
+    /// What the model produces may be used commercially. `false` is flagged in the model and
+    /// voice choices, and confirmed at export.
+    pub commercial_use: bool,
 }
 
 fn empty_object() -> Value {
@@ -71,7 +87,7 @@ impl ModelSpec {
     }
 
     /// Semantic checks that the JSON schema cannot express: non-negative prices, a usable
-    /// `PerSecond` rate, consistent duration limits, `defaults` being an object.
+    /// `PerSecond` rate, consistent duration limits, `defaults` being an object, a named licence.
     ///
     /// # Errors
     /// The first problem found.
@@ -89,8 +105,24 @@ impl ModelSpec {
         {
             return Err(ModelSpecError::Empty("outputPath"));
         }
+        if self
+            .license
+            .as_ref()
+            .is_some_and(|license| license.name.trim().is_empty())
+        {
+            return Err(ModelSpecError::Empty("license.name"));
+        }
         self.pricing.validate()?;
         self.limits.validate()
+    }
+
+    /// Whether the outputs may be used commercially: `true` when the model declares no licence
+    /// (the conditions of the service then apply).
+    #[must_use]
+    pub fn commercial_use_allowed(&self) -> bool {
+        self.license
+            .as_ref()
+            .is_none_or(|license| license.commercial_use)
     }
 }
 
@@ -456,6 +488,77 @@ mod tests {
         assert!(!spec.deprecated);
         assert_eq!(spec.key(), "fal/acme/video");
         assert_eq!(spec.model_ref().model, "acme/video");
+    }
+
+    #[test]
+    fn license_is_read_and_survives_a_round_trip() {
+        let mut v = spec_json(&json!({"kind": "PerThousandChars", "usdMicrosPer1kChars": 0}));
+        v["license"] = json!({"name": "CC BY-NC 4.0", "commercialUse": false});
+        let spec: ModelSpec = serde_json::from_value(v.clone()).unwrap();
+        assert_eq!(
+            spec.license,
+            Some(ModelLicense {
+                name: "CC BY-NC 4.0".to_owned(),
+                commercial_use: false,
+            })
+        );
+        spec.validate().unwrap();
+        // What we write is what the schema accepts: same camelCase keys, nothing added.
+        assert_eq!(
+            serde_json::to_value(&spec).unwrap()["license"],
+            v["license"]
+        );
+        let back: ModelSpec = serde_json::from_value(serde_json::to_value(&spec).unwrap()).unwrap();
+        assert_eq!(back, spec);
+    }
+
+    #[test]
+    fn a_missing_license_is_not_written_back_and_allows_commercial_use() {
+        let spec = parse(&json!({"kind": "PerRequest", "usdMicros": 1})).unwrap();
+        assert_eq!(spec.license, None);
+        assert!(spec.commercial_use_allowed());
+        assert!(
+            serde_json::to_value(&spec)
+                .unwrap()
+                .get("license")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn commercial_use_follows_the_license_flag() {
+        let with = |commercial_use: bool| {
+            let mut v = spec_json(&json!({"kind": "PerRequest", "usdMicros": 1}));
+            v["license"] = json!({"name": "Some licence", "commercialUse": commercial_use});
+            serde_json::from_value::<ModelSpec>(v).unwrap()
+        };
+        assert!(with(true).commercial_use_allowed());
+        assert!(!with(false).commercial_use_allowed());
+    }
+
+    #[test]
+    fn a_malformed_license_is_rejected_and_a_blank_name_is_invalid() {
+        let parse_license = |license: Value| {
+            let mut v = spec_json(&json!({"kind": "PerRequest", "usdMicros": 1}));
+            v["license"] = license;
+            serde_json::from_value::<ModelSpec>(v)
+        };
+        for bad in [
+            json!({"name": "MIT"}),
+            json!({"commercialUse": true}),
+            json!({"name": "MIT", "commercialUse": "yes"}),
+            json!({"name": "MIT", "commercialUse": true, "url": "https://example.com"}),
+            json!("MIT"),
+        ] {
+            assert!(
+                parse_license(bad.clone()).is_err(),
+                "{bad} should be rejected"
+            );
+        }
+        for blank in ["", "   "] {
+            let spec = parse_license(json!({"name": blank, "commercialUse": true})).unwrap();
+            assert_eq!(spec.validate(), Err(ModelSpecError::Empty("license.name")));
+        }
     }
 
     #[test]

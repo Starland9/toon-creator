@@ -49,7 +49,17 @@
         },
         "outputPath": { "type": "string", "description": "Chemin JSON du média dans le résultat (ex. images[0].url, video.url, audio.url)." },
         "stripAudio": { "type": "boolean", "description": "Le modèle produit du son sans option pour l'éviter : retirer la piste au montage." },
-        "deprecated": { "type": "boolean", "default": false }
+        "deprecated": { "type": "boolean", "default": false },
+        "license": {
+          "type": "object",
+          "description": "Licence des sorties du modèle (FR-041). Absent = conditions du service, rien n'est signalé. commercialUse false = signalé dans les choix de modèle et de voix, confirmation à l'export.",
+          "required": ["name", "commercialUse"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string", "minLength": 1, "description": "Nom affiché (ex. CC BY-NC 4.0, MIT)." },
+            "commercialUse": { "type": "boolean" }
+          }
+        }
       }
     },
     "pricing": {
