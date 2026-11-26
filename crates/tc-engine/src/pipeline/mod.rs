@@ -18,6 +18,8 @@
 //! * [`estimate`]: [`EpisodeEstimate`], what the rest of the episode will cost (FR-013).
 //! * [`storyboard`]: the voices and key images of every shot, regenerating one element, choosing
 //!   or importing a take, and validating the storyboard (US4, FR-015, FR-016, FR-019, FR-019a).
+//! * [`video`]: a clip for every shot, then the lip-sync of the lines spoken on screen, and the
+//!   move to `Assembly` once every shot has its final video (US5, FR-014, FR-017, FR-018).
 //! * [`StageHook`]: the points where a later step plugs in, so that this one never has to know
 //!   about it.
 //!
@@ -31,8 +33,9 @@
 //! ([`script::ScriptValidation::next_step`]), so that the user can start the step by hand.
 //!
 //! Validating the storyboard is the second pause: it needs the video cost to be confirmed, saves
-//! the stage, then runs [`StageHook::StoryboardValidated`], where the video step plugs in. It
-//! reports its outcome the same way ([`storyboard::StoryboardValidation::next_step`]).
+//! the stage, then runs [`StageHook::StoryboardValidated`], where the video step plugs in
+//! ([`register_pipeline_handlers`] registers [`video`] there). It reports its outcome the same
+//! way ([`storyboard::StoryboardValidation::next_step`]).
 
 use std::collections::HashMap;
 use std::sync::{Arc, PoisonError, RwLock};
@@ -47,10 +50,12 @@ use crate::error::{AppError, AppErrorKind};
 pub mod estimate;
 pub mod script;
 pub mod storyboard;
+pub mod video;
 
 pub use estimate::EpisodeEstimate;
 pub use script::{EpisodeCreated, EpisodeDraft, ScriptValidation, register_pipeline_handlers};
 pub use storyboard::{RegenerateOutcome, StoryboardValidation, register_storyboard_handlers};
+pub use video::register_video_handlers;
 
 /// A moment of the pipeline where another step may plug in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

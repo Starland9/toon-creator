@@ -129,6 +129,7 @@ pub struct ScriptValidation {
 pub fn register_pipeline_handlers(engine: &Engine) {
     engine.register_job_handler(TargetKind::EpisodeScript, Arc::new(ScriptHandler));
     super::storyboard::register_storyboard_handlers(engine);
+    super::video::register_video_handlers(engine);
 }
 
 /// Turns the answer of the script job into the script of the episode.

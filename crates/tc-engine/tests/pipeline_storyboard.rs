@@ -1105,18 +1105,14 @@ async fn regenerating_what_is_already_being_regenerated_is_refused() {
 }
 
 #[tokio::test]
-async fn only_voices_and_key_images_are_regenerated_here() {
+async fn only_what_belongs_to_a_shot_is_regenerated() {
     let env = Env::new().await;
     let episode = env.completed().await;
     let silent = shot_of(&episode, 2).id;
     let first = shot_of(&episode, 0).id;
 
-    for kind in [
-        TakeKind::Video,
-        TakeKind::LipSync,
-        TakeKind::Music,
-        TakeKind::Sfx,
-    ] {
+    // The clip and the lip-sync are regenerated too, but by the video step (tests/pipeline_video.rs).
+    for kind in [TakeKind::Music, TakeKind::Sfx] {
         let error = env
             .engine
             .element_regenerate(env.series.id, episode.id, first, kind, None, None)
@@ -1570,6 +1566,8 @@ async fn a_failing_video_step_does_not_undo_the_storyboard_validation() {
 #[tokio::test]
 async fn validating_without_a_video_step_registered_is_enough() {
     let env = Env::new().await;
+    // `register_pipeline_handlers` plugs the video step in (tests/pipeline_video.rs): unplug it.
+    env.engine.clear_stage_hook(StageHook::StoryboardValidated);
     let episode = env.completed().await;
     let cost = env
         .engine

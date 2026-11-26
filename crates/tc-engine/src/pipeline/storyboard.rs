@@ -130,7 +130,9 @@ impl StageHookHandler for LaunchStoryboard {
 }
 
 /// What is done with the takes of the shots: the built-in handler, then, for a voice, the new
-/// duration of the shot and the key image that was waiting for it.
+/// duration of the shot and the key image that was waiting for it; for a clip, the lip-sync of
+/// its shot; for a clip or a lip-sync, the move to `Assembly` once every shot has its final
+/// video (the video step, see [`super::video`]).
 struct StoryboardTakeHandler;
 
 #[async_trait]
@@ -142,12 +144,16 @@ impl JobCompletionHandler for StoryboardTakeHandler {
         result: JobResult,
     ) -> Result<(), AppError> {
         ShotTakeHandler.on_success(engine, job, result).await?;
-        if let JobTarget::ShotTake {
-            shot_id,
-            kind: TakeKind::Voice,
-        } = job.target
-        {
-            engine.after_voice(job, shot_id).await?;
+        if let JobTarget::ShotTake { shot_id, kind } = job.target {
+            match kind {
+                TakeKind::Voice => engine.after_voice(job, shot_id).await?,
+                TakeKind::Video | TakeKind::LipSync => {
+                    engine
+                        .after_video_take(job.series_id, job.episode_id, shot_id, kind)
+                        .await;
+                }
+                TakeKind::Keyframe | TakeKind::Music | TakeKind::Sfx => {}
+            }
         }
         Ok(())
     }
@@ -271,7 +277,7 @@ struct Loaded {
     episode: Episode,
 }
 
-fn invalid(message: impl AsRef<str>, key: &str) -> AppError {
+pub(super) fn invalid(message: impl AsRef<str>, key: &str) -> AppError {
     AppError::new(AppErrorKind::Validation, message, key)
 }
 
@@ -281,7 +287,7 @@ fn is_storyboard_kind(kind: TakeKind) -> bool {
 }
 
 /// A non-blank override, trimmed.
-fn normalized(text: Option<String>) -> Option<String> {
+pub(super) fn normalized(text: Option<String>) -> Option<String> {
     text.map(|text| text.trim().to_owned())
         .filter(|text| !text.is_empty())
 }
@@ -304,7 +310,10 @@ impl Engine {
     }
 
     /// The elements of the episode that have a job in the queue.
-    async fn pending_elements(&self, episode_id: EpisodeId) -> Result<Pending, AppError> {
+    pub(super) async fn pending_elements(
+        &self,
+        episode_id: EpisodeId,
+    ) -> Result<Pending, AppError> {
         let jobs = self
             .blocking_db(move |db| {
                 Ok(db.list_jobs(&JobFilter::episode(episode_id).in_states(&PENDING))?)
@@ -314,7 +323,7 @@ impl Engine {
     }
 
     /// The model asked for by the user: in the catalog, and of the right step.
-    fn requested_model(
+    pub(super) fn requested_model(
         &self,
         requested: Option<ModelRef>,
         capability: Capability,
@@ -595,7 +604,7 @@ impl Engine {
 }
 
 /// The element has a take in use that is not out of date.
-fn has_current(shot: &Shot, kind: TakeKind) -> bool {
+pub(super) fn has_current(shot: &Shot, kind: TakeKind) -> bool {
     shot.active_take(kind).is_some() && !shot.stale.get(kind)
 }
 
@@ -655,22 +664,32 @@ impl Engine {
 // ---------------------------------------------------------------------------------------------
 
 impl Engine {
-    /// Queues a new take of the voice or of the key image of a shot, with another instruction
-    /// and/or another model (FR-019, FR-021).
+    /// Queues a new take of the voice, of the key image, of the clip or of the lip-sync of a
+    /// shot, with another instruction and/or another model (FR-019, FR-021).
     ///
-    /// `prompt_override` is the text to speak (voice) or the scene to draw (key image), in
-    /// place of the line / the description of the shot; it is kept on the take. `model_override`
-    /// must be a model of the same step. The estimate is returned before anything is billed.
-    /// The old takes stay; the new one becomes the one in use when the element had none or was
-    /// out of date, else the user chooses it with [`take_select`](Self::take_select). Only this
-    /// element is billed (SC-007). See the module documentation for the cache: a key image is
-    /// always a new request, an unchanged voice is served by the cache.
+    /// `prompt_override` is the text to speak (voice), the scene to draw (key image) or the
+    /// motion to film (clip), in place of the line / the description of the shot; it is kept on
+    /// the take. A lip-sync has no instruction. `model_override` must be a model of the same
+    /// step. The estimate is returned before anything is billed. The old takes stay.
+    ///
+    /// * For a voice or a key image, the new take becomes the one in use when the element had
+    ///   none or was out of date, else the user chooses it with
+    ///   [`take_select`](Self::take_select).
+    /// * For a clip or a lip-sync (stage `StoryboardValidated` on), the new take replaces the one
+    ///   in use, and a new clip brings the lip-sync of its shot back with it; see
+    ///   [`video`](super::video).
+    ///
+    /// Only this element is billed (SC-007). See the module documentation for the cache: a key
+    /// image is always a new request, an unchanged voice, clip or lip-sync is served by the
+    /// cache.
     ///
     /// # Errors
     ///
-    /// `Validation`: the kind is not a voice or a key image (`errors.regenerate.kindNotSupported`:
-    /// the video and the lip-sync are regenerated by the video step), the shot has no line, the
-    /// model is unknown or of another step; `StageLocked` before the script is validated;
+    /// `Validation`: the kind is not a voice, a key image, a clip or a lip-sync
+    /// (`errors.regenerate.kindNotSupported`), the shot has no line, the
+    /// model is unknown or of another step, or an input of a clip or lip-sync is missing (see
+    /// [`video`](super::video)); `StageLocked` before the script is validated (before the
+    /// storyboard is validated for a clip or a lip-sync);
     /// `NotFound` (shot); `Conflict` (`errors.regenerate.inProgress`) when this element is already
     /// being generated; `ProviderNotConnected`; `BudgetExceeded`.
     pub async fn element_regenerate(
@@ -682,9 +701,23 @@ impl Engine {
         prompt_override: Option<String>,
         model_override: Option<ModelRef>,
     ) -> Result<RegenerateOutcome, AppError> {
+        if matches!(kind, TakeKind::Video | TakeKind::LipSync) {
+            return self
+                .video_element_regenerate(
+                    series_id,
+                    episode_id,
+                    shot_id,
+                    kind,
+                    prompt_override,
+                    model_override,
+                )
+                .await;
+        }
         if !is_storyboard_kind(kind) {
             return Err(invalid(
-                format!("{kind:?} cannot be regenerated here: only a voice or a key image"),
+                format!(
+                    "{kind:?} cannot be regenerated: only a voice, a key image, a clip or a lip-sync"
+                ),
                 "errors.regenerate.kindNotSupported",
             )
             .with_param("kind", format!("{kind:?}")));
@@ -746,7 +779,9 @@ impl Engine {
     /// « to regenerate » (the user chose), and what was built on it is flagged instead
     /// (FR-020): a new key image makes the video and the lip-sync stale, a new voice the
     /// lip-sync (and the video, when the shot now lasts another time: the duration follows the
-    /// voice in use). Choosing the take already in use changes nothing but the flag.
+    /// voice in use). Choosing the take already in use changes nothing but the flag. Once the
+    /// video step is open, a clip that is chosen is given the lip-sync it needs and does not
+    /// have (free when it was made before: the cache has it, see [`video`](super::video)).
     ///
     /// # Errors
     ///
@@ -789,6 +824,12 @@ impl Engine {
             Ok(())
         })
         .await?;
+        if kind == TakeKind::Video {
+            // The lip-sync of the clip that was chosen (free when it was made before: the
+            // cache has it) and, if it was the last thing missing, the move to `Assembly`.
+            self.after_video_take(series_id, episode_id, shot_id, kind)
+                .await;
+        }
         self.load_episode(series_id, episode_id)
     }
 
@@ -866,6 +907,12 @@ impl Engine {
         if let Err(error) = attached {
             crate::series::remove_file_quietly(&copy);
             return Err(error);
+        }
+        if kind == TakeKind::Video {
+            // A clip of the user's own replaces the video job; once the video step is open, a
+            // line spoken on screen still needs its lip-sync, and the episode may be complete.
+            self.after_video_take(series_id, episode_id, shot_id, kind)
+                .await;
         }
         self.load_episode(series_id, episode_id)
     }
