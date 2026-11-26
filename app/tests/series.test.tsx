@@ -155,7 +155,7 @@ const PAGE_2: VoicePage = { voices: [BELLA], nextCursor: null };
 
 const BRANDING: Branding = {
   logo: null,
-  intro: { image: "branding/intro.png", audio: null, durationS: 3, position: "AfterFirstShot" },
+  intro: { media: "branding/intro.png", audio: null, durationS: 3, position: "AfterFirstShot" },
   endCard: null,
   audioFiles: ["branding/audio-01.mp3"],
 };
@@ -1073,7 +1073,7 @@ describe("SeriesPage: branding", () => {
     const saved: Branding = {
       ...BRANDING,
       intro: {
-        image: "branding/intro.png",
+        media: "branding/intro.png",
         audio: { file: "branding/audio-01.mp3", inS: 1, outS: 4.5, fadeOutS: 0.3 },
         durationS: 3.5,
         position: "Start",
@@ -1163,7 +1163,7 @@ describe("SeriesPage: branding", () => {
     const withClip: Branding = {
       ...BRANDING,
       intro: {
-        image: "branding/intro.png",
+        media: "branding/intro.png",
         audio: { file: "branding/audio-01.mp3", inS: 2, outS: 5, fadeOutS: 0.3 },
         durationS: 3,
         position: "AfterFirstShot",
@@ -1199,7 +1199,7 @@ describe("SeriesPage: branding", () => {
   it("gives the end card a sound: an excerpt of the first four seconds, no position to choose", async () => {
     const withCard: Branding = {
       ...BRANDING,
-      endCard: { image: "branding/endcard.png", audio: null, durationS: 2 },
+      endCard: { media: "branding/endcard.png", audio: null, durationS: 2 },
     };
     commands.brandingUpdate.mockResolvedValue(makeSeries({ branding: withCard }));
     const user = await openBranding(withCard);

@@ -174,8 +174,8 @@ function makeSeries(): Series {
     sets: [],
     branding: {
       logo: { image: "branding/logo.png" },
-      intro: { image: "branding/intro.png" },
-      endCard: { image: "branding/endcard.png" },
+      intro: { media: "branding/intro.png" },
+      endCard: { media: "branding/endcard.png" },
       audioFiles: [],
     },
     backgroundMusic: [],

@@ -311,7 +311,7 @@ function SegmentSection({
       <SlotImage
         seriesId={series.id}
         slot={kind}
-        image={segment?.image}
+        image={segment?.media}
         alt={t(`series.branding.${kind}.imageAlt`)}
       />
       {segment ? (

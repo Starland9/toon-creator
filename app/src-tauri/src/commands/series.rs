@@ -1524,7 +1524,7 @@ mod tests {
             LogoPosition::TopLeft
         );
         assert!(
-            env.asset_file(&series, &branding.intro.expect("intro").image)
+            env.asset_file(&series, &branding.intro.expect("intro").media)
                 .await
                 .is_file()
         );

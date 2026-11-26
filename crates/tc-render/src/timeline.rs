@@ -352,7 +352,7 @@ pub fn build_timeline(series: &Series, episode: &Episode) -> Result<Timeline, Ti
         items.insert(
             at,
             Item::Branding {
-                image: &intro.image,
+                image: &intro.media,
                 audio: intro.audio.as_ref(),
                 duration_s: secs(intro.duration_s),
                 is_intro: true,
@@ -361,7 +361,7 @@ pub fn build_timeline(series: &Series, episode: &Episode) -> Result<Timeline, Ti
     }
     if let Some(end_card) = end_card {
         items.push(Item::Branding {
-            image: &end_card.image,
+            image: &end_card.media,
             audio: end_card.audio.as_ref(),
             duration_s: secs(end_card.duration_s),
             is_intro: false,

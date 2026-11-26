@@ -85,7 +85,15 @@ fn full_series_round_trips_exactly() {
     assert_eq!(series.background_music.len(), 2);
     assert_eq!(series.validate(), Ok(()));
 
-    let expected: Value = serde_json::from_str(SERIES).unwrap();
+    // The fixture predates the `media` key of the intro and of the end card (it still says
+    // `image`, which is read as a legacy alias): both are written back as `media`. The logo keeps
+    // `image`.
+    let mut expected: Value = serde_json::from_str(SERIES).unwrap();
+    for slot in ["intro", "endCard"] {
+        let card = expected["branding"][slot].as_object_mut().unwrap();
+        let image = card.remove("image").expect("legacy key in the fixture");
+        card.insert("media".to_owned(), image);
+    }
     assert_equivalent(&through_text(&series), &expected, "$");
 }
 

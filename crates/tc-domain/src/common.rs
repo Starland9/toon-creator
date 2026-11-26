@@ -264,7 +264,20 @@ impl AssetPath {
         let (stem, ext) = name.rsplit_once('.')?;
         (!stem.is_empty() && !ext.is_empty()).then(|| ext.to_lowercase())
     }
+
+    /// Whether the file is a video, judged by its extension alone (no I/O): `mp4`, `mov` or
+    /// `webm`, whatever the case. Anything else (`png`, `jpg`, `webp`, no extension) counts as a
+    /// still image. It tells a branding intro or end card that is a short clip from one that is
+    /// a picture.
+    #[must_use]
+    pub fn is_video(&self) -> bool {
+        self.extension_lowercase()
+            .is_some_and(|ext| VIDEO_EXTENSIONS.contains(&ext.as_str()))
+    }
 }
+
+/// Extensions (lowercase, no dot) of the video files the branding accepts.
+const VIDEO_EXTENSIONS: [&str; 3] = ["mp4", "mov", "webm"];
 
 fn validate_fingerprint(s: &str) -> Result<(), ValueError> {
     let ok = s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
@@ -497,6 +510,33 @@ mod tests {
             serde_json::to_string(&p).unwrap(),
             "\"characters/abc/ref-01.PNG\""
         );
+    }
+
+    #[test]
+    fn asset_path_tells_videos_from_images() {
+        for video in [
+            "branding/intro.mp4",
+            "branding/intro.MOV",
+            "branding/endcard.WebM",
+            "branding/endcard.mov",
+            "a/b/clip.Mp4",
+        ] {
+            assert!(AssetPath::new(video).unwrap().is_video(), "{video}");
+        }
+        for other in [
+            "branding/intro.png",
+            "branding/intro.jpg",
+            "branding/intro.jpeg",
+            "branding/intro.webp",
+            "branding/intro",
+            "branding/.mp4",
+            "branding/mp4",
+            "branding.mp4/intro",
+            "branding/intro.mp4.png",
+            "branding/intro.mp3",
+        ] {
+            assert!(!AssetPath::new(other).unwrap().is_video(), "{other}");
+        }
     }
 
     #[test]

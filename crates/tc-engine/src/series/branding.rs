@@ -268,13 +268,13 @@ impl Engine {
                 &mut branding.intro,
                 &relative,
                 |image| Intro::new(image, None),
-                |i| &mut i.image,
+                |i| &mut i.media,
             ),
             BrandingSlot::EndCard => replace_image(
                 &mut branding.end_card,
                 &relative,
                 |image| EndCard::new(image, None),
-                |c| &mut c.image,
+                |c| &mut c.media,
             ),
             BrandingSlot::Audio => None,
         };
@@ -339,9 +339,9 @@ impl Engine {
         for slot in &patch.clear {
             match slot {
                 BrandingSlot::Logo => garbage.extend(branding.logo.take().map(|l| l.image)),
-                BrandingSlot::Intro => garbage.extend(branding.intro.take().map(|i| i.image)),
+                BrandingSlot::Intro => garbage.extend(branding.intro.take().map(|i| i.media)),
                 BrandingSlot::EndCard => {
-                    garbage.extend(branding.end_card.take().map(|c| c.image));
+                    garbage.extend(branding.end_card.take().map(|c| c.media));
                 }
                 BrandingSlot::Audio => violations.push(
                     ValidationError::new("branding.clear", "clear.invalid")

@@ -320,8 +320,8 @@ pub fn series_asset_paths(series: &Series) -> Vec<&AssetPath> {
         for card in branding
             .intro
             .iter()
-            .map(|i| (&i.image, &i.audio))
-            .chain(branding.end_card.iter().map(|e| (&e.image, &e.audio)))
+            .map(|i| (&i.media, &i.audio))
+            .chain(branding.end_card.iter().map(|e| (&e.media, &e.audio)))
         {
             paths.push(card.0);
             paths.extend(card.1.iter().map(|clip| &clip.file));

@@ -602,13 +602,17 @@ pub enum IntroPosition {
     Start,
 }
 
-/// Intro segment: a still image, optionally with an audio clip.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// Intro segment: a still image or a short video, optionally with an audio clip.
+// Reading is done by `IntroOnDisk` (it also accepts the legacy `image` key); the `serde`
+// attributes here describe the shape for `Serialize` and for the TypeScript bindings.
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct Intro {
-    /// The intro image (`branding/intro.<ext>`).
-    pub image: AssetPath,
+    /// The intro media (`branding/intro.<ext>`): a still image or a short video (its own sound
+    /// is never used). Documents written before 2026-11-26 call this field `image`: they still
+    /// load, and are written back with `media`.
+    pub media: AssetPath,
     /// Optional audio excerpt.
     #[serde(default)]
     pub audio: Option<AudioClip>,
@@ -631,12 +635,12 @@ impl Intro {
 
     /// An intro whose duration follows the clip (or 3 s without audio).
     #[must_use]
-    pub fn new(image: AssetPath, audio: Option<AudioClip>) -> Self {
+    pub fn new(media: AssetPath, audio: Option<AudioClip>) -> Self {
         let duration_s = audio
             .as_ref()
             .map_or(Self::DEFAULT_DURATION_S, AudioClip::duration_s);
         Self {
-            image,
+            media,
             audio,
             duration_s,
             position: IntroPosition::default(),
@@ -651,14 +655,54 @@ impl Intro {
     }
 }
 
-/// End card segment: a still image (fitted to 1080×1920, blurred background if the ratio
-/// differs), optionally with an audio clip.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// How an [`Intro`] is read: the media is `media`, or `image` in the documents written before
+/// 2026-11-26.
+///
+/// `#[serde(alias = "image")]` on [`Intro`] itself would do the same, but `specta` turns an
+/// alias into a TypeScript union (`{ media } | { image }`) that the interface would have to
+/// narrow everywhere; the bindings must say `media`, the only key that is ever written.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct IntroOnDisk {
+    #[serde(alias = "image")]
+    media: AssetPath,
+    #[serde(default)]
+    audio: Option<AudioClip>,
+    #[serde(default = "Intro::default_duration_s")]
+    duration_s: f32,
+    #[serde(default)]
+    position: IntroPosition,
+}
+
+impl<'de> Deserialize<'de> for Intro {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let IntroOnDisk {
+            media,
+            audio,
+            duration_s,
+            position,
+        } = IntroOnDisk::deserialize(deserializer)?;
+        Ok(Self {
+            media,
+            audio,
+            duration_s,
+            position,
+        })
+    }
+}
+
+/// End card segment: a still image or a short video (fitted to 1080×1920, blurred background if
+/// the ratio differs), optionally with an audio clip.
+// Reading is done by `EndCardOnDisk` (it also accepts the legacy `image` key); the `serde`
+// attributes here describe the shape for `Serialize` and for the TypeScript bindings.
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct EndCard {
-    /// The end card image (`branding/endcard.<ext>`).
-    pub image: AssetPath,
+    /// The end card media (`branding/endcard.<ext>`): a still image or a short video (its own
+    /// sound is never used). Documents written before 2026-11-26 call this field `image`: they
+    /// still load, and are written back with `media`.
+    pub media: AssetPath,
     /// Optional audio excerpt.
     #[serde(default)]
     pub audio: Option<AudioClip>,
@@ -678,12 +722,12 @@ impl EndCard {
 
     /// An end card whose duration follows the clip (or 2 s without audio).
     #[must_use]
-    pub fn new(image: AssetPath, audio: Option<AudioClip>) -> Self {
+    pub fn new(media: AssetPath, audio: Option<AudioClip>) -> Self {
         let duration_s = audio
             .as_ref()
             .map_or(Self::DEFAULT_DURATION_S, AudioClip::duration_s);
         Self {
-            image,
+            media,
             audio,
             duration_s,
         }
@@ -694,6 +738,34 @@ impl EndCard {
         if let Some(audio) = &self.audio {
             audio.check(&join(base, "audio"), out);
         }
+    }
+}
+
+/// How an [`EndCard`] is read: the media is `media`, or `image` in the documents written before
+/// 2026-11-26 (see [`IntroOnDisk`] for why this is not a plain serde alias).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EndCardOnDisk {
+    #[serde(alias = "image")]
+    media: AssetPath,
+    #[serde(default)]
+    audio: Option<AudioClip>,
+    #[serde(default = "EndCard::default_duration_s")]
+    duration_s: f32,
+}
+
+impl<'de> Deserialize<'de> for EndCard {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let EndCardOnDisk {
+            media,
+            audio,
+            duration_s,
+        } = EndCardOnDisk::deserialize(deserializer)?;
+        Ok(Self {
+            media,
+            audio,
+            duration_s,
+        })
     }
 }
 
@@ -1269,6 +1341,72 @@ mod tests {
         assert_eq!(json["endCard"]["durationS"], 2.0);
         assert_eq!(json["audioFiles"][0], "branding/audio-01.mp3");
         assert_eq!(serde_json::from_value::<Branding>(json).unwrap(), branding);
+    }
+
+    #[test]
+    fn intro_and_end_card_read_the_legacy_image_key() {
+        // Before 2026-11-26 the media of the intro and of the end card was called `image`.
+        let intro: Intro = serde_json::from_value(json!({"image": "branding/intro.png"})).unwrap();
+        assert_eq!(intro.media.as_str(), "branding/intro.png");
+        let end: EndCard =
+            serde_json::from_value(json!({"image": "branding/endcard.jpg"})).unwrap();
+        assert_eq!(end.media.as_str(), "branding/endcard.jpg");
+
+        let branding: Branding = serde_json::from_value(json!({
+            "intro": {"image": "branding/intro.png", "durationS": 2.5},
+            "endCard": {"image": "branding/endcard.png"},
+        }))
+        .unwrap();
+        assert_eq!(branding.intro.unwrap().media.as_str(), "branding/intro.png");
+        assert_eq!(
+            branding.end_card.unwrap().media.as_str(),
+            "branding/endcard.png"
+        );
+
+        // The new key reads too.
+        let intro: Intro = serde_json::from_value(json!({"media": "branding/intro.mp4"})).unwrap();
+        assert_eq!(intro.media.as_str(), "branding/intro.mp4");
+    }
+
+    #[test]
+    fn intro_and_end_card_are_written_with_media_never_image() {
+        let branding = Branding {
+            logo: Some(Logo::new(AssetPath::new("branding/logo.png").unwrap())),
+            intro: Some(Intro::new(
+                AssetPath::new("branding/intro.mp4").unwrap(),
+                None,
+            )),
+            end_card: Some(EndCard::new(
+                AssetPath::new("branding/endcard.png").unwrap(),
+                None,
+            )),
+            audio_files: vec![],
+        };
+        let json = serde_json::to_value(&branding).unwrap();
+        assert_eq!(json["intro"]["media"], "branding/intro.mp4");
+        assert_eq!(json["endCard"]["media"], "branding/endcard.png");
+        assert!(json["intro"].get("image").is_none(), "{json}");
+        assert!(json["endCard"].get("image").is_none(), "{json}");
+        assert_eq!(
+            json["logo"]["image"], "branding/logo.png",
+            "the logo keeps `image`"
+        );
+        assert!(json["logo"].get("media").is_none(), "{json}");
+
+        // A legacy document is rewritten with the new key (read `image`, write `media`).
+        let legacy = json!({
+            "intro": {"image": "branding/intro.png", "audio": null, "durationS": 3.0,
+                      "position": "AfterFirstShot"},
+            "endCard": {"image": "branding/endcard.png", "audio": null, "durationS": 2.0},
+            "audioFiles": [],
+        });
+        let read: Branding = serde_json::from_value(legacy).unwrap();
+        let rewritten = serde_json::to_value(&read).unwrap();
+        assert_eq!(rewritten["intro"]["media"], "branding/intro.png");
+        assert_eq!(rewritten["endCard"]["media"], "branding/endcard.png");
+        assert!(rewritten["intro"].get("image").is_none(), "{rewritten}");
+        assert!(rewritten["endCard"].get("image").is_none(), "{rewritten}");
+        assert_eq!(serde_json::from_value::<Branding>(rewritten).unwrap(), read);
     }
 
     #[test]

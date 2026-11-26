@@ -731,12 +731,16 @@ export type EditPatch = {
 };
 
 /**
- *  End card segment: a still image (fitted to 1080×1920, blurred background if the ratio
- *  differs), optionally with an audio clip.
+ *  End card segment: a still image or a short video (fitted to 1080×1920, blurred background if
+ *  the ratio differs), optionally with an audio clip.
  */
 export type EndCard = {
-	/**  The end card image (`branding/endcard.<ext>`). */
-	image: string,
+	/**
+	 *  The end card media (`branding/endcard.<ext>`): a still image or a short video (its own
+	 *  sound is never used). Documents written before 2026-11-26 call this field `image`: they
+	 *  still load, and are written back with `media`.
+	 */
+	media: string,
 	/**  Optional audio excerpt. */
 	audio?: AudioClip | null,
 	/**  Duration in seconds: the clip length if there is audio, else 2 s. */
@@ -989,10 +993,14 @@ export type ImportedMedia = {
 	asset: string,
 };
 
-/**  Intro segment: a still image, optionally with an audio clip. */
+/**  Intro segment: a still image or a short video, optionally with an audio clip. */
 export type Intro = {
-	/**  The intro image (`branding/intro.<ext>`). */
-	image: string,
+	/**
+	 *  The intro media (`branding/intro.<ext>`): a still image or a short video (its own sound
+	 *  is never used). Documents written before 2026-11-26 call this field `image`: they still
+	 *  load, and are written back with `media`.
+	 */
+	media: string,
 	/**  Optional audio excerpt. */
 	audio?: AudioClip | null,
 	/**  Duration in seconds: the clip length if there is audio, else 3 s. */

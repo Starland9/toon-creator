@@ -650,11 +650,11 @@ mod tests {
         if let Some(branding) = &series.branding {
             paths.extend(branding.logo.iter().map(|l| &l.image));
             if let Some(intro) = &branding.intro {
-                paths.push(&intro.image);
+                paths.push(&intro.media);
                 paths.extend(intro.audio.iter().map(|a| &a.file));
             }
             if let Some(end_card) = &branding.end_card {
-                paths.push(&end_card.image);
+                paths.push(&end_card.media);
                 paths.extend(end_card.audio.iter().map(|a| &a.file));
             }
             paths.extend(&branding.audio_files);

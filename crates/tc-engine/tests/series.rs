@@ -1124,9 +1124,9 @@ async fn the_logo_intro_and_end_card_images_go_to_fixed_names_and_replace_the_pr
         .await
         .unwrap();
     let branding = updated.branding.unwrap();
-    assert_eq!(branding.intro.unwrap().image.as_str(), "branding/intro.jpg");
+    assert_eq!(branding.intro.unwrap().media.as_str(), "branding/intro.jpg");
     let end_card = branding.end_card.unwrap();
-    assert_eq!(end_card.image.as_str(), "branding/endcard.jpg");
+    assert_eq!(end_card.media.as_str(), "branding/endcard.jpg");
     assert!(
         (end_card.duration_s - 2.0).abs() < 1e-6,
         "2 s without audio"
