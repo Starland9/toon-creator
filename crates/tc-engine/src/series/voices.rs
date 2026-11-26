@@ -36,7 +36,7 @@ use crate::jobs::DbUploadCache;
 pub const PREVIEW_MAX_CHARS: usize = 500;
 
 /// Folder of the previews, at the root of the workspace.
-const PREVIEWS_DIR: &str = "previews";
+pub(crate) const PREVIEWS_DIR: &str = "previews";
 
 /// What `voice_preview` returns: the audio and what it cost.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -222,7 +222,7 @@ impl Engine {
 
     /// The voice model that previews of `provider` use: the user's default voice model when it
     /// belongs to the provider, else the catalog's first current voice model of the provider.
-    fn voice_preview_model(&self, provider: &ProviderId) -> Result<ModelSpec, AppError> {
+    pub(crate) fn voice_preview_model(&self, provider: &ProviderId) -> Result<ModelSpec, AppError> {
         let catalog = self.catalog();
         self.default_model(Capability::Voice)
             .filter(|model| &model.provider == provider)
@@ -279,7 +279,7 @@ fn preview_fingerprint(model: &ModelSpec, request: &VoiceRequest) -> Result<Fing
 
 /// The extension of the audio: its real type first, then what the service declared; MP3 is what
 /// the voice services are asked for.
-fn audio_extension(bytes: &[u8], declared_mime: &str) -> &'static str {
+pub(crate) fn audio_extension(bytes: &[u8], declared_mime: &str) -> &'static str {
     let sniffed = sniff_mime(&bytes[..bytes.len().min(32)], None);
     let declared = declared_mime
         .split(';')
@@ -301,7 +301,10 @@ fn audio_extension(bytes: &[u8], declared_mime: &str) -> &'static str {
 }
 
 /// Writes the audio atomically (a crash never leaves half a file that the cache would serve).
-async fn write_preview(file: std::path::PathBuf, bytes: Vec<u8>) -> Result<(), AppError> {
+pub(crate) async fn write_preview(
+    file: std::path::PathBuf,
+    bytes: Vec<u8>,
+) -> Result<(), AppError> {
     tokio::task::spawn_blocking(move || {
         if let Some(dir) = file.parent() {
             std::fs::create_dir_all(dir).map_err(|e| AppError::io(dir, &e))?;

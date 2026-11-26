@@ -17,6 +17,9 @@
 //!   (constitution II).
 //! * [`series`]: series, characters, sets, branding and voice previews (US2); every write of
 //!   `series.json` goes through [`Engine::with_series`] (the per-series lock).
+//! * [`voices`]: voices designed from a description and cloned from recordings, with the consent
+//!   that cloning requires (US2, FR-008d).
+//! * [`series_music`]: the one to five background music tracks of a series (US2, FR-032a).
 
 pub mod budget;
 pub mod cache;
@@ -28,6 +31,8 @@ pub mod pipeline;
 pub mod prompts;
 pub mod providers;
 pub mod series;
+pub mod series_music;
+pub mod voices;
 
 pub use budget::{BudgetError, BudgetExceeded, BudgetGuard, BudgetStatus, BudgetUsage};
 pub use cache::{canonical_request, fingerprint};
@@ -40,6 +45,8 @@ pub use jobs::{
 };
 pub use providers::ProviderInfo;
 pub use series::{NewSeries, SeriesPatch, SeriesSummary, VoicePreview};
+pub use series_music::GeneratedMusic;
+pub use voices::{CloneConsentInput, DesignedPreview, VoiceDesignPreviews};
 
 #[cfg(test)]
 mod tests {

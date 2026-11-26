@@ -68,6 +68,7 @@ use tokio::sync::OwnedMutexGuard;
 
 pub use branding::{BrandingPatch, BrandingSlot, EndCardPatch, IntroPatch, LogoPatch};
 pub use voices::{PREVIEW_MAX_CHARS, VoicePreview};
+pub(crate) use voices::{PREVIEWS_DIR, audio_extension, write_preview};
 
 use crate::engine::Engine;
 use crate::error::{AppError, AppErrorKind};
