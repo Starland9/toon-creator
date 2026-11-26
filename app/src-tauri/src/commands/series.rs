@@ -141,11 +141,11 @@ impl From<SetPatch> for engine_series::SetPatch {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub enum BrandingSlot {
-    /// The watermark.
+    /// The watermark (an image only).
     Logo,
-    /// The image of the intro.
+    /// The media of the intro: an image or a short video (MP4, MOV, WebM).
     Intro,
-    /// The image of the end card.
+    /// The media of the end card: an image or a short video (MP4, MOV, WebM).
     EndCard,
     /// An audio file the intro and the end card draw excerpts from.
     Audio,
@@ -196,7 +196,8 @@ impl From<LogoPatch> for engine_series::LogoPatch {
 #[serde(default, rename_all = "camelCase")]
 pub struct IntroPatch {
     /// An excerpt of an imported audio file sets the sound, `null` removes it. The intro then lasts
-    /// as long as the excerpt (3 s without one) unless `durationS` is given too.
+    /// as long as the excerpt (without one: the length of its video, or 3 s for an image) unless
+    /// `durationS` is given too.
     #[serde(deserialize_with = "double_option")]
     #[specta(type = Option<AudioClip>)]
     pub audio: Option<Option<AudioClip>>,
@@ -227,7 +228,8 @@ impl From<IntroPatch> for engine_series::IntroPatch {
 #[serde(default, rename_all = "camelCase")]
 pub struct EndCardPatch {
     /// An excerpt of an imported audio file sets the sound, `null` removes it. The card then lasts
-    /// as long as the excerpt (2 s without one) unless `durationS` is given too.
+    /// as long as the excerpt (without one: the length of its video, or 2 s for an image) unless
+    /// `durationS` is given too.
     #[serde(deserialize_with = "double_option")]
     #[specta(type = Option<AudioClip>)]
     pub audio: Option<Option<AudioClip>>,
@@ -243,7 +245,8 @@ impl From<EndCardPatch> for engine_series::EndCardPatch {
     }
 }
 
-/// What `branding_update` changes. The settings of a slot need its image imported first.
+/// What `branding_update` changes. The settings of a slot need its media (image or video) imported
+/// first.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize, Type)]
 #[serde(default, rename_all = "camelCase")]
 pub struct BrandingPatch {
@@ -253,7 +256,8 @@ pub struct BrandingPatch {
     pub intro: Option<IntroPatch>,
     /// Settings of the end card.
     pub end_card: Option<EndCardPatch>,
-    /// Image slots to empty (their file is deleted). The audio files go with `removeAudioFiles`.
+    /// Slots to empty (their image or video file is deleted). The audio files go with
+    /// `removeAudioFiles`.
     pub clear: Vec<BrandingSlot>,
     /// Audio files to delete (refused while the intro or the end card draws from them).
     pub remove_audio_files: Vec<AssetPath>,
@@ -763,9 +767,10 @@ pub async fn delete_set(
 
 // ----------------------------------------------------------------------------------- branding
 
-/// Copies a file into the branding of the series: the image of the logo, of the intro or of the end
-/// card (it replaces the previous one and keeps its settings), or an audio file the intro and the
-/// end card draw excerpts from.
+/// Copies a file into the branding of the series: the image of the logo, the image or short video
+/// (MP4, MOV, WebM) of the intro or of the end card (it replaces the previous media and keeps its
+/// settings; a video with no audio excerpt gives its own length as the duration of the segment),
+/// or an audio file the intro and the end card draw excerpts from.
 #[tauri::command]
 #[specta::specta]
 pub async fn branding_import(
@@ -954,7 +959,7 @@ mod tests {
     use tc_secrets::{MemoryStore, SecretStore as _};
     use tc_store::{EpisodeRepo, SeriesRepo};
     use tc_testkit::audit::{secrets_audit, test_keys};
-    use tc_testkit::media::{AudioFormat, make_audio, sample_character_images};
+    use tc_testkit::media::{AudioFormat, make_audio, make_video, sample_character_images};
     use tc_testkit::mock::{MockProvider, MockProviders};
     use tc_testkit::require_ffmpeg;
 
@@ -1644,6 +1649,94 @@ mod tests {
         .expect_err("in use");
         assert_eq!(error.kind, AppErrorKind::Conflict);
         assert_eq!(error.i18n_key, "errors.brandingAudioInUse");
+    }
+
+    #[tokio::test]
+    async fn a_video_is_imported_as_an_intro_or_an_end_card_and_lasts_as_long_as_the_video() {
+        require_ffmpeg!();
+        let env = Env::new().await;
+        let series = env.series("Mr Lonely Comedy").await;
+        let intro_clip = make_video(&env.imports(), "intro-clip", 2.5, 540, 960, true);
+        let card_clip = make_video(&env.imports(), "card-clip", 1.5, 540, 960, false);
+
+        let series = import_branding(
+            &env.engine,
+            series.id,
+            BrandingSlot::Intro,
+            &intro_clip.to_string_lossy(),
+        )
+        .await
+        .expect("video intro");
+        let series = import_branding(
+            &env.engine,
+            series.id,
+            BrandingSlot::EndCard,
+            &card_clip.to_string_lossy(),
+        )
+        .await
+        .expect("video end card");
+
+        let branding = series.branding.clone().expect("branding");
+        let intro = branding.intro.expect("intro");
+        assert_eq!(intro.media.as_str(), "branding/intro.mp4");
+        assert!(intro.media.is_video());
+        assert!(
+            (intro.duration_s - 2.5).abs() < 0.2,
+            "the length of the video, got {}",
+            intro.duration_s
+        );
+        assert!(intro.audio.is_none());
+        let card = branding.end_card.expect("end card");
+        assert_eq!(card.media.as_str(), "branding/endcard.mp4");
+        assert!(
+            (card.duration_s - 1.5).abs() < 0.2,
+            "the length of the video, got {}",
+            card.duration_s
+        );
+        assert!(env.asset_file(&series, &intro.media).await.is_file());
+        // The UI reads the wire shape: `media`, no `image`.
+        let wire = wire(&series);
+        assert_eq!(wire["branding"]["intro"]["media"], "branding/intro.mp4");
+        assert!(wire["branding"]["intro"].get("image").is_none());
+
+        // Emptying the slot deletes the video file.
+        let series = update_branding(
+            &env.engine,
+            series.id,
+            serde_json::from_value(json!({ "clear": ["intro"] })).expect("patch"),
+        )
+        .await
+        .expect("cleared");
+        assert!(series.branding.as_ref().expect("branding").intro.is_none());
+        assert!(
+            !env.asset_file(&series, &intro.media).await.exists(),
+            "the video of the intro is deleted"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_video_is_refused_as_a_logo_and_nothing_is_written() {
+        require_ffmpeg!();
+        let env = Env::new().await;
+        let series = env.series("Mr Lonely Comedy").await;
+        let clip = make_video(&env.imports(), "logo-clip", 1.0, 540, 960, false);
+
+        let error = import_branding(
+            &env.engine,
+            series.id,
+            BrandingSlot::Logo,
+            &clip.to_string_lossy(),
+        )
+        .await
+        .expect_err("a logo is an image");
+
+        assert_eq!(error.kind, AppErrorKind::Validation);
+        assert_eq!(error.i18n_key, "errors.unsupportedMedia");
+        assert_eq!(
+            get_series(&env.engine, series.id).await.expect("get"),
+            series,
+            "a refused import changes nothing"
+        );
     }
 
     #[tokio::test]

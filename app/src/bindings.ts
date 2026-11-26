@@ -127,9 +127,10 @@ export const commands = {
 	 */
 	setDelete: (seriesId: SeriesId, setId: SetId, options?: InvokeOptions) => __TAURI_INVOKE<Series>("set_delete", { seriesId, setId }, options),
 	/**
-	 *  Copies a file into the branding of the series: the image of the logo, of the intro or of the end
-	 *  card (it replaces the previous one and keeps its settings), or an audio file the intro and the
-	 *  end card draw excerpts from.
+	 *  Copies a file into the branding of the series: the image of the logo, the image or short video
+	 *  (MP4, MOV, WebM) of the intro or of the end card (it replaces the previous media and keeps its
+	 *  settings; a video with no audio excerpt gives its own length as the duration of the segment),
+	 *  or an audio file the intro and the end card draw excerpts from.
 	 */
 	brandingImport: (seriesId: SeriesId, slot: BrandingSlot, path: string, options?: InvokeOptions) => __TAURI_INVOKE<Series>("branding_import", { seriesId, slot, path }, options),
 	/**
@@ -501,7 +502,10 @@ export type BrandingEnabled = {
 	endCard?: boolean,
 };
 
-/**  What `branding_update` changes. The settings of a slot need its image imported first. */
+/**
+ *  What `branding_update` changes. The settings of a slot need its media (image or video) imported
+ *  first.
+ */
 export type BrandingPatch = {
 	/**  Settings of the logo. */
 	logo?: LogoPatch | null,
@@ -509,7 +513,10 @@ export type BrandingPatch = {
 	intro?: IntroPatch | null,
 	/**  Settings of the end card. */
 	endCard?: EndCardPatch | null,
-	/**  Image slots to empty (their file is deleted). The audio files go with `removeAudioFiles`. */
+	/**
+	 *  Slots to empty (their image or video file is deleted). The audio files go with
+	 *  `removeAudioFiles`.
+	 */
 	clear?: BrandingSlot[],
 	/**  Audio files to delete (refused while the intro or the end card draws from them). */
 	removeAudioFiles?: string[],
@@ -517,11 +524,11 @@ export type BrandingPatch = {
 
 /**  Where an imported branding file goes. */
 export type BrandingSlot = 
-/**  The watermark. */
+/**  The watermark (an image only). */
 "logo" | 
-/**  The image of the intro. */
+/**  The media of the intro: an image or a short video (MP4, MOV, WebM). */
 "intro" | 
-/**  The image of the end card. */
+/**  The media of the end card: an image or a short video (MP4, MOV, WebM). */
 "endCard" | 
 /**  An audio file the intro and the end card draw excerpts from. */
 "audio";
@@ -751,7 +758,8 @@ export type EndCard = {
 export type EndCardPatch = {
 	/**
 	 *  An excerpt of an imported audio file sets the sound, `null` removes it. The card then lasts
-	 *  as long as the excerpt (2 s without one) unless `durationS` is given too.
+	 *  as long as the excerpt (without one: the length of its video, or 2 s for an image) unless
+	 *  `durationS` is given too.
 	 */
 	audio?: AudioClip | null,
 	/**  How long the card lasts, in seconds. */
@@ -1013,7 +1021,8 @@ export type Intro = {
 export type IntroPatch = {
 	/**
 	 *  An excerpt of an imported audio file sets the sound, `null` removes it. The intro then lasts
-	 *  as long as the excerpt (3 s without one) unless `durationS` is given too.
+	 *  as long as the excerpt (without one: the length of its video, or 3 s for an image) unless
+	 *  `durationS` is given too.
 	 */
 	audio?: AudioClip | null,
 	/**  How long the intro lasts, in seconds. */
@@ -1627,16 +1636,23 @@ sourceDurationS: number;
 needsExtendS: number; 
 /**  The sound of the video is dropped: the voice comes from the voice take. */
 stripAudio: boolean } | 
-/**  The branding intro: a still image, optionally with audio. */
+/**  The branding intro: an image or a short video, optionally with audio. */
 { kind: "Intro"; 
-/**  The image (series folder). */
-image: string; 
+/**  The image or video (series folder). */
+media: string; 
+/**
+ *  `media` is a video (MP4, MOV or WebM): it is cut or held to the segment duration and
+ *  its own sound is dropped. `false` for a still image.
+ */
+video: boolean; 
 /**  The audio excerpt, if any. */
 audio: AudioClipRef | null } | 
-/**  The branding end card: a still image, optionally with audio. */
+/**  The branding end card: an image or a short video, optionally with audio. */
 { kind: "EndCard"; 
-/**  The image (series folder). */
-image: string; 
+/**  The image or video (series folder). */
+media: string; 
+/**  `media` is a video (see [`SegmentKind::Intro`]); `false` for a still image. */
+video: boolean; 
 /**  The audio excerpt, if any. */
 audio: AudioClipRef | null };
 

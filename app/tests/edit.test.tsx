@@ -200,7 +200,11 @@ const TIMELINE: Timeline = {
         stripAudio: true,
       },
     },
-    { startS: 3, durationS: 2, kind: { kind: "Intro", image: "branding/intro.png", audio: null } },
+    {
+      startS: 3,
+      durationS: 2,
+      kind: { kind: "Intro", media: "branding/intro.png", video: false, audio: null },
+    },
     {
       startS: 5,
       durationS: 4,
@@ -230,7 +234,7 @@ const TIMELINE: Timeline = {
     {
       startS: 12,
       durationS: 2,
-      kind: { kind: "EndCard", image: "branding/endcard.png", audio: null },
+      kind: { kind: "EndCard", media: "branding/endcard.png", video: false, audio: null },
     },
   ],
   voiceEvents: [
@@ -407,6 +411,41 @@ describe("the timeline", () => {
     expect(within(region).getByRole("button", { name: "Bruitage du plan 2" })).toBeInTheDocument();
     expect(within(region).getByRole("button", { name: "Quoi ? Vous" })).toBeInTheDocument();
     expect(within(region).getByText("Durée totale : 14,0 s")).toBeInTheDocument();
+  });
+
+  it("shows a muted video thumbnail for a video intro and keeps the image for a card", async () => {
+    commands.timelineGet.mockResolvedValue({
+      ...TIMELINE,
+      segments: TIMELINE.segments.map((segment) =>
+        segment.kind.kind === "Intro"
+          ? { ...segment, kind: { ...segment.kind, media: "branding/intro.mp4", video: true } }
+          : segment,
+      ),
+    });
+    renderEdit();
+
+    const region = await timelineRegion();
+    const video = within(region).getByRole("group", { name: "Vidéo" });
+    const intro = within(video).getByRole("figure", { name: "Générique" });
+    await waitFor(() => {
+      expect(intro.querySelector("video")).toHaveAttribute(
+        "src",
+        `${BASE}${SERIES_FOLDER}/branding/intro.mp4`,
+      );
+    });
+    expect(intro.querySelector("img")).toBeNull();
+    const thumbnail = intro.querySelector("video");
+    expect(thumbnail?.muted).toBe(true);
+    expect(thumbnail).toHaveAttribute("preload", "metadata");
+    // The end card is still an image.
+    const card = within(video).getByRole("figure", { name: "Carton de fin" });
+    await waitFor(() => {
+      expect(card.querySelector("img")).toHaveAttribute(
+        "src",
+        `${BASE}${SERIES_FOLDER}/branding/endcard.png`,
+      );
+    });
+    expect(card.querySelector("video")).toBeNull();
   });
 
   it("zooms: the lanes get longer", async () => {

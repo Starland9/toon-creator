@@ -273,7 +273,7 @@ function VideoSegment({
     episode.id,
     shot ? keyframeOf(shot)?.file : undefined,
   );
-  const brandingImage = useSeriesAssetUrl(seriesId, kind.kind === "Shot" ? undefined : kind.image);
+  const brandingMedia = useSeriesAssetUrl(seriesId, kind.kind === "Shot" ? undefined : kind.media);
   const style = span(segment.startS, segment.durationS, zoom);
 
   if (kind.kind !== "Shot") {
@@ -287,9 +287,18 @@ function VideoSegment({
         className="absolute top-5 bottom-1 overflow-hidden rounded-md border border-dashed border-primary/70 bg-primary/10"
         style={style}
       >
-        {brandingImage ? (
+        {brandingMedia && kind.video ? (
+          // A video intro or end card: its first frame, as a thumbnail.
+          <video
+            src={brandingMedia}
+            preload="metadata"
+            muted
+            playsInline
+            className="h-full w-auto max-w-none object-cover opacity-70"
+          />
+        ) : brandingMedia ? (
           <img
-            src={brandingImage}
+            src={brandingMedia}
             alt=""
             draggable={false}
             className="h-full w-auto max-w-none object-cover opacity-70"
