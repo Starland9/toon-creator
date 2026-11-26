@@ -1,7 +1,8 @@
-import { Loader2, PlugZap, TriangleAlert } from "lucide-react";
+import { Loader2, PlugZap, RefreshCw, TriangleAlert } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { type Capability, commands, type ModelRef, type ModelSpec } from "@/bindings";
+import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -27,6 +28,11 @@ export function ModelsSection() {
   const { t } = useTranslation();
   const titleId = useId();
   const warnings = useCommandQuery(queryKeys.catalogWarnings(), () => commands.catalogWarnings());
+  // The override file is read again; the models, the warnings and the default models of the
+  // steps (the catalog's own default may have changed) are loaded again from the engine.
+  const reload = useCommandMutation(() => commands.catalogReload(), {
+    invalidates: [queryKeys.catalogAll(), queryKeys.catalogWarnings(), queryKeys.defaultModelAll()],
+  });
 
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-4">
@@ -36,6 +42,38 @@ export function ModelsSection() {
         </h2>
         <p className="text-sm text-muted-foreground">{t("settings.sections.models.description")}</p>
       </header>
+
+      <div className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={reload.isPending}
+            onClick={() => reload.mutate()}
+          >
+            {reload.isPending ? (
+              <Loader2 className="animate-spin" aria-hidden="true" />
+            ) : (
+              <RefreshCw aria-hidden="true" />
+            )}
+            {t("settings.models.reloadButton")}
+          </Button>
+          {reload.isSuccess ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {reload.data.length === 0
+                ? t("settings.models.reloadedClean")
+                : t("settings.models.reloadedWithWarnings", { count: reload.data.length })}
+            </p>
+          ) : null}
+        </div>
+        {reload.error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {errorMessage(t, reload.error)}
+          </p>
+        ) : null}
+        <p className="text-xs text-muted-foreground">{t("settings.models.reloadHint")}</p>
+      </div>
 
       {warnings.data && warnings.data.length > 0 ? (
         <div className="flex flex-col gap-1 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">

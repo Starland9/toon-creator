@@ -218,6 +218,17 @@ pub fn catalog_warnings(shell: State<'_, Shell>) -> Result<Vec<String>, CommandE
     Ok(list_catalog_warnings(&engine))
 }
 
+/// Reads `<workspace>/catalog.override.json` again and merges it with the embedded catalog (US8,
+/// SC-009), with no restart: the models the file adds are offered at once. Returns what was wrong
+/// with it, as `catalog_warnings` does (an invalid entry is ignored on its own, a malformed file
+/// as a whole, a missing file is normal). Free: no service is called.
+#[tauri::command]
+#[specta::specta]
+pub fn catalog_reload(shell: State<'_, Shell>) -> Result<Vec<String>, CommandError> {
+    let engine = shell.engine()?;
+    Ok(reload_catalog(&engine))
+}
+
 /// The model used for a step when nothing says otherwise: the user's choice, else the catalog's.
 /// `null` when the catalog has no model for that step. Its service may not be connected.
 #[tauri::command]
@@ -258,6 +269,16 @@ pub async fn list_catalog(engine: &Engine, capability: Option<Capability>) -> Ve
 pub fn list_catalog_warnings(engine: &Engine) -> Vec<String> {
     engine
         .catalog_warnings()
+        .iter()
+        .map(ToString::to_string)
+        .collect()
+}
+
+/// The logic of [`catalog_reload`].
+#[must_use]
+pub fn reload_catalog(engine: &Engine) -> Vec<String> {
+    engine
+        .reload_catalog()
         .iter()
         .map(ToString::to_string)
         .collect()
@@ -737,6 +758,49 @@ mod tests {
         let warnings = list_catalog_warnings(&broken.engine);
         assert_eq!(warnings.len(), 1, "{warnings:?}");
         assert!(!warnings[0].is_empty());
+    }
+
+    #[tokio::test]
+    async fn reloading_the_catalog_reads_the_override_file_again_and_reports_its_problems() {
+        let env = Env::new().await;
+        assert!(list_catalog_warnings(&env.engine).is_empty());
+        let embedded = env.engine.catalog().models().len();
+        let file = env.root().join("catalog.override.json");
+
+        // A file that appeared after the start is read on demand: its problems are returned and
+        // kept for `catalog_warnings`.
+        std::fs::write(&file, "{ not json").expect("write");
+        let warnings = reload_catalog(&env.engine);
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert_eq!(list_catalog_warnings(&env.engine), warnings);
+        assert_eq!(
+            env.engine.catalog().models().len(),
+            embedded,
+            "a malformed file leaves the embedded catalog"
+        );
+
+        // An entry the catalog cannot use is ignored on its own.
+        let broken_entry = json!({
+            "catalogVersion": 1,
+            "updatedAt": "2026-11-26",
+            "defaults": {},
+            "models": [{
+                "provider": "fal",
+                "modelId": "fal-ai/broken-video",
+                "capability": "Video",
+                "displayName": "Broken",
+                "pricing": {"kind": "PerSecond", "usdMicrosPerSecond": -5}
+            }]
+        });
+        std::fs::write(&file, broken_entry.to_string()).expect("write");
+        let warnings = reload_catalog(&env.engine);
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert_eq!(env.engine.catalog().models().len(), embedded);
+
+        // Fixed: the warnings are gone after the next reload.
+        std::fs::remove_file(&file).expect("remove");
+        assert!(reload_catalog(&env.engine).is_empty());
+        assert!(list_catalog_warnings(&env.engine).is_empty());
     }
 
     // ------------------------------------------------------------------------------- default models

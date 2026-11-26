@@ -186,7 +186,7 @@ wiremock + fixtures uniquement.
 
 ## Phase 10: User Story 8 — Ajouter un modèle sans toucher au reste (Priority: P2)
 
-- [ ] T065 [US8] Surcharge de catalogue : chargement de `<workspace>/catalog.override.json` au démarrage et à la demande, avertissements visibles dans Réglages (`catalog_warnings`) ; test d'intégration `crates/tc-engine/tests/catalog_override.rs` : modèle fictif ajouté → listé avec son prix → génération réussie contre wiremock ; entrée invalide → avertissement, reste fonctionnel (SC-009)
+- [X] T065 [US8] Surcharge de catalogue : chargement de `<workspace>/catalog.override.json` au démarrage et à la demande, avertissements visibles dans Réglages (`catalog_warnings`) ; test d'intégration `crates/tc-engine/tests/catalog_override.rs` : modèle fictif ajouté → listé avec son prix → génération réussie contre wiremock ; entrée invalide → avertissement, reste fonctionnel (SC-009)
 
 ---
 
