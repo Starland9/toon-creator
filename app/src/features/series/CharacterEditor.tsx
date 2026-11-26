@@ -15,7 +15,9 @@ import { ErrorNotice } from "./ErrorNotice";
 import { useSeriesMutation } from "./hooks";
 import { ImageGrid } from "./ImageGrid";
 import { DeleteItemDialog, NameDescriptionForm, SaveButton, Section } from "./parts";
+import { VoiceCloneDialog } from "./VoiceCloneDialog";
 import { VoiceCreationSlot } from "./VoiceCreationSlot";
+import { VoiceDesignDialog } from "./VoiceDesignDialog";
 import { VoicePicker } from "./VoicePicker";
 import { type FullVoiceSettings, fullVoiceSettings, VOICE_SETTING_BOUNDS } from "./voiceSettings";
 
@@ -126,6 +128,8 @@ export function CharacterEditor({ series, character, onBack }: CharacterEditorPr
 function VoiceSection({ series, character }: { series: Series; character: Character }) {
   const { t } = useTranslation();
   const [picking, setPicking] = useState(false);
+  const [designing, setDesigning] = useState(false);
+  const [cloning, setCloning] = useState(false);
   const voice = character.voice ?? null;
   const update = useSeriesMutation((patch: CharacterPatch) =>
     commands.characterUpdate(series.id, character.id, patch),
@@ -166,7 +170,7 @@ function VoiceSection({ series, character }: { series: Series; character: Charac
           >
             {voice ? t("series.voice.change") : t("series.voice.choose")}
           </Button>
-          <VoiceCreationSlot />
+          <VoiceCreationSlot onDesign={() => setDesigning(true)} onClone={() => setCloning(true)} />
           {voice ? (
             <Button
               type="button"
@@ -200,6 +204,18 @@ function VoiceSection({ series, character }: { series: Series; character: Charac
         onAssign={assign}
         assigning={update.isPending}
         assignError={update.error}
+      />
+      <VoiceDesignDialog
+        open={designing}
+        onOpenChange={setDesigning}
+        series={series}
+        character={character}
+      />
+      <VoiceCloneDialog
+        open={cloning}
+        onOpenChange={setCloning}
+        series={series}
+        character={character}
       />
     </Section>
   );

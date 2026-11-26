@@ -9,7 +9,7 @@ export function useSeries(seriesId: string) {
 }
 
 /** Keeps what the screens read in line with a series the engine has just returned. */
-function storeSeries(queryClient: QueryClient, series: Series) {
+export function storeSeries(queryClient: QueryClient, series: Series) {
   queryClient.setQueryData(queryKeys.seriesDetail(series.id), series);
   // The list shows the name and the date of the last change: only that query, not the details.
   void queryClient.invalidateQueries({ queryKey: queryKeys.series(), exact: true });

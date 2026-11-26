@@ -9,12 +9,14 @@ import { errorMessage } from "@/lib/ipc";
 import { BrandingTab } from "./BrandingTab";
 import { CharactersTab } from "./CharactersTab";
 import { useSeries } from "./hooks";
+import { SeriesMusicTab } from "./SeriesMusicTab";
 import { SetsTab } from "./SetsTab";
 import { StyleBibleTab } from "./StyleBibleTab";
 
 /**
- * `/series/:seriesId`: one series, in five tabs: style and bible, characters (with their images
- * and voices), sets, the branding of the channel (US2), and the episodes (US3). `?tab=` opens
+ * `/series/:seriesId`: one series, in six tabs: style and bible, characters (with their images
+ * and voices), sets, the branding of the channel, its background musics (US2), and the episodes
+ * (US3). `?tab=` opens
  * another tab than the first (`episodes`, `characters`...): the episode page links back to it.
  */
 export function SeriesPage() {
@@ -53,7 +55,7 @@ export function SeriesPage() {
   );
 }
 
-const TABS = ["style", "characters", "sets", "branding", "episodes"] as const;
+const TABS = ["style", "characters", "sets", "branding", "music", "episodes"] as const;
 
 function SeriesView({ series }: { series: Series }) {
   const { t } = useTranslation();
@@ -76,6 +78,7 @@ function SeriesView({ series }: { series: Series }) {
           <TabsTrigger value="characters">{t("series.page.tabs.characters")}</TabsTrigger>
           <TabsTrigger value="sets">{t("series.page.tabs.sets")}</TabsTrigger>
           <TabsTrigger value="branding">{t("series.page.tabs.branding")}</TabsTrigger>
+          <TabsTrigger value="music">{t("series.page.tabs.music")}</TabsTrigger>
           <TabsTrigger value="episodes">{t("series.page.tabs.episodes")}</TabsTrigger>
         </TabsList>
         <TabsContent value="style" className="pt-4">
@@ -89,6 +92,9 @@ function SeriesView({ series }: { series: Series }) {
         </TabsContent>
         <TabsContent value="branding" className="pt-4">
           <BrandingTab series={series} />
+        </TabsContent>
+        <TabsContent value="music" className="pt-4">
+          <SeriesMusicTab series={series} />
         </TabsContent>
         <TabsContent value="episodes" className="pt-4">
           <EpisodesTab series={series} />
